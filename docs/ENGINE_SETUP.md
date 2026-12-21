@@ -1,19 +1,26 @@
-# Unity 安装指引（需要你操作）
+# Unity 安装指引（LTSC 已处理）
 
-当前机器状态：Windows，i5-10400 / 16GB RAM / GT 730 2GB + UHD 630，C 盘剩余约 115GB。没有检测到 Unity Hub 或 Unity 编辑器。
+当前机器：Windows 10 IoT 企业版 LTSC（19044 / 21H2），i5-10400 / 16GB RAM / GT 730 2GB + UHD 630，C 盘剩余约 115GB。
 
-## 安装步骤
+## 已完成：Unity Hub 4.0.3 已安装
 
-1. 打开 Unity 官网下载并安装 **Unity Hub**：
-   - https://unity.com/download
-   - 国内网络如访问困难，可使用 Unity 中国官网的下载入口。
-2. 启动 Unity Hub，登录或注册 Unity 账号。
-3. 激活免费的 **Personal** 许可（Hub 左侧 License / 许可）。
-4. 安装编辑器：
-   - 首选 **Unity 6 LTS**（6000.x LTS）。如果安装包过大、启动异常或显卡不兼容，再选 **Unity 2022.3 LTS**。
-   - 安装位置保持默认（`C:\Program Files\Unity\Hub\Editor\<版本>\Editor\Unity.exe`）最省事。
-   - 模块**只勾选 Windows Build Support (Mono)**；不要勾 Android、iOS、WebGL、Documentation，节省时间和空间。
-5. 安装完成后回到 `C:\Users\admin\Documents\game-harness` 运行：
+LTSC 没有 Microsoft Store / App Installer，直接双击 `.msix` 会失败；已用系统自带的 Windows PowerShell 5.1 离线安装：
+
+```powershell
+powershell.exe -NoProfile -Command "Add-AppxPackage -Path 'C:\Users\admin\Downloads\UnityHubSetup-x64.msix'"
+```
+
+- 安装位置：`C:\Program Files\WindowsApps\UnityTechnologies.UnityHub_4.0.3.65535_x64__2vrhnee42bhxm`
+- 命令行入口：`C:\Users\admin\AppData\Local\Microsoft\WindowsApps\unityhub.exe`（即 `unityhub`）
+- 已确认 Hub 可启动；`node scripts/doctor.mjs` 能识别到 Hub。
+
+## 下一步（需要你在已打开的 Hub 窗口里操作）
+
+1. **登录 / 注册 Unity 账号**，并在 License / 许可页激活免费的 **Personal** 许可。
+2. 进入 **Installs → Install Editor**，选 **Unity 6.3 LTS（6000.3.x）**；若列表加载失败，见下方“备用方案”。
+3. 模块保持默认即可：Windows 平台构建支持通常已内置在 Windows 版编辑器里，不需要 Android / iOS / WebGL / Documentation。若列表里单独出现 `Windows Build Support (Mono)` 可以勾选，没有也不用强求。
+4. 安装位置保持默认（`C:\Program Files\Unity\Hub\Editor\<版本>\Editor\Unity.exe`）最省事。
+5. 安装完成后在 `C:\Users\admin\Documents\game-harness` 运行：
 
 ```powershell
 node scripts/doctor.mjs
@@ -22,14 +29,23 @@ node scripts/doctor.mjs
 期望输出包含：
 
 ```text
-Unity：已找到 6000.x.x
-- Unity Hub：C:\Program Files\Unity Hub\Unity Hub.exe
-- 6000.x.x: C:\Program Files\Unity\Hub\Editor\6000.x.x\Editor\Unity.exe
+Unity：已找到 6000.3.x
+- Unity Hub：C:\Users\admin\AppData\Local\Microsoft\WindowsApps\unityhub.exe
+- 6000.3.x: C:\Program Files\Unity\Hub\Editor\6000.3.x\Editor\Unity.exe
 ```
 
-## 如果安装了非默认路径
+## 备用方案：Hub 里下载不了编辑器
 
-把 `Unity.exe` 的完整路径告诉我，或之后在 DSH 中用 `game_project_update` 写入 `editor_path`。
+当前 Hub 日志里有一次拉取编辑器列表 TLS 握手失败（`tls handshake eof`），可能是网络/代理导致。如果 Hub 界面一直刷不出可安装版本或下载失败，可以直接走官方独立安装器，不依赖 Hub 下载：
+
+1. 打开 Unity 下载存档：https://unity.com/releases/editor/archive
+2. 筛出 **Unity 6.3 LTS（6000.3.x）**，点 Downloads 列的 See all。
+3. 在 **Manual installs → Windows** 下载 `UnitySetup64-<版本>.exe`（约 3–4 GB）。
+4. 运行 `.exe` 安装器，默认会装到 `C:\Program Files\Unity <版本>\Editor\Unity.exe`。
+5. 安装完成后先打开一次 Unity 编辑器，用 Unity 账号登录并激活 Personal 许可。
+6. 回到 `C:\Users\admin\Documents\game-harness` 运行 `node scripts/doctor.mjs`；探测器已支持 `C:\Program Files\Unity <版本>\Editor\Unity.exe` 这种独立安装目录。
+
+如果装了非默认路径，把 `Unity.exe` 的完整路径告诉我，或之后在 DSH 中用 `game_project_update` 写入 `editor_path`。
 
 ## 显卡与性能注意事项
 
