@@ -23,6 +23,7 @@ import { detectEngines, buildPresetCommand, formatEngineStatus } from '../lib/en
 import { startJob, waitForJob, readJob, readJobLog } from '../lib/jobs.mjs'
 import { handleMcpMessage } from '../lib/mcp.mjs'
 import { scaffoldUnityProject } from '../lib/scaffold.mjs'
+import { analyzeJsReference, summarizeReaEvidence, REA_PACKAGE } from '../lib/rea.mjs'
 import { apply, tools, skill } from '../index.mjs'
 
 function tempDir(prefix = 'game-harness-test-') {
@@ -226,7 +227,7 @@ test('plugin apply registers all catalog tools and a runtime skill', () => {
     },
   }
   apply(fake)
-  assert.ok(registeredTools.length >= 16)
+  assert.ok(registeredTools.length >= 17)
   assert.equal(registeredTools.length, tools.length)
   assert.equal(registeredSkills.length, 1)
   assert.equal(registeredSkills[0], skill)
@@ -289,13 +290,157 @@ test('scaffoldUnityProject copies the verified slice template and merges manifes
   fs.writeFileSync(path.join(ws, 'UnityProject', 'Packages', 'manifest.json'), JSON.stringify({ dependencies: { 'com.unity.modules.ui': '1.0.0' } }))
   const result = scaffoldUnityProject(ws)
   assert.equal(result.alreadyInitialized, false)
+  assert.equal(result.template, 'grid')
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'GridRun.cs')))
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Tests', 'EditMode', 'GridRunTests.cs')))
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Editor', 'BuildGame.cs')))
   const manifest = JSON.parse(fs.readFileSync(path.join(result.unityProject, 'Packages', 'manifest.json'), 'utf8'))
   assert.ok(manifest.dependencies['com.unity.test-framework'])
   assert.ok(manifest.dependencies['com.unity.modules.ui'])
+  assert.ok(manifest.dependencies['com.unity.modules.physics'])
   assert.equal(scaffoldUnityProject(ws).alreadyInitialized, true)
+})
+
+test('scaffoldUnityProject supports the rollball 3D template and rejects unknown templates', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const fakeEditor = path.join(ws, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(ws, { editor_path: fakeEditor })
+  const result = scaffoldUnityProject(ws, { template: 'rollball' })
+  assert.equal(result.alreadyInitialized, false)
+  assert.equal(result.template, 'rollball')
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'RollBall', 'Runtime', 'RollBallRules.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'RollBall', 'Presentation', 'RollBallGame.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'RollBall', 'Tests', 'EditMode', 'RollBallRulesTests.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Editor', 'BuildGame.cs')))
+  assert.equal(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'GridRun.cs')), false)
+  assert.equal(scaffoldUnityProject(ws, { template: 'grid' }).alreadyInitialized, true)
+  assert.equal(scaffoldUnityProject(ws, { template: 'grid' }).template, 'rollball')
+  assert.throws(() => scaffoldUnityProject(ws, { template: 'unknown' }), err => err.code === 'INVALID_TEMPLATE')
+})
+
+function reaSampleEvidence() {
+  return {
+    evidence_id: 'ev_test',
+    provider: { id: 'rea-javascript-application', name: 'REA JavaScript Application', version: '6.0.0' },
+    subject: { name: 'demo-app', digest: { sha256: 'abc123' } },
+    limitations: ['Static syntax observations only; no runtime execution.'],
+    normalized_result: {
+      statistics: { relevant_files: 2, parsed_javascript_files: 1, visited_ast_nodes: 10, parse_failures: 0, findings: 2 },
+      graph: {
+        coverage: { status: 'complete' },
+        nodes: [
+          { node_id: 'asset', kind: 'javascript-asset', observations: [{ label: 'src/game.js', properties: { path: 'src/game.js' } }] },
+          { node_id: 'module', kind: 'javascript-module', observations: [{ label: 'src/game.js', properties: { path: 'src/game.js' } }] },
+          { node_id: 'external', kind: 'javascript-module', observations: [{ label: 'node:fs', properties: {} }] },
+          { node_id: 'export', kind: 'javascript-module', observations: [{ label: 'src/game.js:startRun', properties: {} }] },
+        ],
+        edges: [
+          { source_node_id: 'module', target_node_id: 'external', relation: 'imports', properties: { specifier: 'node:fs', imported_name: 'readFileSync', resolved_path: null } },
+          { source_node_id: 'module', target_node_id: 'export', relation: 'exposes', properties: { exported_name: 'startRun' } },
+        ],
+      },
+      semantic_graph: {
+        coverage: { status: 'partial' },
+        nodes: [
+          { node_id: 'f1', kind: 'function', properties: { name: 'startRun' }, evidence: { location: { value: { source: 'src/game.js', start: { line: 1 }, end: { line: 9 } } } } },
+          { node_id: 'f2', kind: 'function', properties: { name: 'tick' }, evidence: { location: { value: { source: 'src/game.js', start: { line: 11 }, end: { line: 15 } } } } },
+          { node_id: 'anon', kind: 'function', properties: { name: null }, evidence: { location: { value: { source: 'src/game.js', start: { line: 17 }, end: { line: 18 } } } } },
+          { node_id: 'call', kind: 'call-site', properties: {}, evidence: {} },
+        ],
+        relations: [],
+        unknowns: [
+          { family: 'call-flow', reason: 'dynamic-call' },
+          { family: 'call-flow', reason: 'dynamic-call' },
+          { family: 'object-flow', reason: 'ambiguous-target' },
+        ],
+      },
+    },
+  }
+}
+
+test('summarizeReaEvidence extracts files, dependencies, functions and static unknowns', () => {
+  const { digest, markdown } = summarizeReaEvidence(reaSampleEvidence(), { reaPackage: REA_PACKAGE })
+  assert.equal(digest.rea_package, REA_PACKAGE)
+  assert.equal(digest.evidence_id, 'ev_test')
+  assert.deepEqual(digest.files, ['src/game.js'])
+  assert.deepEqual(digest.dependencies, [{ from: 'src/game.js', specifier: 'node:fs', resolved: null, names: ['readFileSync'] }])
+  assert.deepEqual(digest.exports, [{ from: 'src/game.js', name: 'startRun' }])
+  assert.deepEqual(digest.functions.map(f => f.name), ['startRun', 'tick'])
+  assert.deepEqual(digest.functions[0], { name: 'startRun', file: 'src/game.js', line_start: 1, line_end: 9 })
+  assert.deepEqual(digest.unknowns, [
+    { family: 'call-flow', reason: 'dynamic-call', count: 2 },
+    { family: 'object-flow', reason: 'ambiguous-target', count: 1 },
+  ])
+  assert.equal(digest.stats.functions, 2)
+  assert.equal(digest.stats.static_unknowns, 3)
+  assert.match(markdown, /startRun/)
+  assert.match(markdown, /src\/game\.js:1-9/)
+  assert.match(markdown, /call-flow \/ dynamic-call：2 条/)
+  assert.match(markdown, /Static syntax observations only/)
+  assert.match(markdown, /BEHAVIOR_SPEC\.md/)
+  assert.throws(() => summarizeReaEvidence({ error: 'failed' }), err => err.code === 'INVALID_REA_EVIDENCE')
+})
+
+test('analyzeJsReference enforces authorization, reference existence and output containment', async () => {
+  const ws = tempDir()
+  fs.mkdirSync(path.join(ws, 'demo-app'))
+  await assert.rejects(
+    () => analyzeJsReference({ workspace: ws, reference: 'demo-app', authorized: false }),
+    err => err.code === 'AUTHORIZATION_REQUIRED',
+  )
+  await assert.rejects(
+    () => analyzeJsReference({ workspace: ws, reference: 'missing-app', authorized: true }),
+    err => err.code === 'REFERENCE_NOT_FOUND',
+  )
+  await assert.rejects(
+    () => analyzeJsReference({ workspace: ws, reference: 'demo-app', authorized: true, output_dir: 'demo-app/out' }),
+    err => err.code === 'OUTPUT_INSIDE_REFERENCE',
+  )
+})
+
+test('analyzeJsReference writes evidence, summary and markdown through the REA runner', async () => {
+  const ws = tempDir()
+  const ref = path.join(ws, 'demo-app')
+  fs.mkdirSync(ref)
+  let invocation = null
+  const fakeRunner = async (options) => {
+    invocation = options
+    return { exitCode: 0, stdout: JSON.stringify(reaSampleEvidence()), stderr: '{"rea_progress":{"phase":"done"}}\n' }
+  }
+  const result = await analyzeJsReference({ workspace: ws, reference: 'demo-app', authorized: true, runner: fakeRunner })
+  assert.equal(result.outputDir, path.join(ws, '.game-harness', 'rea', 'demo-app'))
+  assert.ok(fs.existsSync(result.evidencePath))
+  assert.ok(fs.existsSync(result.summaryPath))
+  assert.ok(fs.existsSync(result.markdownPath))
+  assert.ok(fs.existsSync(result.stderrPath))
+  assert.ok(invocation.args.includes('analyze-javascript-application'))
+  assert.ok(invocation.args.includes('--artifact-format'))
+  assert.ok(invocation.args.includes('directory'))
+  assert.ok(invocation.args.includes('--format'))
+  assert.ok(invocation.args.includes('json'))
+  assert.equal(invocation.args[0], '-y')
+  assert.match(invocation.args[1], /^rea-agents@/)
+  const summary = JSON.parse(fs.readFileSync(result.summaryPath, 'utf8'))
+  assert.equal(summary.stats.functions, 2)
+  assert.equal(summary.stats.static_unknowns, 3)
+  assert.match(fs.readFileSync(result.markdownPath, 'utf8'), /REA 参考程序证据摘要/)
+})
+
+test('analyzeJsReference surfaces REA provider failures without writing evidence', async () => {
+  const ws = tempDir()
+  fs.mkdirSync(path.join(ws, 'demo-app'))
+  const fakeRunner = async () => ({
+    exitCode: 1,
+    stdout: JSON.stringify({ error: 'JavaScript application analysis failed', message: 'Native self-test failed' }),
+    stderr: '',
+  })
+  await assert.rejects(
+    () => analyzeJsReference({ workspace: ws, reference: 'demo-app', authorized: true, runner: fakeRunner }),
+    err => err.code === 'REA_ANALYSIS_FAILED' && /Native self-test failed/.test(err.message),
+  )
+  assert.equal(fs.existsSync(path.join(ws, '.game-harness', 'rea', 'demo-app', 'evidence.json')), false)
 })
 
 test('MCP handler supports initialize, tools/list and tools/call', async () => {
@@ -307,8 +452,9 @@ test('MCP handler supports initialize, tools/list and tools/call', async () => {
   assert.equal(init.result.serverInfo.name, 'game-harness')
   assert.equal(await handleMcpMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, ctx), null)
   const listed = await handleMcpMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, ctx)
-  assert.ok(listed.result.tools.length >= 16)
+  assert.ok(listed.result.tools.length >= 17)
   assert.ok(listed.result.tools.some(t => t.name === 'game_custom_run'))
+  assert.ok(listed.result.tools.some(t => t.name === 'game_rea_analyze_reference'))
   const called = await handleMcpMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'game_project_get', arguments: {} } }, ctx)
   assert.equal(called.result.isError, false)
   assert.match(called.result.content[0].text, /占位肉鸽/)

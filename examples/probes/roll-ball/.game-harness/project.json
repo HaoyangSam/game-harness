@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "name": "滚滚收集",
+  "engine": "unity",
+  "mode": "free",
+  "genre": "3D 物理收集",
+  "core_loop": "滚球收集光球、躲避追猎者、限时通关",
+  "art_tier": "placeholder-only",
+  "target_slice_minutes": 5,
+  "unity_project": "UnityProject",
+  "editor_path": "",
+  "scope_limits": {
+    "max_mechanics": 3,
+    "max_p0_in_progress": 1,
+    "placeholder_art_until_gate": "G3"
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "环境就绪",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-21T09:37:55.527Z"
+    },
+    {
+      "id": "G1",
+      "name": "垂直切片定义",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-21T09:37:55.527Z"
+    },
+    {
+      "id": "G2",
+      "name": "核心循环可玩",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-21T09:37:55.527Z"
+    },
+    {
+      "id": "G3",
+      "name": "10 分钟切片",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-21T09:37:55.527Z"
+    },
+    {
+      "id": "G4",
+      "name": "内容管线",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-21T09:37:55.527Z"
+    },
+    {
+      "id": "G5",
+      "name": "发布候选",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-21T09:37:55.527Z"
+    }
+  ],
+  "created_at": "2026-12-21T09:37:55.527Z",
+  "updated_at": "2026-12-21T09:37:55.527Z"
+}

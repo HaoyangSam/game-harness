@@ -3,6 +3,8 @@ node_modules/
 .DS_Store
 **/.game-harness/jobs/
 **/.game-harness/test-results/
+**/.game-harness/rea/
+examples/probes/reference-js-analysis/generated/
 
 # Unity generated folders (keep Assets/, Packages/, ProjectSettings/)
 **/[Uu]nity[Pp]roject/Library/

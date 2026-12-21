@@ -1,45 +1,53 @@
 # Game Harness
 
-让 AI 在 Unity 里做**可验证的游戏开发**：项目账本、任务板、阶段门、Unity 工程模板、后台编译/测试/构建、日志证据与试玩记录。目标不是“一键生成大型游戏”，而是让 AI 跑通“改代码 → 编译 → 测试 → 看日志 → 修正”的闭环，用有限资源做出美术轻、玩法重的垂直切片。
+让 AI 在 Unity 里做**可验证的游戏开发**：项目账本、任务板、阶段门、Unity 工程模板、后台编译/测试/构建、日志证据、试玩记录，以及可选的 REA 参考程序证据摘要。目标不是“一键生成大型游戏”，而是让 AI 跑通“改代码 → 编译 → 测试 → 看日志 → 修正”的闭环，用有限资源做出美术轻、玩法重的垂直切片。
 
 同一套核心有三种入口：
 
 1. **软件版（独立 CLI + MCP 服务器）**：`bin/game-harness.mjs`，不依赖 DSH，任何能跑命令或支持 MCP 的 AI 都能用；
 2. **DeepSeek Harness 插件**：`index.mjs` + `cordis.patch.yml`，把同一批工具和 `game-harness` 技能注册进 DSH；
-3. **项目模板**：`templates/unity-slice/`，真实可编译、可测试、可构建的 Unity 第一切片。
+3. **项目模板**：`templates/unity-slice/`（2D 格子肉鸽）与 `templates/rollball-3d/`（3D 物理探针），都是真实可编译、可测试、可构建的 Unity 工程骨架。
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.3 可玩垂直切片已构建，待真实试玩
+## 当前状态：V0.4 多模板 + REA 证据闭环（开发中）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试 | **15/15 通过**（`npm test`） |
-| 软件版 CLI | 已完成：`doctor / init / status / scaffold / tool / preset / wait / jobs / mcp` |
+| 单元测试 | **20/20 通过**（`npm test`）；`npm run check` 通过 |
+| 软件版 CLI | 已完成：`doctor / init / status / scaffold / rea-analyze / tool / preset / wait / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成并测试：`initialize` / `tools/list` / `tools/call` |
-| DSH 插件 | 已完成；临时 DSH 0.3.0-rc.4 profile 启动 Web 无插件加载错误 |
-| Unity 真实工程 | `examples/first-slice/UnityProject` 由 Unity 6000.7.1f1 创建 |
-| 真实 EditMode 测试 | **11/11 通过**（新版 `GridRun` 规则 + 升级/胜负/确定性） |
-| 真实 Windows x64 构建 | 已产出可玩版 `UnityProject/Builds/Windows/GameHarness.exe` |
-| 构建冒烟测试 | `GameHarness.exe -batchmode -nographics -gh-smoke` 退出码 0，日志 `[GameHarness] smoke-ok` |
-| 从零脚手架闭环 | CLI `init → scaffold → unity_editmode_tests` 在新目录跑通，11/11 通过 |
-| 真实试玩记录 | 待用户试玩并填写 `docs/qa/PLAYTESTS.md`（G3 目标 ≥5 次） |
+| DSH 插件 | 已完成；临时 DSH 0.3.0-rc.4 profile 启动 Web 无插件加载错误；注册 17 个 `game_*` 工具 |
+| GridRun 真实工程 | `examples/first-slice/UnityProject`：EditMode **11/11**、Windows 构建、`-gh-smoke` 通过 |
+| GridRun 真实试玩 | 已实机通关种子 `#515902`，记录 fun **2/5**；发现右栏摘要重叠、单局偏短、加攻升级过强、反馈偏平（详见 `PLAYTESTS.md`） |
+| RollBall 3D 探针 | `examples/probes/roll-ball`：EditMode **7/7**、Windows 构建、`-rb-smoke`、窗口渲染/移动/超时失败遮罩均验证；已同步为 `templates/rollball-3d` |
+| 3D 模板从零复验 | 新目录 `init → scaffold --template rollball → unity_editmode_tests` **7/7**、构建通过、`-rb-smoke` 退出 0（`moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`） |
+| REA 参考分析闭环 | `rea-agents@6.0.0` 分析自建 `examples/probes/reference-js` 成功；据此写行为规格与验收用例，**11/11** 通过 |
 | 强代理模式 | `mode: "free"` 关闭证据/WIP/阶段门硬限制；`game_custom_run` 可跑任意命令 |
-| 全局 pnpm / 正式 DSH profile | 尚未安装；DSH 验证用的是临时 pnpm 与临时 profile |
+| 跨项目验证矩阵 | 见 `docs/CAPABILITY_MATRIX.md` |
 
-## V0.3 可玩切片：格子肉鸽 · 第一切片
+## 示例切片：GridRun（格子肉鸽）
 
-`examples/first-slice/UnityProject`（以及同步后的 `templates/unity-slice`）现在是一套可直接玩的占位 UI 回合制格子肉鸽：
+`examples/first-slice/UnityProject`（以及同步后的 `templates/unity-slice`）是一套可直接玩的占位 UI 回合制格子肉鸽：
 
 - **规则**：6×6 网格、5 层；初始 HP 20 / 攻击 3；史莱姆（低血低攻）与重甲兽（高血高攻）按层数增强；
-- **回合**：移动或等待后敌人行动；相邻敌人攻击，否则朝玩家靠近；撞向敌人即攻击并消耗回合，未击杀时敌人会占住格子；
-- **出口**：清空本层敌人后出口解锁；到达出口三选一升级（锋利边缘 / 重击 / 铁皮身躯 / 深呼吸 / 战斗节奏 / 吞噬），随后进入下一层并回复 3 HP；通过第 5 层出口获胜，HP 归零失败；
+- **回合**：移动或等待后敌人行动；相邻敌人攻击，否则朝玩家靠近；撞向敌人即攻击并消耗回合；
+- **出口**：清空本层敌人后出口解锁；到达出口三选一升级（6 种升级中选 3），随后进入下一层并回复 3 HP；通过第 5 层出口获胜，HP 归零失败；
 - **操作**：方向键 / WASD 或点击相邻格移动，`Space` 等待，数字键 `1–3` 选升级，`R` 重开；
-- **入口**：直接运行 `examples/first-slice/UnityProject/Builds/Windows/GameHarness.exe`（1280×720 窗口），场景由 `GameBootstrap` 自动启动，无需手动挂脚本。
+- **入口**：`examples/first-slice/UnityProject/Builds/Windows/GameHarness.exe`（1280×720，`GameBootstrap` 自动启动）。
 
-规则核心在 `Assets/Game/Runtime/GridRun.cs`（纯 C#、`noEngineReferences`），占位 UI 在 `Assets/Game/Presentation/GridGameApp.cs`，分层清楚：以后换成正式场景/美术时不需要改规则核心。
+规则核心在 `Assets/Game/Runtime/GridRun.cs`（纯 C#、`noEngineReferences`），占位 UI 在 `Assets/Game/Presentation/GridGameApp.cs`。真实试玩暴露的问题（右栏敌人摘要换行压住日志标题、50 步约 3–4 分钟过短、加攻升级最优、反馈偏平）已记录，尚未修复。
+
+## 3D 物理模板：RollBall（能力探针）
+
+`examples/probes/roll-ball` 验证 Unity 3D 物理路线，并抽象为 `templates/rollball-3d`：
+
+- **玩法**：45 秒内控制蓝色球收集 6 个光球，红色追猎者会追击并造成伤害；3 HP 归零或超时失败，收集全部光球获胜，`R` 重开；
+- **结构**：`RollBallRules` 纯规则（EditMode 7/7），`RollBallGame` 运行时用 primitive 搭建 3D 场景、Rigidbody 移动、触发器拾取、失败/胜利遮罩；
+- **坑点修复**：构建后 Standard shader 被剔除导致洋红，改为 `Resources/RuntimeColor.mat` 克隆材质；相机偏移/FOV 调整；追猎者碰撞体禁用，使用 trigger + 距离兜底拾取；
+- **模板选择**：`game-harness scaffold --template grid|rollball` 或工具 `game_unity_scaffold({ template })`，已有工程不覆盖；不要在同一 UnityProject 混用两套启动逻辑。
 
 ## 软件版（CLI + MCP）
 
@@ -47,11 +55,18 @@
 Set-Location "C:\Users\admin\Documents\game-harness"
 
 node bin/game-harness.mjs doctor
-node bin/game-harness.mjs init --workspace "D:\MyGame" --name "我的游戏" --genre "格子肉鸽" --core-loop "走格子、选升级" --mode free
-node bin/game-harness.mjs scaffold --workspace "D:\MyGame"
+node bin/game-harness.mjs init --workspace "D:\MyGame" --name "我的游戏" --genre "3D 物理" --core-loop "滚球收集" --mode free
+node bin/game-harness.mjs scaffold --workspace "D:\MyGame" --template rollball
 node bin/game-harness.mjs preset unity_editmode_tests --workspace "D:\MyGame"
 node bin/game-harness.mjs wait <job-id> --workspace "D:\MyGame"
 node bin/game-harness.mjs status --workspace "D:\MyGame"
+```
+
+REA 参考分析（只对你有权分析的本地 JS 应用使用）：
+
+```powershell
+node bin/game-harness.mjs rea-analyze examples/probes/reference-js --authorized --output-dir examples/probes/reference-js-analysis/generated
+node examples/probes/reference-js-analysis/acceptance-cases.mjs
 ```
 
 常用命令：
@@ -60,7 +75,8 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | --- | --- |
 | `doctor` | 探测 Unity Hub / Unity Editor / Unreal 与项目路径 |
 | `init --name ... [--mode guided\|free]` | 初始化 `.game-harness`、GDD、范围卡、AGENTS.md |
-| `scaffold` | 套用 `templates/unity-slice`（不覆盖已有文件） |
+| `scaffold [--template grid\|rollball]` | 套用已验证的 Unity 模板（不覆盖已有文件） |
+| `rea-analyze <dir> --authorized` | 用 REA 6.0.0 生成参考 JS 应用的证据与摘要（输出在参考目录之外） |
 | `preset <name>` | 后台运行 `unity_compile / unity_editmode_tests / unity_build_windows / unity_open` |
 | `wait <jobId>` / `jobs` | 等待任务并看日志尾部 / 列出历史任务 |
 | `tool <name> --json '<json>'` | 调用任意工具（含 `game_custom_run` 任意命令） |
@@ -77,7 +93,7 @@ npx -y @deepseek-ai/dsh plugin --profile web add "C:\Users\admin\Documents\game-
 npx -y @deepseek-ai/dsh web
 ```
 
-启动后会话中有 16 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
+启动后会话中有 17 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
 
 ## 两种运行模式：不限制强 AI 的上限
 
@@ -92,7 +108,7 @@ npx -y @deepseek-ai/dsh web
 - `game_job_wait` 让 MCP/CLI 一次拿到最终状态与日志尾部；
 - 核心逻辑不依赖 DSH，MCP 让更多 AI 客户端可接入；后续可再加 GUI 安装包或桌面壳，而不动核心。
 
-## 工具（16 个，DSH / MCP / CLI 共用）
+## 工具（17 个，DSH / MCP / CLI 共用）
 
 | 工具 | 作用 |
 | --- | --- |
@@ -100,7 +116,8 @@ npx -y @deepseek-ai/dsh web
 | `game_project_get` | 读取模式、范围卡、阶段门、任务摘要 |
 | `game_project_update` | 切换 `guided/free`、`editor_path`、Unity 工程路径、核心循环 |
 | `game_engine_status` | 探测 Unity Hub / Unity Editor / Unreal |
-| `game_unity_scaffold` | 把已验证的 Unity 第一切片模板复制进工程（不覆盖已有文件） |
+| `game_unity_scaffold` | 套用已验证的 Unity 模板：`grid` 或 `rollball`（不覆盖已有文件） |
+| `game_rea_analyze_reference` | 对有权分析的本地 JS 应用生成 REA 证据摘要（`evidence.json` / `rea-summary.md`） |
 | `game_task_create` / `game_task_update` / `game_task_list` | 任务板 |
 | `game_gate_set` | G0–G5 阶段门 |
 | `game_preset_run` | `unity_compile` / `unity_editmode_tests` / `unity_build_windows` / `unity_open` |
@@ -112,8 +129,9 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 15 个单元测试
+npm test                 # 20 个单元测试
 npm run check            # 语法检查
+node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity / Unreal
 ```
 
@@ -124,23 +142,30 @@ game-harness/
 ├─ index.mjs                 ← DSH 插件薄适配器
 ├─ bin/game-harness.mjs      ← 软件版 CLI + MCP 入口
 ├─ lib/
-│  ├─ tools.mjs              ← 16 个工具的唯一定义（DSH/MCP/CLI 共用）
+│  ├─ tools.mjs              ← 17 个工具的唯一定义（DSH/MCP/CLI 共用）
 │  ├─ mcp.mjs                ← 零依赖 MCP stdio 服务器
 │  ├─ harness.mjs            ← 项目/任务/阶段门/模式/试玩账本
 │  ├─ engines.mjs            ← Unity/Unreal 探测与预设命令
 │  ├─ jobs.mjs               ← 后台任务
-│  └─ scaffold.mjs           ← Unity 模板复制与 manifest 合并
-├─ templates/unity-slice/    ← 真实通过 Unity EditMode 测试的模板
-├─ examples/first-slice/     ← 示例项目 + 已构建的 UnityProject
+│  ├─ scaffold.mjs           ← 双模板复制与 manifest 合并
+│  └─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
+├─ templates/unity-slice/    ← GridRun 2D 模板（EditMode 11/11）
+├─ templates/rollball-3d/    ← RollBall 3D 物理模板（EditMode 7/7）
+├─ examples/first-slice/     ← GridRun 示例项目 + 已构建工程 + 试玩记录
+├─ examples/probes/roll-ball/           ← RollBall 3D 物理探针
+├─ examples/probes/reference-js/        ← 自建授权 JS 参考样本
+├─ examples/probes/reference-js-analysis/ ← REA 摘要 → 行为规格 → 11 条验收用例
 ├─ docs/PLAN.md              ← 路线与验收
+├─ docs/CAPABILITY_MATRIX.md ← 跨项目能力验证与整合结论
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流
-└─ tests/harness.test.mjs    ← 15 个单元测试
+└─ tests/harness.test.mjs    ← 20 个单元测试
 ```
 
 ## 许可与边界
 
 - 本项目 MIT；DSH 为 MIT；Unity/Unreal 为各自权利人商标，本包不分发引擎或游戏素材。
-- 只分析/使用你拥有或明确获授权的参考游戏；REA 只用于行为规格与验收用例，不复制源码或素材。
+- 只分析/使用你拥有或明确获授权的参考程序；REA 只用于静态证据、行为规格与验收用例，不复制源码或素材。
 - 不做绕过付费墙、会员、广告、授权校验、DRM 或模型越狱的组件；个人免费版引擎的收益门槛与商用条款以官网当前条款为准。
+- 本机 REA 默认锁定 `rea-agents@6.0.0`：实测 6.5.0/6.7.0 的 Windows 原生自检（私有对象 DACL）失败，7.x 要求更高 Node 22 小版本；升级 Node 或修复自检后可用 `GAME_HARNESS_REA_PACKAGE` 覆盖并重跑探针。

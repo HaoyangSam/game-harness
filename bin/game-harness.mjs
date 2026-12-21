@@ -3,8 +3,11 @@
  * Game Harness — standalone CLI + MCP stdio server.
  * Shares the exact tool catalog used by the DeepSeek Harness plugin.
  */
+import fs from 'node:fs'
 import { callTool, tools } from '../lib/tools.mjs'
 import { startMcpStdio } from '../lib/mcp.mjs'
+
+const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
 function parseArgv(argv) {
   const positionals = []
@@ -44,9 +47,10 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
 
 用法：
   game-harness doctor [--workspace <dir>]                 检查 Unity/Unreal 与项目环境
-  game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--mode guided|free]
+  game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--slice-minutes <5-30>] [--mode guided|free]
   game-harness status [--workspace <dir>]                 查看项目状态
-  game-harness scaffold [--editor-path <Unity.exe>]       套用 Unity 第一切片模板
+  game-harness scaffold [--template grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板
+  game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]  用 REA 生成参考 JS 应用的证据摘要
   game-harness tool <工具名> [--json '<参数JSON>']        调用任意工具（也可从 stdin 读 JSON）
   game-harness preset <预设名>                            启动 unity_compile / unity_editmode_tests / unity_build_windows / unity_open
   game-harness wait <jobId> [--timeout-ms 120000]         等待后台任务结束并输出日志尾部
@@ -63,7 +67,7 @@ export async function runCli(argv = process.argv.slice(2)) {
   const ctx = { defaultWorkspace: workspace }
 
   if (flags.version || command === 'version') {
-    console.log('game-harness 0.2.0')
+    console.log(`game-harness ${PACKAGE_VERSION}`)
     return
   }
   if (command === 'help' || flags.help) {
@@ -104,7 +108,17 @@ export async function runCli(argv = process.argv.slice(2)) {
     if (command === 'scaffold') {
       const payload = { workspace }
       if (typeof flags['editor-path'] === 'string') payload.editor_path = flags['editor-path']
+      if (typeof flags.template === 'string') payload.template = flags.template
       console.log(await callTool('game_unity_scaffold', payload, ctx))
+      return
+    }
+    if (command === 'rea-analyze') {
+      const reference = positionals[1]
+      if (!reference) throw Object.assign(new Error('用法：game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]'), { code: 'INVALID_INPUT' })
+      const payload = { workspace, reference, authorized: flags.authorized === true || flags.authorized === 'true' }
+      if (typeof flags['output-dir'] === 'string') payload.output_dir = flags['output-dir']
+      if (typeof flags['timeout-ms'] === 'string') payload.timeout_ms = Number(flags['timeout-ms'])
+      console.log(await callTool('game_rea_analyze_reference', payload, ctx))
       return
     }
     if (command === 'tool') {

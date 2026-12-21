@@ -6,7 +6,7 @@ Game Harness 的软件版自带一个零依赖 MCP stdio 服务器：
 node "C:\Users\admin\Documents\game-harness\bin\game-harness.mjs" mcp --workspace "D:\MyGame"
 ```
 
-它暴露与 DSH 插件完全相同的 16 个 `game_*` 工具（`initialize` / `tools/list` / `tools/call`）。`--workspace` 是默认工作目录，客户端调用工具时也可以每次传 `workspace` 覆盖。
+它暴露与 DSH 插件完全相同的 17 个 `game_*` 工具（`initialize` / `tools/list` / `tools/call`）。`--workspace` 是默认工作目录，客户端调用工具时也可以每次传 `workspace` 覆盖。
 
 ## 通用 MCP 配置（Claude Desktop / Claude Code / Cursor / Codex 等）
 
@@ -60,5 +60,5 @@ claude mcp add game-harness -- node "C:\Users\admin\Documents\game-harness\bin\g
 
 - 客户端连不上：先在终端手动运行上面的 `node ... mcp --workspace ...`，它应该保持静默等待 JSON-RPC 行输入；手动输入 `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` 回车应得到一行 JSON。
 - 中文路径/空格路径：在 JSON 里用双反斜杠或正斜杠（`C:/Users/...`）。
-- 不确定工具名：运行 `node bin/game-harness.mjs tools` 查看全部 16 个工具。
+- 不确定工具名：运行 `node bin/game-harness.mjs tools` 查看全部 17 个工具。
 - 若客户端只支持 SSE 旧协议，可先用 CLI（`node bin/game-harness.mjs tool <name> --json ...`）作为过渡。
