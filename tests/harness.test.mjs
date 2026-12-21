@@ -122,10 +122,24 @@ test('detectEngines finds fake Unity and Unreal installs from custom roots', () 
   assert.match(formatEngineStatus(detection), /Unity：已找到 6000\.0\.30f1/)
 })
 
+test('detectEngines scans standalone Unity install folders without Hub', () => {
+  const root = tempDir()
+  const programRoot = path.join(root, 'Program Files')
+  const standalone = path.join(programRoot, 'Unity 6000.3.31f1', 'Editor', 'Unity.exe')
+  fs.mkdirSync(path.dirname(standalone), { recursive: true })
+  fs.writeFileSync(standalone, '')
+  const detection = detectEngines({
+    platform: 'win32', env: {}, home: root, editorRoots: [], hubPaths: [], unrealRoots: [],
+    programRoots: [programRoot],
+  })
+  assert.equal(detection.unity.selected.path, standalone)
+  assert.equal(detection.unity.selected.version, '6000.3.31f1')
+})
+
 test('detectEngines returns clear missing status without installs', () => {
   const root = tempDir()
   const detection = detectEngines({
-    platform: 'win32', env: {}, home: root, editorRoots: [], hubPaths: [], unrealRoots: [],
+    platform: 'win32', env: {}, home: root, editorRoots: [], hubPaths: [], unrealRoots: [], programRoots: [],
   })
   assert.equal(detection.unity.selected, null)
   assert.equal(detection.unreal.selected, null)
