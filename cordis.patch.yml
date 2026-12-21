@@ -1,0 +1,9 @@
+# dsh-game-harness — execution-loop bundle for DeepSeek Harness
+#
+# No sibling plugin rows are required for V0.1. The bundle mounts the
+# game-harness plugin, which registers game_* tools and the game-harness
+# runtime skill. Optional REA or other plugins can be layered separately.
+
+- insert:
+    - id: game-harness
+      name: 'dsh-game-harness'

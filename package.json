@@ -1,0 +1,43 @@
+{
+  "name": "dsh-game-harness",
+  "version": "0.1.0",
+  "description": "Execution-loop harness for AI-driven Unity game development on DeepSeek Harness: scope card, gates, task board, engine probe, background compile/test jobs, and workflow skill.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "lib/",
+    "cordis.patch.yml",
+    "README.md",
+    "docs/",
+    "scripts/",
+    "LICENSE",
+    "NOTICE.md",
+    "tests/"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "unity",
+    "game-development",
+    "agent-harness"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test ./tests/harness.test.mjs",
+    "check": "node --check index.mjs && node --check lib/harness.mjs && node --check lib/engines.mjs && node --check lib/jobs.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

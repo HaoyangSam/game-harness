@@ -1,0 +1,5 @@
+node_modules/
+*.tgz
+.DS_Store
+.game-harness/jobs/
+.game-harness/test-results/

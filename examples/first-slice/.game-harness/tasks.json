@@ -1,0 +1,44 @@
+{
+  "next_task": 4,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "写完 12 分钟切片规则与数值表",
+      "description": "在 GDD 中确定核心循环、3 个机制、一局失败/胜利条件与 20 个升级的最小数值。不要写代码，先冻结范围。",
+      "acceptance": "GDD 有核心循环、3 个机制、胜负条件、20 个升级条目；SCOPE 与 GDD 一致。",
+      "area": "design",
+      "priority": "P0",
+      "status": "todo",
+      "evidence": [],
+      "notes": [],
+      "created_at": "2026-12-21T01:56:00.213Z",
+      "updated_at": "2026-12-21T01:56:00.213Z"
+    },
+    {
+      "id": "T2",
+      "title": "实现数据驱动的网格移动与回合推进",
+      "description": "Unity 工程创建后，用纯 C# 逻辑层实现网格地图、玩家移动、回合推进；规则层不依赖 MonoBehaviour 以便 EditMode 测试。",
+      "acceptance": "EditMode 测试覆盖移动、撞墙、回合推进、胜利/失败；unity_editmode_tests 通过。",
+      "area": "code",
+      "priority": "P0",
+      "status": "todo",
+      "evidence": [],
+      "notes": [],
+      "created_at": "2026-12-21T01:56:00.218Z",
+      "updated_at": "2026-12-21T01:56:00.218Z"
+    },
+    {
+      "id": "T3",
+      "title": "实现三选一升级与基础敌人结算",
+      "description": "接入 20 个数据驱动升级中的前 6 个，以及 2 种敌人行为；用占位几何体展示。",
+      "acceptance": "完整一局可运行，自动测试覆盖至少 3 个升级与 2 种敌人行为。",
+      "area": "code",
+      "priority": "P1",
+      "status": "todo",
+      "evidence": [],
+      "notes": [],
+      "created_at": "2026-12-21T01:56:00.223Z",
+      "updated_at": "2026-12-21T01:56:00.223Z"
+    }
+  ]
+}
