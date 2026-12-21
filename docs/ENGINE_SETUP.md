@@ -1,6 +1,6 @@
 # Unity 安装记录（已完成）
 
-> 2026-12-21 更新：已安装 **Unity 6000.7.1f1**（`C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe`），`node scripts/doctor.mjs` 可识别；真实 EditMode 测试 6/6 与 Windows x64 构建均已跑通。下面是 LTSC 安装记录与备用方案。
+> 2026-12-21 更新：已安装 **Unity 6000.7.1f1**（`C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe`），`node scripts/doctor.mjs` 可识别；V0.3 真实 EditMode 测试 11/11、Windows x64 构建与 `-gh-smoke` 冒烟测试均已跑通。下面是 LTSC 安装记录与备用方案。
 
 当前机器：Windows 10 IoT 企业版 LTSC（19044 / 21H2），i5-10400 / 16GB RAM / GT 730 2GB + UHD 630，C 盘剩余约 115GB。
 

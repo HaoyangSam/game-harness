@@ -28,36 +28,87 @@ namespace GameHarness.Game
         public override string ToString() => $"({X},{Y})";
     }
 
+    public sealed class EnemySpec
+    {
+        public string Name { get; }
+        public int X { get; }
+        public int Y { get; }
+        public int Hp { get; }
+        public int Attack { get; }
+
+        public EnemySpec(string name, int x, int y, int hp, int attack)
+        {
+            Name = string.IsNullOrWhiteSpace(name) ? "敌人" : name;
+            X = x;
+            Y = y;
+            Hp = Math.Max(1, hp);
+            Attack = Math.Max(0, attack);
+        }
+    }
+
+    public sealed class EnemyState
+    {
+        public string Name { get; }
+        public int X { get; internal set; }
+        public int Y { get; internal set; }
+        public int Hp { get; internal set; }
+        public int MaxHp { get; }
+        public int Attack { get; }
+        public GridPos Position => new GridPos(X, Y);
+
+        internal EnemyState(EnemySpec spec)
+        {
+            Name = spec.Name;
+            X = spec.X;
+            Y = spec.Y;
+            Hp = spec.Hp;
+            MaxHp = spec.Hp;
+            Attack = spec.Attack;
+        }
+    }
+
     public sealed class UpgradeOption
     {
         public string Id { get; }
         public string Name { get; }
+        public string Description { get; }
         public int AttackBonus { get; }
         public int MaxHpBonus { get; }
+        public int HealOnKillBonus { get; }
 
-        public UpgradeOption(string id, string name, int attackBonus, int maxHpBonus)
+        public UpgradeOption(string id, string name, string description, int attackBonus, int maxHpBonus, int healOnKillBonus)
         {
             Id = id;
             Name = name;
+            Description = description;
             AttackBonus = attackBonus;
             MaxHpBonus = maxHpBonus;
+            HealOnKillBonus = healOnKillBonus;
         }
     }
 
     /// <summary>
-    /// Deterministic core loop for the first slice:
-    /// move on a grid -> reach the exit -> choose 1 of 3 upgrades -> next floor.
-    /// UI and scene code should call this class rather than reimplement rules.
+    /// Deterministic rules core for the first playable slice.
+    /// Loop: move on a grid, bump-attack enemies, clear the floor to unlock the exit,
+    /// reach the exit, choose 1 of 3 upgrades, descend to the next floor.
+    /// Pure C# (no UnityEngine references) so it is fast to test in EditMode.
     /// </summary>
     public sealed class GridRun
     {
-        public const int DefaultWidth = 5;
-        public const int DefaultHeight = 5;
-        public const int DefaultMaxFloor = 3;
+        public const int DefaultWidth = 6;
+        public const int DefaultHeight = 6;
+        public const int DefaultMaxFloor = 5;
+        public const int DefaultStartHp = 20;
+        public const int DefaultStartAttack = 3;
+        public const int FloorClearHeal = 3;
+        private const int MaxLogEntries = 10;
 
         private readonly Random _rng;
+        private readonly List<EnemyState> _enemies = new List<EnemyState>();
+        private readonly List<string> _log = new List<string>();
         private List<UpgradeOption> _offered = new List<UpgradeOption>();
 
+        public int Seed { get; }
         public int Width { get; }
         public int Height { get; }
         public int MaxFloor { get; }
@@ -67,31 +118,65 @@ namespace GameHarness.Game
         public int Hp { get; private set; }
         public int MaxHp { get; private set; }
         public int Attack { get; private set; }
+        public int HealOnKill { get; private set; }
         public int Steps { get; private set; }
+        public int Kills { get; private set; }
         public bool AwaitingUpgrade { get; private set; }
         public bool Victory { get; private set; }
+        public bool Defeat { get; private set; }
+        public bool ExitOpen => _enemies.Count == 0;
+        public bool IsOver => Victory || Defeat;
+        public IReadOnlyList<EnemyState> Enemies => _enemies;
         public IReadOnlyList<UpgradeOption> Offered => _offered;
+        public IReadOnlyList<string> Log => _log;
 
-        public GridRun(int seed = 1, int width = DefaultWidth, int height = DefaultHeight, int maxFloor = DefaultMaxFloor)
+        public GridRun(
+            int seed = 1,
+            int width = DefaultWidth,
+            int height = DefaultHeight,
+            int maxFloor = DefaultMaxFloor,
+            IEnumerable<EnemySpec> initialEnemies = null)
         {
             if (width < 2 || height < 2) throw new ArgumentOutOfRangeException(nameof(width), "Grid must be at least 2x2.");
             if (maxFloor < 1) throw new ArgumentOutOfRangeException(nameof(maxFloor), "MaxFloor must be at least 1.");
 
+            Seed = seed;
             _rng = new Random(seed);
             Width = width;
             Height = height;
             MaxFloor = maxFloor;
             Exit = new GridPos(width - 1, height - 1);
             Floor = 1;
-            MaxHp = 10;
+            MaxHp = DefaultStartHp;
             Hp = MaxHp;
-            Attack = 2;
+            Attack = DefaultStartAttack;
             Player = new GridPos(0, 0);
+
+            if (initialEnemies != null)
+            {
+                foreach (EnemySpec spec in initialEnemies)
+                {
+                    if (spec == null) continue;
+                    if (spec.X < 0 || spec.X >= Width || spec.Y < 0 || spec.Y >= Height)
+                        throw new ArgumentOutOfRangeException(nameof(initialEnemies), "Enemy spawn is outside the grid.");
+                    if ((spec.X == 0 && spec.Y == 0) || (spec.X == Exit.X && spec.Y == Exit.Y))
+                        throw new ArgumentException("Enemy cannot spawn on the player start or the exit.", nameof(initialEnemies));
+                    if (EnemyAt(new GridPos(spec.X, spec.Y)) != null)
+                        throw new ArgumentException("Two enemies cannot spawn on the same cell.", nameof(initialEnemies));
+                    _enemies.Add(new EnemyState(spec));
+                }
+                AddLog($"第 1 层：清空 {_enemies.Count} 个敌人后，走到出口选择升级。");
+            }
+            else
+            {
+                SpawnFloorEnemies();
+                AddLog($"第 1 层：清空 {_enemies.Count} 个敌人后，走到出口选择升级。");
+            }
         }
 
         public bool Move(Direction direction)
         {
-            if (Victory || AwaitingUpgrade) return false;
+            if (Victory || Defeat || AwaitingUpgrade) return false;
 
             int nx = Player.X;
             int ny = Player.Y;
@@ -105,14 +190,55 @@ namespace GameHarness.Game
             }
 
             if (nx < 0 || nx >= Width || ny < 0 || ny >= Height) return false;
-
-            Player = new GridPos(nx, ny);
-            Steps += 1;
-            if (Player.Equals(Exit))
+            GridPos target = new GridPos(nx, ny);
+            EnemyState enemy = EnemyAt(target);
+            if (enemy != null)
             {
-                AwaitingUpgrade = true;
-                _offered = BuildOffers();
+                enemy.Hp -= Attack;
+                if (enemy.Hp <= 0)
+                {
+                    _enemies.Remove(enemy);
+                    Kills += 1;
+                    AddLog($"你击败了{enemy.Name}。");
+                    if (HealOnKill > 0 && Hp < MaxHp)
+                    {
+                        int heal = Math.Min(HealOnKill, MaxHp - Hp);
+                        Hp += heal;
+                        AddLog($"吞噬回复 {heal} HP。");
+                    }
+                    if (_enemies.Count == 0) AddLog("敌人已清空，出口已开启！");
+                }
+                else
+                {
+                    AddLog($"你攻击{enemy.Name}，造成 {Attack} 伤害（剩余 {enemy.Hp} HP）。");
+                }
+                RunEnemyTurn();
+                return true;
             }
+
+            if (target.Equals(Exit) && _enemies.Count > 0)
+            {
+                AddLog("出口被敌人封锁：先清空本层敌人。");
+                return false;
+            }
+
+            Player = target;
+            Steps += 1;
+            if (target.Equals(Exit))
+            {
+                HandleExitReached();
+                return true;
+            }
+
+            RunEnemyTurn();
+            return true;
+        }
+
+        public bool Wait()
+        {
+            if (Victory || Defeat || AwaitingUpgrade) return false;
+            AddLog(_enemies.Count > 0 ? "你原地等待，敌人行动。" : "你原地等待。");
+            RunEnemyTurn();
             return true;
         }
 
@@ -124,43 +250,183 @@ namespace GameHarness.Game
             UpgradeOption chosen = _offered[index];
             Attack += chosen.AttackBonus;
             MaxHp += chosen.MaxHpBonus;
-            Hp = Math.Min(MaxHp, Hp + Math.Max(2, chosen.MaxHpBonus));
-
-            if (Floor >= MaxFloor)
-            {
-                Victory = true;
-                AwaitingUpgrade = false;
-                _offered = new List<UpgradeOption>();
-                return chosen;
-            }
+            Hp = Math.Min(MaxHp, Hp + chosen.MaxHpBonus);
+            HealOnKill += chosen.HealOnKillBonus;
+            AddLog($"选择升级：{chosen.Name}（{chosen.Description}）。");
 
             Floor += 1;
             Player = new GridPos(0, 0);
             AwaitingUpgrade = false;
             _offered = new List<UpgradeOption>();
+
+            if (Hp < MaxHp)
+            {
+                int heal = Math.Min(FloorClearHeal, MaxHp - Hp);
+                Hp += heal;
+                AddLog($"短暂休整，回复 {heal} HP。");
+            }
+
+            SpawnFloorEnemies();
+            AddLog($"—— 第 {Floor} 层：{_enemies.Count} 个敌人 ——");
             return chosen;
+        }
+
+        private void HandleExitReached()
+        {
+            if (Floor >= MaxFloor)
+            {
+                Victory = true;
+                AddLog($"你突破了全部 {MaxFloor} 层，胜利！");
+                return;
+            }
+            AwaitingUpgrade = true;
+            _offered = BuildOffers();
+            AddLog($"到达第 {Floor} 层出口：三选一升级。");
+        }
+
+        private void RunEnemyTurn()
+        {
+            if (Defeat || _enemies.Count == 0) return;
+
+            // Snapshot so removing/iterating is safe; enemies act in spawn order.
+            var snapshot = new List<EnemyState>(_enemies);
+            foreach (EnemyState enemy in snapshot)
+            {
+                if (Defeat) break;
+                if (!_enemies.Contains(enemy)) continue;
+
+                int distance = Math.Abs(enemy.X - Player.X) + Math.Abs(enemy.Y - Player.Y);
+                if (distance == 1)
+                {
+                    int damage = enemy.Attack;
+                    Hp = Math.Max(0, Hp - damage);
+                    AddLog($"{enemy.Name} 攻击你，-{damage} HP。");
+                    if (Hp <= 0)
+                    {
+                        Defeat = true;
+                        AddLog("你倒下了……");
+                        break;
+                    }
+                    continue;
+                }
+
+                MoveEnemyTowardPlayer(enemy);
+            }
+        }
+
+        private void MoveEnemyTowardPlayer(EnemyState enemy)
+        {
+            int dx = Math.Sign(Player.X - enemy.X);
+            int dy = Math.Sign(Player.Y - enemy.Y);
+            int adx = Math.Abs(Player.X - enemy.X);
+            int ady = Math.Abs(Player.Y - enemy.Y);
+
+            if (adx >= ady)
+            {
+                if (TryEnemyStep(enemy, enemy.X + dx, enemy.Y)) return;
+                TryEnemyStep(enemy, enemy.X, enemy.Y + dy);
+            }
+            else
+            {
+                if (TryEnemyStep(enemy, enemy.X, enemy.Y + dy)) return;
+                TryEnemyStep(enemy, enemy.X + dx, enemy.Y);
+            }
+        }
+
+        private bool TryEnemyStep(EnemyState enemy, int nx, int ny)
+        {
+            if (nx < 0 || nx >= Width || ny < 0 || ny >= Height) return false;
+            if (nx == Player.X && ny == Player.Y) return false;
+            if (nx == Exit.X && ny == Exit.Y) return false;
+            foreach (EnemyState other in _enemies)
+            {
+                if (!ReferenceEquals(other, enemy) && other.X == nx && other.Y == ny) return false;
+            }
+            enemy.X = nx;
+            enemy.Y = ny;
+            return true;
+        }
+
+        private EnemyState EnemyAt(GridPos cell)
+        {
+            foreach (EnemyState enemy in _enemies)
+            {
+                if (enemy.X == cell.X && enemy.Y == cell.Y) return enemy;
+            }
+            return null;
+        }
+
+        private void SpawnFloorEnemies()
+        {
+            _enemies.Clear();
+            int slimes;
+            int brutes;
+            switch (Floor)
+            {
+                case 1: slimes = 2; brutes = 0; break;
+                case 2: slimes = 2; brutes = 1; break;
+                case 3: slimes = 1; brutes = 2; break;
+                case 4: slimes = 1; brutes = 2; break;
+                default: slimes = 2; brutes = 2; break;
+            }
+
+            int total = slimes + brutes;
+            var strict = new List<GridPos>();
+            var relaxed = new List<GridPos>();
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    var cell = new GridPos(x, y);
+                    if (x == 0 && y == 0) continue;
+                    if (cell.Equals(Exit)) continue;
+                    relaxed.Add(cell);
+                    if (x + y >= 2) strict.Add(cell);
+                }
+            }
+            List<GridPos> pool = strict.Count >= total ? strict : relaxed;
+            Shuffle(pool);
+
+            for (int i = 0; i < total && i < pool.Count; i++)
+            {
+                bool isBrute = i >= slimes;
+                string name = isBrute ? "重甲兽" : "史莱姆";
+                int hp = isBrute ? 4 + Floor : 2 + Floor;
+                int attack = isBrute ? 2 : 1;
+                _enemies.Add(new EnemyState(new EnemySpec(name, pool[i].X, pool[i].Y, hp, attack)));
+            }
         }
 
         private List<UpgradeOption> BuildOffers()
         {
             var pool = new List<UpgradeOption>
             {
-                new UpgradeOption("sharp-edge", "锋利边缘", 1, 0),
-                new UpgradeOption("iron-skin", "铁皮身躯", 0, 3),
-                new UpgradeOption("battle-rhythm", "战斗节奏", 1, 1),
-                new UpgradeOption("deep-breath", "深呼吸", 0, 5),
-                new UpgradeOption("heavy-strike", "重击", 2, 0),
+                new UpgradeOption("sharp-edge", "锋利边缘", "+1 攻击", 1, 0, 0),
+                new UpgradeOption("heavy-strike", "重击", "+2 攻击", 2, 0, 0),
+                new UpgradeOption("iron-skin", "铁皮身躯", "+4 最大生命并回复 4", 0, 4, 0),
+                new UpgradeOption("deep-breath", "深呼吸", "+6 最大生命并回复 6", 0, 6, 0),
+                new UpgradeOption("battle-rhythm", "战斗节奏", "+1 攻击，+2 最大生命", 1, 2, 0),
+                new UpgradeOption("devour", "吞噬", "每次击杀回复 2 生命", 0, 0, 2),
             };
+            Shuffle(pool);
+            return pool.GetRange(0, Math.Min(3, pool.Count));
+        }
 
-            // Fisher-Yates partial shuffle: deterministic for a given seed and call order.
-            for (int i = pool.Count - 1; i > 0; i--)
+        private void Shuffle<T>(IList<T> items)
+        {
+            for (int i = items.Count - 1; i > 0; i--)
             {
                 int j = _rng.Next(i + 1);
-                UpgradeOption tmp = pool[i];
-                pool[i] = pool[j];
-                pool[j] = tmp;
+                T tmp = items[i];
+                items[i] = items[j];
+                items[j] = tmp;
             }
-            return pool.GetRange(0, 3);
+        }
+
+        private void AddLog(string message)
+        {
+            _log.Add(message);
+            while (_log.Count > MaxLogEntries) _log.RemoveAt(0);
         }
     }
 }

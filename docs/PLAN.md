@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.2 更新）
+# Game Harness 项目方案（V0.3 更新）
 
 > 目标：让个人开发者用 AI 在 Unity 里完成**可验证**的开发循环，先做出一款“美术轻、玩法重”的 10–15 分钟垂直切片，再决定是否扩展。对强 AI 不设能力上限：工具是可选的执行器与证据账本。
 
@@ -25,13 +25,13 @@
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
 - 单元测试 15/15 通过；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
-- 真实 Unity 工程 `examples/first-slice/UnityProject`：
-  - `unity_compile` -> passed；
-  - `unity_editmode_tests` -> 6/6 通过；
-  - `unity_build_windows` -> 产出 `Builds/Windows/GameHarness.exe`。
-- 新目录从零 `init → scaffold → unity_editmode_tests` 通过 6/6。
-- CLI 的 `game_custom_run` 与 `jobs` 实跑通过。
-- MCP stdio 真实子进程握手、`tools/list`、`tools/call` 通过。
+- 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
+- **V0.3 已验证部分**：
+  - `GridRun` 规则核心扩展为 6×6 × 5 层、两种敌人、撞敌攻击、敌人追击/攻击、清敌开出口、三选一升级、层间回复、胜负与确定性种子；
+  - 新增 `Game.Presentation` 占位 UI（IMGUI，1280×720 虚拟画布，网格/血条/敌人摘要/日志/升级与胜负遮罩/键盘鼠标输入/重开）；
+  - 真实 `unity_editmode_tests` **11/11 通过**，Windows 构建通过；
+  - 构建产物 `GameHarness.exe -batchmode -nographics -gh-smoke` 退出码 0，日志输出 `[GameHarness] smoke-ok`；窗口模式实机截图确认 UI 渲染正常；
+  - `templates/unity-slice` 已同步 V0.3，新目录从零 `init → scaffold → unity_editmode_tests` 通过 11/11。
 
 ## 4. 路线
 
@@ -43,12 +43,13 @@
 - [x] DSH 插件改为薄适配器，共用工具目录
 - [x] guided / free 双模式与 `game_custom_run`
 
-### V0.3 — 第一个真正可玩的垂直切片
+### V0.3 — 第一个真正可玩的垂直切片（代码与构建已完成，待试玩调优）
 
-- 以 `examples/first-slice` 为起点：把 `GridRun` 接到真正可玩的场景（占位 UI、输入、回合、敌人、三选一）；
-- 做到 10–15 分钟可玩、至少 5 次真实试玩记录；
-- 关卡/内容数据化，EditMode 测试覆盖规则层；
-- 产出 Windows 可执行构建给用户试玩。
+- [x] 以 `examples/first-slice` 为起点：把 `GridRun` 接到真正可玩的场景（占位 UI、输入、回合、敌人、三选一）
+- [x] 关卡/内容数据化，EditMode 测试覆盖规则层（11/11）
+- [x] 产出 Windows 可执行构建并通过 `-gh-smoke` 冒烟测试
+- [x] 同步 `templates/unity-slice` 并从零目录验证
+- [ ] 至少 5 次真实试玩记录（`docs/qa/PLAYTESTS.md`），按反馈调整 10–15 分钟节奏与难度
 
 ### V0.4 — 软件化与生态接入
 

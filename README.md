@@ -10,7 +10,7 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.2 已在本机跑通真实 Unity 闭环
+## 当前状态：V0.3 可玩垂直切片已构建，待真实试玩
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
@@ -21,11 +21,25 @@
 | MCP stdio 服务器 | 已完成并测试：`initialize` / `tools/list` / `tools/call` |
 | DSH 插件 | 已完成；临时 DSH 0.3.0-rc.4 profile 启动 Web 无插件加载错误 |
 | Unity 真实工程 | `examples/first-slice/UnityProject` 由 Unity 6000.7.1f1 创建 |
-| 真实 EditMode 测试 | **6/6 通过**（`GridRun` 核心循环） |
-| 真实 Windows x64 构建 | 已产出 `UnityProject/Builds/Windows/GameHarness.exe` |
-| 从零脚手架闭环 | CLI `init → scaffold → unity_editmode_tests` 在新目录跑通，6/6 通过 |
+| 真实 EditMode 测试 | **11/11 通过**（新版 `GridRun` 规则 + 升级/胜负/确定性） |
+| 真实 Windows x64 构建 | 已产出可玩版 `UnityProject/Builds/Windows/GameHarness.exe` |
+| 构建冒烟测试 | `GameHarness.exe -batchmode -nographics -gh-smoke` 退出码 0，日志 `[GameHarness] smoke-ok` |
+| 从零脚手架闭环 | CLI `init → scaffold → unity_editmode_tests` 在新目录跑通，11/11 通过 |
+| 真实试玩记录 | 待用户试玩并填写 `docs/qa/PLAYTESTS.md`（G3 目标 ≥5 次） |
 | 强代理模式 | `mode: "free"` 关闭证据/WIP/阶段门硬限制；`game_custom_run` 可跑任意命令 |
 | 全局 pnpm / 正式 DSH profile | 尚未安装；DSH 验证用的是临时 pnpm 与临时 profile |
+
+## V0.3 可玩切片：格子肉鸽 · 第一切片
+
+`examples/first-slice/UnityProject`（以及同步后的 `templates/unity-slice`）现在是一套可直接玩的占位 UI 回合制格子肉鸽：
+
+- **规则**：6×6 网格、5 层；初始 HP 20 / 攻击 3；史莱姆（低血低攻）与重甲兽（高血高攻）按层数增强；
+- **回合**：移动或等待后敌人行动；相邻敌人攻击，否则朝玩家靠近；撞向敌人即攻击并消耗回合，未击杀时敌人会占住格子；
+- **出口**：清空本层敌人后出口解锁；到达出口三选一升级（锋利边缘 / 重击 / 铁皮身躯 / 深呼吸 / 战斗节奏 / 吞噬），随后进入下一层并回复 3 HP；通过第 5 层出口获胜，HP 归零失败；
+- **操作**：方向键 / WASD 或点击相邻格移动，`Space` 等待，数字键 `1–3` 选升级，`R` 重开；
+- **入口**：直接运行 `examples/first-slice/UnityProject/Builds/Windows/GameHarness.exe`（1280×720 窗口），场景由 `GameBootstrap` 自动启动，无需手动挂脚本。
+
+规则核心在 `Assets/Game/Runtime/GridRun.cs`（纯 C#、`noEngineReferences`），占位 UI 在 `Assets/Game/Presentation/GridGameApp.cs`，分层清楚：以后换成正式场景/美术时不需要改规则核心。
 
 ## 软件版（CLI + MCP）
 
