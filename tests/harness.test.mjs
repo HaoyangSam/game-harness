@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawn } from 'node:child_process'
+
+const CLI_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'game-harness.mjs')
 
 import {
   GameHarnessError,
@@ -17,6 +21,8 @@ import {
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, formatEngineStatus } from '../lib/engines.mjs'
 import { startJob, waitForJob, readJob, readJobLog } from '../lib/jobs.mjs'
+import { handleMcpMessage } from '../lib/mcp.mjs'
+import { scaffoldUnityProject } from '../lib/scaffold.mjs'
 import { apply, tools, skill } from '../index.mjs'
 
 function tempDir(prefix = 'game-harness-test-') {
@@ -170,6 +176,9 @@ test('buildPresetCommand builds Unity compile/test/open commands and validates p
   assert.ok(tests.args.some(a => a.endsWith('editmode.xml')))
   const open = buildPresetCommand(current, ws, 'unity_open')
   assert.equal(open.args.includes('-batchmode'), false)
+  const build = buildPresetCommand(current, ws, 'unity_build_windows')
+  assert.ok(build.args.includes('-executeMethod'))
+  assert.ok(build.args.includes('GameHarness.EditorTools.BuildGame.BuildWindows'))
   assert.throws(() => buildPresetCommand(current, ws, 'nope'), err => err.code === 'INVALID_PRESET')
 
   updateProject(ws, { editor_path: '' })
@@ -207,7 +216,7 @@ test('background jobs record passed/failed status and log output', async () => {
   assert.match(readJob(ws, bad.id).error, /exited with 7/)
 })
 
-test('plugin apply registers 12 tools and a runtime skill', () => {
+test('plugin apply registers all catalog tools and a runtime skill', () => {
   const registeredTools = []
   const registeredSkills = []
   const fake = {
@@ -217,10 +226,10 @@ test('plugin apply registers 12 tools and a runtime skill', () => {
     },
   }
   apply(fake)
-  assert.equal(registeredTools.length, 12)
+  assert.ok(registeredTools.length >= 16)
+  assert.equal(registeredTools.length, tools.length)
   assert.equal(registeredSkills.length, 1)
   assert.equal(registeredSkills[0], skill)
-  assert.equal(tools.length, 12)
   for (const tool of registeredTools) {
     assert.equal(typeof tool.output.render, 'function')
     assert.equal(tool.output.schema.type, 'object')
@@ -242,4 +251,105 @@ test('tools use session cwd as default workspace and return readable errors', as
   const engine = tools.find(t => t.name === 'game_engine_status')
   const engineRes = await engine.execute({ workspace: ws })
   assert.match(engineRes.text, /Unity：/)
+})
+
+test('free mode removes evidence, WIP and gate hard limits for strong agents', () => {
+  const ws = tempDir()
+  initProject(ws, {
+    name: '强代理项目', engine: 'unity', mode: 'free',
+    genre: '自动化', core_loop: '搭建产线', target_slice_minutes: 10,
+  })
+  assert.equal(readProject(ws).mode, 'free')
+  const t1 = createTask(ws, { title: 'A', priority: 'P0' })
+  const t2 = createTask(ws, { title: 'B', priority: 'P0' })
+  updateTask(ws, t1.id, { status: 'doing' })
+  updateTask(ws, t2.id, { status: 'doing' })
+  const done = updateTask(ws, t1.id, { status: 'done' })
+  assert.equal(done.status, 'done')
+  assert.equal(done.evidence.length, 0)
+  const project = setGate(ws, 'G2', 'passed')
+  assert.equal(project.gates.find(g => g.id === 'G2').status, 'passed')
+  const agents = fs.readFileSync(path.join(ws, 'AGENTS.md'), 'utf8')
+  assert.match(agents, /当前模式：free/)
+  assert.match(agents, /不限制/)
+
+  const guided = updateProject(ws, { mode: 'guided' })
+  assert.equal(guided.mode, 'guided')
+  const t3 = createTask(ws, { title: 'C', priority: 'P1' })
+  assert.throws(() => updateTask(ws, t3.id, { status: 'done' }), err => err.code === 'EVIDENCE_REQUIRED')
+})
+
+test('scaffoldUnityProject copies the verified slice template and merges manifest', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const fakeEditor = path.join(ws, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(ws, { editor_path: fakeEditor })
+  fs.mkdirSync(path.join(ws, 'UnityProject', 'Packages'), { recursive: true })
+  fs.writeFileSync(path.join(ws, 'UnityProject', 'Packages', 'manifest.json'), JSON.stringify({ dependencies: { 'com.unity.modules.ui': '1.0.0' } }))
+  const result = scaffoldUnityProject(ws)
+  assert.equal(result.alreadyInitialized, false)
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'GridRun.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Tests', 'EditMode', 'GridRunTests.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Editor', 'BuildGame.cs')))
+  const manifest = JSON.parse(fs.readFileSync(path.join(result.unityProject, 'Packages', 'manifest.json'), 'utf8'))
+  assert.ok(manifest.dependencies['com.unity.test-framework'])
+  assert.ok(manifest.dependencies['com.unity.modules.ui'])
+  assert.equal(scaffoldUnityProject(ws).alreadyInitialized, true)
+})
+
+test('MCP handler supports initialize, tools/list and tools/call', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const ctx = { defaultWorkspace: ws }
+  const init = await handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }, ctx)
+  assert.equal(init.result.protocolVersion, '2025-06-18')
+  assert.equal(init.result.serverInfo.name, 'game-harness')
+  assert.equal(await handleMcpMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, ctx), null)
+  const listed = await handleMcpMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, ctx)
+  assert.ok(listed.result.tools.length >= 16)
+  assert.ok(listed.result.tools.some(t => t.name === 'game_custom_run'))
+  const called = await handleMcpMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'game_project_get', arguments: {} } }, ctx)
+  assert.equal(called.result.isError, false)
+  assert.match(called.result.content[0].text, /占位肉鸽/)
+  const missing = await handleMcpMessage({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'game_project_get', arguments: { workspace: tempDir() } } }, ctx)
+  assert.equal(missing.result.isError, true)
+  assert.match(missing.result.content[0].text, /NOT_FOUND/)
+})
+
+test('CLI starts as an MCP stdio server and answers JSON-RPC', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const child = spawn(process.execPath, [CLI_PATH, 'mcp', '--workspace', ws], { stdio: ['pipe', 'pipe', 'pipe'] })
+  const lines = []
+  let buffer = ''
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', chunk => {
+    buffer += chunk
+    let index
+    while ((index = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, index).trim()
+      buffer = buffer.slice(index + 1)
+      if (line) lines.push(JSON.parse(line))
+    }
+  })
+  const waitForLines = async (count, timeoutMs = 8000) => {
+    const started = Date.now()
+    while (lines.length < count) {
+      if (Date.now() - started > timeoutMs) throw new Error(`MCP CLI timeout, got ${lines.length}/${count} lines`)
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+  }
+  try {
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } })}\n`)
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'game_project_get', arguments: {} } })}\n`)
+    await waitForLines(2)
+    assert.equal(lines[0].id, 1)
+    assert.equal(lines[1].id, 2)
+    assert.equal(lines[1].result.isError, false)
+    assert.match(lines[1].result.content[0].text, /占位肉鸽/)
+  } finally {
+    child.kill()
+  }
 })

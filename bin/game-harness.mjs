@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+/**
+ * Game Harness — standalone CLI + MCP stdio server.
+ * Shares the exact tool catalog used by the DeepSeek Harness plugin.
+ */
+import { callTool, tools } from '../lib/tools.mjs'
+import { startMcpStdio } from '../lib/mcp.mjs'
+
+function parseArgv(argv) {
+  const positionals = []
+  const flags = {}
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i]
+    if (token.startsWith('--')) {
+      const key = token.slice(2)
+      const next = argv[i + 1]
+      if (next === undefined || next.startsWith('--')) {
+        flags[key] = true
+      } else {
+        flags[key] = next
+        i += 1
+      }
+    } else {
+      positionals.push(token)
+    }
+  }
+  return { positionals, flags }
+}
+
+async function readStdin() {
+  if (process.stdin.isTTY) return ''
+  const chunks = []
+  for await (const chunk of process.stdin) chunks.push(chunk)
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+function fail(error) {
+  const code = error?.code || 'GAME_HARNESS_ERROR'
+  console.error(`Game Harness error [${code}]: ${error?.message || String(error)}`)
+  process.exitCode = 1
+}
+
+const HELP = `Game Harness CLI（也是 MCP 服务器）
+
+用法：
+  game-harness doctor [--workspace <dir>]                 检查 Unity/Unreal 与项目环境
+  game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--mode guided|free]
+  game-harness status [--workspace <dir>]                 查看项目状态
+  game-harness scaffold [--editor-path <Unity.exe>]       套用 Unity 第一切片模板
+  game-harness tool <工具名> [--json '<参数JSON>']        调用任意工具（也可从 stdin 读 JSON）
+  game-harness preset <预设名>                            启动 unity_compile / unity_editmode_tests / unity_build_windows / unity_open
+  game-harness wait <jobId> [--timeout-ms 120000]         等待后台任务结束并输出日志尾部
+  game-harness jobs [--limit 20]                          列出最近后台任务
+  game-harness mcp [--workspace <dir>]                    启动 MCP stdio 服务器（给任意 MCP 客户端）
+  game-harness tools                                      列出全部工具名
+  game-harness --version
+`
+
+export async function runCli(argv = process.argv.slice(2)) {
+  const { positionals, flags } = parseArgv(argv)
+  const command = positionals[0] || 'help'
+  const workspace = typeof flags.workspace === 'string' ? flags.workspace : process.cwd()
+  const ctx = { defaultWorkspace: workspace }
+
+  if (flags.version || command === 'version') {
+    console.log('game-harness 0.2.0')
+    return
+  }
+  if (command === 'help' || flags.help) {
+    console.log(HELP)
+    return
+  }
+  if (command === 'mcp') {
+    startMcpStdio({ defaultWorkspace: workspace })
+    return
+  }
+  if (command === 'tools') {
+    for (const tool of tools) console.log(`${tool.name} — ${tool.description}`)
+    return
+  }
+
+  try {
+    if (command === 'doctor') {
+      console.log(await callTool('game_engine_status', { workspace }, ctx))
+      return
+    }
+    if (command === 'init') {
+      const payload = {
+        workspace,
+        name: flags.name,
+        genre: typeof flags.genre === 'string' ? flags.genre : undefined,
+        core_loop: typeof flags['core-loop'] === 'string' ? flags['core-loop'] : undefined,
+        engine: typeof flags.engine === 'string' ? flags.engine : undefined,
+        mode: typeof flags.mode === 'string' ? flags.mode : undefined,
+        target_slice_minutes: typeof flags['slice-minutes'] === 'string' ? Number(flags['slice-minutes']) : undefined,
+      }
+      console.log(await callTool('game_project_init', payload, ctx))
+      return
+    }
+    if (command === 'status') {
+      console.log(await callTool('game_project_get', { workspace }, ctx))
+      return
+    }
+    if (command === 'scaffold') {
+      const payload = { workspace }
+      if (typeof flags['editor-path'] === 'string') payload.editor_path = flags['editor-path']
+      console.log(await callTool('game_unity_scaffold', payload, ctx))
+      return
+    }
+    if (command === 'tool') {
+      const toolName = positionals[1]
+      if (!toolName) throw Object.assign(new Error('用法：game-harness tool <工具名> [--json <JSON>]'), { code: 'INVALID_INPUT' })
+      let args = {}
+      if (typeof flags.json === 'string') {
+        try { args = JSON.parse(flags.json) } catch (error) {
+          throw Object.assign(new Error(`--json 不是有效 JSON：${error.message}`), { code: 'INVALID_INPUT' })
+        }
+      } else if (!process.stdin.isTTY) {
+        const raw = (await readStdin()).trim()
+        if (raw) {
+          try { args = JSON.parse(raw) } catch (error) {
+            throw Object.assign(new Error(`stdin JSON 无效：${error.message}`), { code: 'INVALID_INPUT' })
+          }
+        }
+      }
+      if (!args.workspace) args.workspace = workspace
+      console.log(await callTool(toolName, args, ctx))
+      return
+    }
+    if (command === 'preset') {
+      const preset = positionals[1]
+      if (!preset) throw Object.assign(new Error('用法：game-harness preset <预设名>'), { code: 'INVALID_INPUT' })
+      console.log(await callTool('game_preset_run', { workspace, preset }, ctx))
+      return
+    }
+    if (command === 'wait') {
+      const id = positionals[1]
+      if (!id) throw Object.assign(new Error('用法：game-harness wait <jobId> [--timeout-ms 120000]'), { code: 'INVALID_INPUT' })
+      const timeout_ms = typeof flags['timeout-ms'] === 'string' ? Number(flags['timeout-ms']) : 120000
+      console.log(await callTool('game_job_wait', { workspace, id, timeout_ms }, ctx))
+      return
+    }
+    if (command === 'jobs') {
+      const limit = typeof flags.limit === 'string' ? Number(flags.limit) : 20
+      console.log(await callTool('game_jobs_list', { workspace, limit }, ctx))
+      return
+    }
+    throw Object.assign(new Error(`未知命令：${command}。运行 game-harness help 查看用法。`), { code: 'UNKNOWN_COMMAND' })
+  } catch (error) {
+    fail(error)
+  }
+}
+
+const isMain = process.argv[1] && import.meta.url === new URL(`file:///${process.argv[1].replace(/\\/g, '/')}`).href
+if (isMain) {
+  runCli().catch(fail)
+}

@@ -1,5 +1,19 @@
 node_modules/
 *.tgz
 .DS_Store
-.game-harness/jobs/
-.game-harness/test-results/
+**/.game-harness/jobs/
+**/.game-harness/test-results/
+
+# Unity generated folders (keep Assets/, Packages/, ProjectSettings/)
+**/[Uu]nity[Pp]roject/Library/
+**/[Uu]nity[Pp]roject/Temp/
+**/[Uu]nity[Pp]roject/Obj/
+**/[Uu]nity[Pp]roject/Logs/
+**/[Uu]nity[Pp]roject/UserSettings/
+**/[Uu]nity[Pp]roject/Builds/
+**/[Uu]nity[Pp]roject/MemoryCaptures/
+**/[Uu]nity[Pp]roject/Recordings/
+**/[Uu]nity[Pp]roject/.vs/
+**/[Uu]nity[Pp]roject/*.csproj
+**/[Uu]nity[Pp]roject/*.sln
+**/[Uu]nity[Pp]roject/*.slnx

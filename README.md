@@ -1,108 +1,132 @@
-# Game Harness（dsh-game-harness）
+# Game Harness
 
-让 AI 用 DeepSeek Harness（DSH）在 Unity 里进行**可验证的游戏开发**：项目范围卡 → 任务板 → 阶段门 → 后台编译/测试 → 日志证据 → 修复。目标不是“一键生成大型游戏”，而是把 AI 放进“改代码 → 编译 → 测试 → 看日志 → 修正”的闭环里，先做出一款美术轻、玩法重的垂直切片。
+让 AI 在 Unity 里做**可验证的游戏开发**：项目账本、任务板、阶段门、Unity 工程模板、后台编译/测试/构建、日志证据与试玩记录。目标不是“一键生成大型游戏”，而是让 AI 跑通“改代码 → 编译 → 测试 → 看日志 → 修正”的闭环，用有限资源做出美术轻、玩法重的垂直切片。
 
-本目录是项目源码，位于 `C:\Users\admin\Documents\game-harness`。
+同一套核心有三种入口：
 
-## 当前状态：V0.1 已完成，等待 Unity 安装
+1. **软件版（独立 CLI + MCP 服务器）**：`bin/game-harness.mjs`，不依赖 DSH，任何能跑命令或支持 MCP 的 AI 都能用；
+2. **DeepSeek Harness 插件**：`index.mjs` + `cordis.patch.yml`，把同一批工具和 `game-harness` 技能注册进 DSH；
+3. **项目模板**：`templates/unity-slice/`，真实可编译、可测试、可构建的 Unity 第一切片。
 
-| 模块 | 状态 |
+项目源码位于 `C:\Users\admin\Documents\game-harness`。
+
+## 当前状态：V0.2 已在本机跑通真实 Unity 闭环
+
+环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
+
+| 项目 | 状态 |
 | --- | --- |
-| 项目方案与阶段计划（`docs/PLAN.md`） | 已完成 |
-| 项目初始化 / 范围卡 / AGENTS.md 规则 | 已完成 |
-| 任务板（P0 WIP 限制、done 必须有证据、blocked 必须写原因） | 已完成 |
-| 阶段门 G0–G5（passed 必须有证据） | 已完成 |
-| Unity / Unreal 环境探测 | 已完成；本机当前未安装 Unity，`doctor` 正确报告缺失 |
-| 后台任务（启动 / 状态 / 日志） | 已完成，并用真实 Node 子进程验证通过/失败/日志 |
-| Unity 批处理预设（编译 / EditMode 测试 / 打开） | 命令构造与校验已完成；**需 Unity 安装后做真实运行验证** |
-| 运行时技能 `game-harness` | 已完成 |
-| 单元测试 | **10/10 通过** |
-| DSH 插件安装与启动验证 | 在临时 DSH 0.3.0-rc.4 profile 中安装成功、Web 启动无插件加载错误 |
-| 示例工作区 | `examples/first-slice/`（占位肉鸽，3 个初始任务） |
+| 单元测试 | **15/15 通过**（`npm test`） |
+| 软件版 CLI | 已完成：`doctor / init / status / scaffold / tool / preset / wait / jobs / mcp` |
+| MCP stdio 服务器 | 已完成并测试：`initialize` / `tools/list` / `tools/call` |
+| DSH 插件 | 已完成；临时 DSH 0.3.0-rc.4 profile 启动 Web 无插件加载错误 |
+| Unity 真实工程 | `examples/first-slice/UnityProject` 由 Unity 6000.7.1f1 创建 |
+| 真实 EditMode 测试 | **6/6 通过**（`GridRun` 核心循环） |
+| 真实 Windows x64 构建 | 已产出 `UnityProject/Builds/Windows/GameHarness.exe` |
+| 从零脚手架闭环 | CLI `init → scaffold → unity_editmode_tests` 在新目录跑通，6/6 通过 |
+| 强代理模式 | `mode: "free"` 关闭证据/WIP/阶段门硬限制；`game_custom_run` 可跑任意命令 |
+| 全局 pnpm / 正式 DSH profile | 尚未安装；DSH 验证用的是临时 pnpm 与临时 profile |
 
-**尚未验证**：Unity 编辑器真实编译、EditMode 测试运行、Unity 工程创建。这些都放在 V0.2，需要先安装 Unity。
-
-## 需要你操作的环境准备
-
-本机没有 Unity 编辑器，且没有全局 `pnpm`（DSH 插件管理器需要它）。请完成：
-
-1. 安装 **Unity Hub** 与一个 **Unity LTS 编辑器**（首选 Unity 6 LTS；如果下载/兼容性有问题，选 2022.3 LTS）。
-   - 模块只勾选 **Windows Build Support (Mono)**；不要装 Android/iOS/WebGL/Documentation。
-   - 登录 Unity 账号并激活免费 Personal 许可。
-2. 安装 pnpm：`npm install -g pnpm`（如果之后要我帮你把插件装进 DSH）。
-3. 安装完成后，在本目录运行：
-
-```powershell
-node scripts/doctor.mjs
-```
-
-看到 `Unity：已找到 <版本>` 即可。若安装了非默认路径，告诉我 `Unity.exe` 的完整路径。
-
-详细安装指引见 `docs/ENGINE_SETUP.md`。
-
-## 开发者命令
+## 软件版（CLI + MCP）
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 运行 10 个单元测试
-npm run check            # 语法检查
-node scripts/doctor.mjs  # 探测 Unity / Unreal
+
+node bin/game-harness.mjs doctor
+node bin/game-harness.mjs init --workspace "D:\MyGame" --name "我的游戏" --genre "格子肉鸽" --core-loop "走格子、选升级" --mode free
+node bin/game-harness.mjs scaffold --workspace "D:\MyGame"
+node bin/game-harness.mjs preset unity_editmode_tests --workspace "D:\MyGame"
+node bin/game-harness.mjs wait <job-id> --workspace "D:\MyGame"
+node bin/game-harness.mjs status --workspace "D:\MyGame"
 ```
 
-## 接入 DeepSeek Harness
+常用命令：
 
-安装本 bundle（需要 PATH 中有 `pnpm`）：
+| 命令 | 作用 |
+| --- | --- |
+| `doctor` | 探测 Unity Hub / Unity Editor / Unreal 与项目路径 |
+| `init --name ... [--mode guided\|free]` | 初始化 `.game-harness`、GDD、范围卡、AGENTS.md |
+| `scaffold` | 套用 `templates/unity-slice`（不覆盖已有文件） |
+| `preset <name>` | 后台运行 `unity_compile / unity_editmode_tests / unity_build_windows / unity_open` |
+| `wait <jobId>` / `jobs` | 等待任务并看日志尾部 / 列出历史任务 |
+| `tool <name> --json '<json>'` | 调用任意工具（含 `game_custom_run` 任意命令） |
+| `mcp --workspace <dir>` | 启动 MCP stdio 服务器，给任意 MCP 客户端接入 |
+
+MCP 客户端配置示例见 `docs/MCP_SETUP.md`。核心原则是**适配器很薄、核心不锁死**：任何 AI 都可以只把 Game Harness 当“Unity 执行器 + 证据账本”，也可以完全不用它的流程。
+
+## DeepSeek Harness 插件
+
+项目本身是 DSH bundle（`package.json` 的 `dsh.bundle.patch` → `cordis.patch.yml`）。安装前确保 PATH 中有 `pnpm`（`npm install -g pnpm`）：
 
 ```powershell
 npx -y @deepseek-ai/dsh plugin --profile web add "C:\Users\admin\Documents\game-harness"
 npx -y @deepseek-ai/dsh web
 ```
 
-启动后在会话里看到 `game_project_init` 等 12 个 `game_*` 工具与 `game-harness` 技能。DSH 的 DeepSeek 模型沿用内置 provider；若需要自己配置 API Key，按 DSH 当前文档设置 `DEEPSEEK_API_KEY` 或在 DSH 设置中配置。
+启动后会话中有 16 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
 
-## 工具（12 个）
+## 两种运行模式：不限制强 AI 的上限
+
+| 模式 | 适合谁 | 规则 |
+| --- | --- | --- |
+| `guided`（默认） | 弱/中型代理、需要防跑偏 | 阶段门推进；一次只做一个 P0；`done` 需 evidence；`passed` 需 evidence |
+| `free` | 强代理、想自由发挥 | 阶段门/P0 上限/证据要求都是可选账本，不再抛错；可并行、可扩展、可跳过流程 |
+
+- 切换方式：`game_project_update({ "mode": "free" })` 或 `game-harness init --mode free`；
+- `AGENTS.md` 受管块会随模式更新，`free` 模式明确写着“不限制代理的架构、功能范围与任务并行”；
+- 逃生口 `game_custom_run` 不设命令白名单（command + args 直接启动，不经 shell；需要 shell 时可用 `cmd /c` 或 `powershell`），仍保留后台 job 与日志；
+- `game_job_wait` 让 MCP/CLI 一次拿到最终状态与日志尾部；
+- 核心逻辑不依赖 DSH，MCP 让更多 AI 客户端可接入；后续可再加 GUI 安装包或桌面壳，而不动核心。
+
+## 工具（16 个，DSH / MCP / CLI 共用）
 
 | 工具 | 作用 |
 | --- | --- |
-| `game_project_init` | 初始化项目：`.game-harness/project.json`、GDD、范围卡、决策记录、素材台账、试玩记录、`AGENTS.md` 受管规则 |
-| `game_project_get` | 读取范围卡、阶段门、任务摘要 |
-| `game_project_update` | 设置 `editor_path` / Unity 工程路径 / 核心循环 |
-| `game_engine_status` | 探测 Unity Hub、Unity Editor、Unreal（不启动引擎） |
-| `game_task_create` | 创建带验收标准的任务 |
-| `game_task_update` | 更新状态、备注、证据；`done` 前必须有证据；`blocked` 必须写原因 |
-| `game_task_list` | 列出任务，可按状态过滤 |
-| `game_gate_set` | 更新 G0–G5；`passed` 必须有证据 |
-| `game_preset_run` | 启动后台预设：`unity_compile` / `unity_editmode_tests` / `unity_open` |
-| `game_job_status` | 读取后台任务状态与退出码 |
-| `game_job_log` | 读取后台任务日志尾部 |
-| `game_playtest_add` | 向 `docs/qa/PLAYTESTS.md` 追加试玩记录 |
+| `game_project_init` | 初始化项目账本、GDD、范围卡、AGENTS.md（可选 `mode`） |
+| `game_project_get` | 读取模式、范围卡、阶段门、任务摘要 |
+| `game_project_update` | 切换 `guided/free`、`editor_path`、Unity 工程路径、核心循环 |
+| `game_engine_status` | 探测 Unity Hub / Unity Editor / Unreal |
+| `game_unity_scaffold` | 把已验证的 Unity 第一切片模板复制进工程（不覆盖已有文件） |
+| `game_task_create` / `game_task_update` / `game_task_list` | 任务板 |
+| `game_gate_set` | G0–G5 阶段门 |
+| `game_preset_run` | `unity_compile` / `unity_editmode_tests` / `unity_build_windows` / `unity_open` |
+| `game_custom_run` | 任意命令后台任务（强代理逃生口） |
+| `game_job_status` / `game_job_wait` / `game_job_log` / `game_jobs_list` | 后台任务查询 |
+| `game_playtest_add` | 追加试玩记录到 `docs/qa/PLAYTESTS.md` |
 
-设计要点：
+## 开发者命令
 
-- **不能假装完成**：任务标 `done`、阶段门标 `passed` 都强制要证据；证据通常是 job id 与日志结论。
-- **范围冻结**：机制上限 3 个；同时最多一个 doing 的 P0 任务；G3 前只允许占位美术。
-- **本地优先**：状态存于项目 `.game-harness/`，任务日志存于 `.game-harness/jobs/`，不依赖云端服务。
-- **受控命令**：AI 只能运行预设，不提供任意 shell 参数入口。
+```powershell
+Set-Location "C:\Users\admin\Documents\game-harness"
+npm test                 # 15 个单元测试
+npm run check            # 语法检查
+node scripts/doctor.mjs  # 探测 Unity / Unreal
+```
 
-## 工作区结构
+## 目录结构
 
 ```text
-game-harness/                    ← 你正在读的 Harness 源码
-├─ index.mjs / lib/              ← DSH 插件与核心逻辑
-├─ tests/harness.test.mjs        ← 10 个单元测试
-├─ docs/PLAN.md                  ← 方案与 V0.1–V0.3 路线
-├─ docs/ENGINE_SETUP.md          ← Unity 安装指引
-├─ docs/WORKFLOW.md              ← AI 开发工作流
-├─ scripts/doctor.mjs            ← 环境探测
-└─ examples/first-slice/         ← 第一个游戏切片示例工作区
-   ├─ AGENTS.md
-   ├─ docs/design/GDD.md
-   ├─ docs/qa/PLAYTESTS.md
-   └─ .game-harness/             ← 项目、任务、阶段门、任务日志
+game-harness/
+├─ index.mjs                 ← DSH 插件薄适配器
+├─ bin/game-harness.mjs      ← 软件版 CLI + MCP 入口
+├─ lib/
+│  ├─ tools.mjs              ← 16 个工具的唯一定义（DSH/MCP/CLI 共用）
+│  ├─ mcp.mjs                ← 零依赖 MCP stdio 服务器
+│  ├─ harness.mjs            ← 项目/任务/阶段门/模式/试玩账本
+│  ├─ engines.mjs            ← Unity/Unreal 探测与预设命令
+│  ├─ jobs.mjs               ← 后台任务
+│  └─ scaffold.mjs           ← Unity 模板复制与 manifest 合并
+├─ templates/unity-slice/    ← 真实通过 Unity EditMode 测试的模板
+├─ examples/first-slice/     ← 示例项目 + 已构建的 UnityProject
+├─ docs/PLAN.md              ← 路线与验收
+├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
+├─ docs/MCP_SETUP.md         ← MCP 接入示例
+├─ docs/WORKFLOW.md          ← guided/free 工作流
+└─ tests/harness.test.mjs    ← 15 个单元测试
 ```
 
 ## 许可与边界
 
 - 本项目 MIT；DSH 为 MIT；Unity/Unreal 为各自权利人商标，本包不分发引擎或游戏素材。
 - 只分析/使用你拥有或明确获授权的参考游戏；REA 只用于行为规格与验收用例，不复制源码或素材。
-- 个人免费版引擎的收益门槛、商用条款与素材许可，发布前以引擎官网当前条款为准。
+- 不做绕过付费墙、会员、广告、授权校验、DRM 或模型越狱的组件；个人免费版引擎的收益门槛与商用条款以官网当前条款为准。

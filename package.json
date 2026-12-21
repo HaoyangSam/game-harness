@@ -1,28 +1,35 @@
 {
   "name": "dsh-game-harness",
-  "version": "0.1.0",
-  "description": "Execution-loop harness for AI-driven Unity game development on DeepSeek Harness: scope card, gates, task board, engine probe, background compile/test jobs, and workflow skill.",
+  "version": "0.2.0",
+  "description": "Game Harness: Unity game development execution loop for AI agents. Ships as a standalone CLI + MCP stdio server (software edition) and a DeepSeek Harness plugin adapter over one shared core.",
   "type": "module",
   "main": "./index.mjs",
+  "bin": {
+    "game-harness": "./bin/game-harness.mjs"
+  },
   "exports": {
     ".": "./index.mjs",
+    "./mcp": "./lib/mcp.mjs",
+    "./tools": "./lib/tools.mjs",
     "./package.json": "./package.json"
   },
   "files": [
     "index.mjs",
+    "bin/",
     "lib/",
+    "templates/",
     "cordis.patch.yml",
     "README.md",
     "docs/",
     "scripts/",
     "LICENSE",
-    "NOTICE.md",
-    "tests/"
+    "NOTICE.md"
   ],
   "keywords": [
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
+    "mcp",
     "unity",
     "game-development",
     "agent-harness"
@@ -33,7 +40,8 @@
   },
   "scripts": {
     "test": "node --test ./tests/harness.test.mjs",
-    "check": "node --check index.mjs && node --check lib/harness.mjs && node --check lib/engines.mjs && node --check lib/jobs.mjs"
+    "check": "node --check index.mjs && node --check lib/harness.mjs && node --check lib/engines.mjs && node --check lib/jobs.mjs && node --check lib/scaffold.mjs && node --check lib/tools.mjs && node --check lib/mcp.mjs && node --check bin/game-harness.mjs",
+    "cli": "node ./bin/game-harness.mjs"
   },
   "dsh": {
     "bundle": {
