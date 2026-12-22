@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.6）
+# AI 开发工作流（V0.7）
 
 ## 先看项目模式
 
@@ -24,7 +24,9 @@ game_preset_run(unity_compile|unity_editmode_tests|unity_build_windows)
 game_project_get
 →（新项目）game_project_init → game_unity_scaffold
 → game_engine_status（G0）
+→ 可选：game_reference_study（有权分析的参考对象）→ 写自己的 BEHAVIOR_SPEC / ACCEPTANCE_CASES
 → game_unity_inspect（修改前先看工程）
+→ game_art_inspect（看已有美术/导入队列/路线建议）
 → game_task_create（写清 acceptance）
 → game_task_update(status=doing)
 → 实现代码（能用 game_unity_editor 的动作优先用）
@@ -60,15 +62,27 @@ guided 规则：
 | G4 | 内容管线 | 数据驱动扩展后自动测试仍通过 |
 | G5 | 发布候选 | `unity_build_windows` 构建成功、存档/设置检查、素材许可记录完成 |
 
-## 美术与内容
+## 美术与内容（V0.7 扩展）
 
-- 默认占位优先：Cube / Sphere / 纯色 / 程序化纹理 / UI 卡片；
-- 外部素材记录到 `docs/assets/ASSETS.md`（来源与许可）；
+- 默认占位优先：Cube / Sphere / 纯色 / 程序化纹理 / UI 卡片；3D 低模优先用 `game_unity_editor(action=create_procedural_mesh)` 直接生成 `ramp / stairs / arch / column / disc / rock`；
+- 外部素材：先放 `ArtIncoming/` → `game_art_inspect` 检查 → 移入 `Assets/Art/...` → 记录 `docs/assets/ASSETS.md`（来源、作者、许可、状态）；
+- 免费 CC0 素材（Kenney / Quaternius / Poly Haven / ambientCG）与 Blender 脚本路线见 `docs/ART_PIPELINE.md`；Blender 需用户先安装；
 - 不复制任何参考游戏的代码、素材、内部命名或界面。
 
-## REA 的位置（可选）
+## REA 参考拆解的位置（V0.7）
 
-当你想参考某个你**有权分析**的游戏时：用 REA 只研究具体系统/行为 → 产出行为规格、边界条件、黑盒验收用例 → 写成自己项目里的测试题；不把反编译代码或素材直接放进项目。
+当你想参考某个你**有权分析**的游戏时：
+
+```text
+game_reference_study(reference, authorized=true, output_dir?)
+→ 读 REFERENCE_STUDY.md 的 9 条“怎么做成一款游戏”拆解清单
+→ 写自己的 BEHAVIOR_SPEC.md（观察/假设分开）与 ACCEPTANCE_CASES.md
+→ 用 game_unity_scaffold / 编辑器桥 / 测试实现自己的版本
+```
+
+- 支持 Unity 源码工程、Unity Mono 构建（REA `rea-dotnet-static` 读取托管 DLL 元数据/IL 锚点/调用边）、JS 应用；
+- IL2CPP 只清点、不脱壳；不提供破解、去 DRM、绕过付费/广告/授权或加密资源包解包；
+- 不把参考的源码、反编译结果或素材直接放进项目；静态观察不能替代运行验证。
 
 ## 人工检查点
 

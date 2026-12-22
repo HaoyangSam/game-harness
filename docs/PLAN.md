@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.6 更新）
+# Game Harness 项目方案（V0.7 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -10,7 +10,7 @@
 | DSH 插件 | `index.mjs`、`cordis.patch.yml` | 把同一批工具 + `game-harness` 技能注册进 DeepSeek Harness |
 | Unity 模板 | `templates/unity-slice/`、`templates/rollball-3d/` | 真实可编译、可测试、可构建的 2D 格子肉鸽与 3D 物理探针工程（脚手架时单选模板） |
 
-核心 `lib/tools.mjs` 是唯一工具定义（20 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
+核心 `lib/tools.mjs` 是唯一工具定义（22 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
 
 ## 2. 强 AI 不设上限的设计
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-21）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 20/20 通过（V0.4 时）；`npm run check` 通过（V0.6 更新为 26/26）。
+- 单元测试 30/30 通过（V0.7）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -50,6 +50,14 @@
   - CLI 增加 `inspect / editor / diagnose`；MCP 增加 `resources/list|read` 与 `prompts/list|get`，共享 `game-harness` skill 内容；
   - 独立探针 `examples/probes/tool-layer`：9 类编辑器动作共 12 次成功调用（另有 1 次漏传 `scene_path` 的错误路径验证），创建场景、材质、对象层级、预制体并读回层级；EditMode **7/7**、Windows 构建、`-rb-smoke` 通过；临时写入 `Broken.cs` 后诊断精确返回 `CS0103` 文件/行号，移除后编译恢复；
   - Node 单元测试 **26/26** 通过，`npm run check` 通过。
+- **V0.7 已验证部分（2026-12-22 · REA 参考拆解 + 3D 美术管线）**：
+  - 新增 `lib/reference.mjs` 与 `game_reference_study` / CLI `reference-study`：识别 Unity 源码工程、Unity Mono 构建与 JS 应用；强制 `authorized: true`、输出目录不得在参考对象内；生成 `REFERENCE_STUDY.md`、`study.json` 与 raw REA 证据；
+  - REA 6.0.0 `rea-dotnet-static` 对本仓库自建 RollBall Windows Mono 构建真实跑通：119 个 DLL 过滤出 2 个用户程序集，2/2 分析成功，用户类型 7 个、方法 57 个、调用边 422 条、覆盖率 complete；报告给出 9 条“怎么做成一款游戏”拆解清单；
+  - 源码工程静态扫描：13 个类（MonoBehaviour 2 / Editor 7 / Test 1）、8 个脚本、2 场景、1 预制体、14 类设计信号；探针输出在 `examples/probes/reference-unity-study`；
+  - 新增 `lib/assets.mjs` 与 `game_art_inspect` / CLI `art-inspect`：模型/程序化网格/贴图尺寸/音频/材质统计、`ArtIncoming/` 导入检查、素材台账、四条美术路线（`docs/ART_PIPELINE.md`）；
+  - `HarnessBridge.cs` 新增 `create_procedural_mesh`，支持 `ramp / stairs / arch / column / disc / rock` 六种低模（底面中心为原点、硬边、确定性 seed），`add_object` 支持 `mesh_path` + `add_collider`；同步 `templates/unity-slice` 与 `templates/rollball-3d`；
+  - 独立探针 `examples/probes/art-pipeline`：6 种程序化网格真实验证；`Showcase.unity` 放 7 个网格对象（含 Column 父子层级）并读回 MeshFilter/MeshRenderer/MeshCollider；`art-inspect` 识别 6 个程序化网格；EditMode **7/7**、Windows 构建（约 28 秒）、`-rb-smoke` 退出 0（`rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`）；
+  - Node 单元测试 **30/30** 通过，`npm run check` 通过。
 
 ## 4. 路线
 
@@ -80,7 +88,7 @@
 - [ ] 层/敌人/升级内容数据化（当前仍在 GridRun.cs 中）
 - [ ] 把试玩记录补到 5 条并继续打磨 10–15 分钟体验
 
-### V0.6 — Unity 工具层（已完成本轮）
+### V0.6 — Unity 工具层（已完成）
 
 - [x] `game_unity_inspect` 工程结构与程序集扫描
 - [x] `game_unity_editor` 受控编辑器桥 + 模板内置 `HarnessBridge.cs`
@@ -90,6 +98,19 @@
 - [ ] 扩展桥动作：删除/移动对象、设置组件属性（Transform 以外的字段）、批量场景/预制体变体
 - [ ] 更多通用能力包探针（输入映射、2D Tilemap、UI、音频、数据表）而不是继续打磨单一游戏
 - [ ] 打包桌面壳/一键 MCP 配置与发布
+
+### V0.7 — REA 参考拆解 + 3D 美术管线（已完成本轮）
+
+- [x] `game_reference_study` / `reference-study`：Unity 源码工程、Unity Mono 构建（REA `rea-dotnet-static`）、JS 应用的参考拆解报告与证据
+- [x] 合规边界：强制授权确认、输出隔离、不复制源码/素材、IL2CPP 只清点不脱壳、不提供破解/去 DRM/加密资源包解包
+- [x] `game_art_inspect` / `art-inspect`：美术资产、导入队列、素材台账与路线建议
+- [x] `create_procedural_mesh`（6 种低模）+ `add_object(mesh_path, add_collider)`，模板桥同步
+- [x] `examples/probes/art-pipeline`：程序化低模 → 场景 → EditMode 7/7 → 构建 → smoke 真实验证
+- [x] `examples/probes/reference-unity-study`：自建 RollBall 构建与源码工程真实拆解
+- [ ] IL2CPP 商业构建：明确不脱壳；若需分析请改用开源工程/授权源码/Mono 构建
+- [ ] Blender 脚本建模路线落地（需用户安装 Blender 后实测导出 FBX/GLB）
+- [ ] 可选的用户导入真实 FBX/GLB 样例实测（当前仅 README 占位与检查逻辑单测）
+- [ ] 与外部 AI 共用的 MCP 配置与 UI 壳（发布相关，非本轮重点）
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

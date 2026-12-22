@@ -1,0 +1,383 @@
+{
+  "schema": "game-harness-reference-study",
+  "generated_at": "2026-12-22T01:22:31.258Z",
+  "kind": "unity-project",
+  "reference": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\tool-layer\\UnityProject",
+  "subject_name": "UnityProject",
+  "rea_package": "rea-agents@6.0.0",
+  "warnings": [],
+  "source": {
+    "unity_version": "6000.7.1f1",
+    "packages": [
+      "com.unity.modules.audio",
+      "com.unity.modules.imgui",
+      "com.unity.modules.jsonserialize",
+      "com.unity.modules.physics",
+      "com.unity.modules.physics2d",
+      "com.unity.modules.ui",
+      "com.unity.modules.uielements",
+      "com.unity.test-framework"
+    ],
+    "package_count": 8,
+    "build_scenes": [
+      {
+        "path": "Assets/Game/Scenes/Main.unity",
+        "enabled": true
+      }
+    ],
+    "counts": {
+      "files": 19,
+      "scripts": 8,
+      "scenes": 2,
+      "prefabs": 1,
+      "materials": 3,
+      "textures": 0,
+      "models": 0,
+      "audio": 0,
+      "animations": 0,
+      "controllers": 0,
+      "shaders": 0,
+      "asmdefs": 5
+    },
+    "assemblies": [
+      {
+        "path": "Assets/Game/Editor/GameHarness.Editor.asmdef",
+        "name": "GameHarness.Editor",
+        "references": [],
+        "include_platforms": [
+          "Editor"
+        ]
+      },
+      {
+        "path": "Assets/GameHarness/Editor/GameHarness.Bridge.Editor.asmdef",
+        "name": "GameHarness.Bridge.Editor",
+        "references": [],
+        "include_platforms": [
+          "Editor"
+        ]
+      },
+      {
+        "path": "Assets/RollBall/Presentation/RollBall.Presentation.asmdef",
+        "name": "RollBall.Presentation",
+        "references": [
+          "RollBall.Core"
+        ],
+        "include_platforms": []
+      },
+      {
+        "path": "Assets/RollBall/Runtime/RollBall.Core.asmdef",
+        "name": "RollBall.Core",
+        "references": [],
+        "include_platforms": []
+      },
+      {
+        "path": "Assets/RollBall/Tests/EditMode/RollBall.Tests.EditMode.asmdef",
+        "name": "RollBall.Tests.EditMode",
+        "references": [
+          "RollBall.Core",
+          "UnityEngine.TestRunner",
+          "UnityEditor.TestRunner"
+        ],
+        "include_platforms": [
+          "Editor"
+        ]
+      }
+    ],
+    "modules": [
+      {
+        "dir": "Assets/RollBall/Presentation",
+        "scripts": 3
+      },
+      {
+        "dir": "Assets/Game/Editor",
+        "scripts": 1
+      },
+      {
+        "dir": "Assets/GameHarness/Editor",
+        "scripts": 1
+      },
+      {
+        "dir": "Assets/RollBall/Editor",
+        "scripts": 1
+      },
+      {
+        "dir": "Assets/RollBall/Runtime",
+        "scripts": 1
+      },
+      {
+        "dir": "Assets/RollBall/Tests/EditMode",
+        "scripts": 1
+      }
+    ],
+    "classes": [
+      {
+        "name": "BridgeRequest",
+        "kind": "class",
+        "namespace": "GameHarness.Bridge",
+        "bases": "",
+        "file": "Assets/GameHarness/Editor/HarnessBridge.cs",
+        "line": 14,
+        "lines": 518,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": true,
+        "is_test": false
+      },
+      {
+        "name": "BridgeAsset",
+        "kind": "class",
+        "namespace": "GameHarness.Bridge",
+        "bases": "",
+        "file": "Assets/GameHarness/Editor/HarnessBridge.cs",
+        "line": 39,
+        "lines": 518,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": true,
+        "is_test": false
+      },
+      {
+        "name": "BridgeHierarchyItem",
+        "kind": "class",
+        "namespace": "GameHarness.Bridge",
+        "bases": "",
+        "file": "Assets/GameHarness/Editor/HarnessBridge.cs",
+        "line": 47,
+        "lines": 518,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": true,
+        "is_test": false
+      },
+      {
+        "name": "BridgeResponse",
+        "kind": "class",
+        "namespace": "GameHarness.Bridge",
+        "bases": "",
+        "file": "Assets/GameHarness/Editor/HarnessBridge.cs",
+        "line": 59,
+        "lines": 518,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": true,
+        "is_test": false
+      },
+      {
+        "name": "HarnessBridge",
+        "kind": "class",
+        "namespace": "GameHarness.Bridge",
+        "bases": "",
+        "file": "Assets/GameHarness/Editor/HarnessBridge.cs",
+        "line": 100,
+        "lines": 518,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": true,
+        "is_test": false
+      },
+      {
+        "name": "BuildGame",
+        "kind": "class",
+        "namespace": "GameHarness.EditorTools",
+        "bases": "",
+        "file": "Assets/Game/Editor/BuildGame.cs",
+        "line": 15,
+        "lines": 62,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": true,
+        "is_test": false
+      },
+      {
+        "name": "RollBallMaterialBuilder",
+        "kind": "class",
+        "namespace": "GameHarness.RollBall.EditorTools",
+        "bases": "",
+        "file": "Assets/RollBall/Editor/RollBallMaterialBuilder.cs",
+        "line": 11,
+        "lines": 33,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": true,
+        "is_test": false
+      },
+      {
+        "name": "RollBallBootstrap",
+        "kind": "class",
+        "namespace": "GameHarness.RollBall",
+        "bases": "",
+        "file": "Assets/RollBall/Presentation/RollBallBootstrap.cs",
+        "line": 11,
+        "lines": 22,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": false,
+        "is_test": false
+      },
+      {
+        "name": "RollBallGame",
+        "kind": "class",
+        "namespace": "GameHarness.RollBall",
+        "bases": "MonoBehaviour",
+        "file": "Assets/RollBall/Presentation/RollBallGame.cs",
+        "line": 13,
+        "lines": 408,
+        "is_monobehaviour": true,
+        "is_scriptableobject": false,
+        "is_editor": false,
+        "is_test": false
+      },
+      {
+        "name": "RollBallPickup",
+        "kind": "class",
+        "namespace": "GameHarness.RollBall",
+        "bases": "MonoBehaviour",
+        "file": "Assets/RollBall/Presentation/RollBallPickup.cs",
+        "line": 8,
+        "lines": 18,
+        "is_monobehaviour": true,
+        "is_scriptableobject": false,
+        "is_editor": false,
+        "is_test": false
+      },
+      {
+        "name": "RollBallState",
+        "kind": "enum",
+        "namespace": "GameHarness.RollBall",
+        "bases": "",
+        "file": "Assets/RollBall/Runtime/RollBallRules.cs",
+        "line": 5,
+        "lines": 82,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": false,
+        "is_test": false
+      },
+      {
+        "name": "RollBallRules",
+        "kind": "class",
+        "namespace": "GameHarness.RollBall",
+        "bases": "",
+        "file": "Assets/RollBall/Runtime/RollBallRules.cs",
+        "line": 16,
+        "lines": 82,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": false,
+        "is_test": false
+      },
+      {
+        "name": "RollBallRulesTests",
+        "kind": "class",
+        "namespace": "GameHarness.RollBall.Tests",
+        "bases": "",
+        "file": "Assets/RollBall/Tests/EditMode/RollBallRulesTests.cs",
+        "line": 7,
+        "lines": 117,
+        "is_monobehaviour": false,
+        "is_scriptableobject": false,
+        "is_editor": false,
+        "is_test": true
+      }
+    ],
+    "class_summary": {
+      "total": 13,
+      "monobehaviours": 2,
+      "scriptableobjects": 0,
+      "editor": 7,
+      "tests": 1
+    },
+    "patterns": [
+      {
+        "id": "editor_tools",
+        "label": "编辑器工具（EditorWindow / MenuItem / AssetDatabase）",
+        "files": 3,
+        "occurrences": 24
+      },
+      {
+        "id": "input_legacy",
+        "label": "旧输入 Input.GetKey/GetAxis",
+        "files": 1,
+        "occurrences": 9
+      },
+      {
+        "id": "tests",
+        "label": "自动化测试（[Test] / [UnityTest]）",
+        "files": 1,
+        "occurrences": 7
+      },
+      {
+        "id": "debug_log",
+        "label": "Debug.Log 日志",
+        "files": 4,
+        "occurrences": 6
+      },
+      {
+        "id": "save_io",
+        "label": "存档 / 文件 / PlayerPrefs",
+        "files": 1,
+        "occurrences": 4
+      },
+      {
+        "id": "scene_management",
+        "label": "场景切换 SceneManager",
+        "files": 1,
+        "occurrences": 3
+      },
+      {
+        "id": "audio",
+        "label": "音频 AudioSource / AudioClip",
+        "files": 2,
+        "occurrences": 2
+      },
+      {
+        "id": "coroutine",
+        "label": "协程 IEnumerator / StartCoroutine",
+        "files": 1,
+        "occurrences": 2
+      },
+      {
+        "id": "monobehaviour",
+        "label": "MonoBehaviour 组件",
+        "files": 2,
+        "occurrences": 2
+      },
+      {
+        "id": "physics3d",
+        "label": "3D 物理 Rigidbody / CharacterController / Physics",
+        "files": 1,
+        "occurrences": 2
+      },
+      {
+        "id": "animation",
+        "label": "动画 Animator / Animation",
+        "files": 1,
+        "occurrences": 1
+      },
+      {
+        "id": "singleton",
+        "label": "全局单例 / DontDestroyOnLoad",
+        "files": 1,
+        "occurrences": 1
+      },
+      {
+        "id": "state_machine",
+        "label": "状态 / 状态机",
+        "files": 1,
+        "occurrences": 1
+      },
+      {
+        "id": "ui",
+        "label": "UI（Canvas / RectTransform / IMGUI）",
+        "files": 1,
+        "occurrences": 1
+      }
+    ],
+    "scan": {
+      "scripts_total": 8,
+      "scripts_scanned": 8,
+      "truncated": false
+    },
+    "warnings": []
+  }
+}

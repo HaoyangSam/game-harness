@@ -1,6 +1,6 @@
 # Game Harness
 
-让 AI 在 Unity 里做**可验证的游戏开发**：Unity 工具层（工程检查、结构化编辑器操作、编译/测试诊断）、项目账本、任务板、阶段门、Unity 工程模板、后台编译/测试/构建、日志证据、试玩记录，以及可选的 REA 参考程序证据摘要。目标不是“一键生成大型游戏”，也不是只打磨某一款示例游戏，而是提供一套可被不同模型调用、能做出各类游戏原型的工具与验证闭环。
+让 AI 在 Unity 里做**可验证的游戏开发**：Unity 工具层（工程检查、结构化编辑器操作、编译/测试诊断）、项目账本、任务板、阶段门、Unity 工程模板、后台编译/测试/构建、日志证据、试玩记录，以及 **REA 参考游戏拆解**（Unity 源码工程/构建、JS 应用）与 **3D 美术管线**（程序化低模、导入检查、素材台账）。目标不是“一键生成大型游戏”，也不是只打磨某一款示例游戏，而是提供一套可被不同模型调用、能做出各类游戏原型的工具与验证闭环。
 
 同一套核心有三种入口：
 
@@ -10,16 +10,18 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.6 Unity 工具层（2026-12-22）
+## 当前状态：V0.7 REA 参考游戏拆解 + 3D 美术管线（2026-12-22）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试 | **26/26 通过**（`npm test`）；`npm run check` 通过 |
-| 软件版 CLI | 已完成：`doctor / init / status / scaffold / inspect / editor / diagnose / rea-analyze / tool / preset / wait / jobs / mcp / tools` |
+| 单元测试 | **30/30 通过**（`npm test`）；`npm run check` 通过 |
+| 软件版 CLI | 已完成：`doctor / init / status / scaffold / inspect / editor / diagnose / art-inspect / reference-study / rea-analyze / tool / preset / wait / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
-| DSH 插件 | 已完成；临时 DSH 0.3.0-rc.4 profile 启动 Web 无插件加载错误；注册 **20** 个 `game_*` 工具 |
+| DSH 插件 | 已完成；注册 **22** 个 `game_*` 工具 |
+| 美术资产探针（V0.7） | `examples/probes/art-pipeline`：6 种程序化低模（ramp/stairs/arch/column/disc/rock）全部真实生成；7 个网格对象（含 Column 子对象）放进 `Showcase.unity` 并读回 MeshFilter/MeshRenderer/MeshCollider；`art-inspect` 识别 6 个程序化网格；EditMode **7/7**；Windows 构建 + `-rb-smoke` 通过 |
+| REA 参考拆解探针（V0.7） | `examples/probes/reference-unity-study`：本仓库自建 RollBall Windows Mono 构建经 REA 分析 2/2 用户程序集（119 个 DLL 过滤后），用户类型 7/方法 57/调用边 422；源码工程扫描 13 类/14 类设计信号；报告、结构化数据与 raw 证据已生成 |
 | Unity 工具层探针 | `examples/probes/tool-layer`：`inspect` 通过；Editor 桥 9 类动作共 12 次成功调用（另有 1 次漏传 `scene_path` 的错误路径验证），创建场景/对象/材质/预制体并读回 5 个对象层级；EditMode **7/7**；Windows 构建 + `-rb-smoke` 通过；临时破坏 `Broken.cs` 后诊断精确返回 `CS0103` 文件/行号 |
 | GridRun 真实工程 | `examples/first-slice/UnityProject`：EditMode **19/19**、Windows 构建、`-gh-smoke` 通过 |
 | GridRun 真实试玩 | 2 条记录：V0.3 种子 `#515902` fun **2/5**；**V0.5 种子 `#17518` 10 层通关**（HP 13/35、35 击杀、100 步、约 10–12 分钟）fun **3.5/5**；见 `PLAYTESTS.md` |
@@ -30,21 +32,34 @@
 | 强代理模式 | `mode: "free"` 关闭证据/WIP/阶段门硬限制；`game_custom_run` 可跑任意命令 |
 | 跨项目验证矩阵 | 见 `docs/CAPABILITY_MATRIX.md` |
 
-## Unity 工具层（V0.6 重点）
+## Unity 工具层（V0.6 起，V0.7 扩展）
 
 不是只靠提示词告诉模型“怎么写 Unity”，而是把模型最需要的三类操作做成可执行工具，由 DSH / MCP / CLI 共用：
 
 | 工具 | 作用 | 实现边界 |
 | --- | --- | --- |
 | `game_unity_inspect` | 只读扫描 Unity 版本、包/Test Framework、场景/预制体/材质/脚本数量、asmdef 程序集引用、构建场景与桥安装状态 | 直接读 `ProjectSettings`、`manifest.json`、`Assets` 与 `.asmdef`，不需要启动 Unity |
-| `game_unity_editor` | 受控的编辑器桥：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes` | 每次动作启动一次 Unity 批处理，通过 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；首次调用自动把 `HarnessBridge.cs` 补进工程；不驱动 GUI、不手改场景 YAML |
+| `game_unity_editor` | 受控的编辑器桥（10 动作）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，通过 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；首次调用自动把 `HarnessBridge.cs` 补进工程；不驱动 GUI、不手改场景 YAML |
 | `game_unity_diagnose` | 解析任务日志和本次 `editmode.xml`：编译错误文件/行号/错误码、失败测试消息与堆栈、通过/失败统计、构建失败信号 | 直接读 job 日志与测试 XML，把长日志压缩成模型可直接修的条目 |
+| `game_art_inspect` | 统计模型/程序化网格/贴图/材质/音频/动画，读取 PNG/JPEG 尺寸与部分 `.meta` 参数，检查 `ArtIncoming/` 导入队列与素材台账，给出四条美术路线 | 只读；不修改工程；`.blend` 仅提醒导出 FBX/GLB |
+| `game_reference_study` | **REA 参考拆解**：识别 Unity 源码工程 / Unity Mono 构建 / JS 应用，生成 `REFERENCE_STUDY.md`、`study.json` 与原始证据；强制 `authorized: true` | 只分析有权分析的参考对象；不复制源码/素材；IL2CPP 只清点不脱壳；不提供破解/去 DRM/绕过付费/广告/授权 |
 
 说明与边界：
 
 - 目前是“窄而硬”的原语，不是通用 Unity C# 执行沙盒：桥支持固定动作集合，复杂逻辑仍走 `game_custom_run` 或直接写 C#/Editor 脚本；强模型上限不被限制。
 - 批处理每次都是新进程，`add_object` / `assign_material` / `create_prefab` / `get_hierarchy` 等应显式传 `scene_path`。
-- 非 DSH 客户端除了 20 个工具，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）和 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
+- 非 DSH 客户端除了 22 个工具，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）和 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
+
+## V0.7：REA 参考拆解与 3D 美术管线
+
+两份专题文档：
+
+- `docs/REFERENCE_STUDY.md`：REA 能分析什么（Unity 源码/Mono 构建/JS 应用）、合规边界、报告怎么变成行为规格与验收用例、自建 RollBall 构建验证结果；
+- `docs/ART_PIPELINE.md`：用户导入之外的路线（程序化低模、免费 CC0 素材包、Blender 脚本/AI 辅助）以及各类资源（模型/贴图/动画/音效/UI/特效）的替代方案与导入规格。
+
+**REA 参考拆解**要点：Unity 编辑器构建的托管 DLL（`*_Data/Managed/Assembly-CSharp*.dll`）可直接由 `rea-dotnet-static` 读取类型/方法/字段/IL 锚点与调用边；报告用 9 条“拆解清单”引导写 `BEHAVIOR_SPEC.md` 与 `ACCEPTANCE_CASES.md`。**不做破解、去 DRM、绕过付费/会员/广告/授权或解密商业资源包**，只分析你拥有或获授权的对象。
+
+**3D 美术**要点：`create_procedural_mesh` 在 Unity 编辑器内直接生成 `ramp / stairs / arch / column / disc / rock` 六种低模（每面独立顶点、硬边、y=0 贴地）；`add_object(mesh_path, add_collider)` 直接把网格放进场景。需要更精细美术时走 `ArtIncoming/` → `game_art_inspect` → `Assets/Art/...`，或 Blender 脚本（本机当前未安装 Blender，需要用户安装）。
 
 ## 示例切片：GridRun（格子肉鸽）
 
@@ -90,14 +105,24 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | 命令 | 作用 |
 | --- | --- |
 | `inspect` | 只读检查 Unity 工程结构（版本/包/资源/程序集/构建场景） |
-| `editor <action> --json '<args>'` | 运行 Unity Editor 桥动作并返回结构化结果 |
+| `editor <action> --json '<args>'` | 运行 Unity Editor 桥动作并返回结构化结果（含 `create_procedural_mesh`） |
 | `diagnose [jobId]` | 结构化诊断最近或指定 job 的编译/测试/构建错误 |
+| `art-inspect [--incoming-dir ArtIncoming]` | 检查美术资产、程序化网格、导入队列与素材台账，给出可用美术路线 |
+| `reference-study <参考对象> --authorized [--output-dir <目录>]` | 用 REA/静态扫描拆解参考 Unity 工程、Unity Mono 构建或 JS 应用，生成 `REFERENCE_STUDY.md` 与 `study.json` |
 
-REA 参考分析（只对你有权分析的本地 JS 应用使用）：
+REA 参考拆解（只对有权分析的参考对象使用；`--authorized` 必填）：
 
 ```powershell
+# JS 应用（旧路径仍可用）
 node bin/game-harness.mjs rea-analyze examples/probes/reference-js --authorized --output-dir examples/probes/reference-js-analysis/generated
-node examples/probes/reference-js-analysis/acceptance-cases.mjs
+node bin/game-harness.mjs reference-study "C:\Refs\SomeGame\Builds\Windows" --authorized --output-dir examples/probes/reference-unity-study/some-build
+node bin/game-harness.mjs reference-study "C:\Refs\SomeOpenSourceUnityGame" --authorized --output-dir examples/probes/reference-unity-study/some-project
+```
+
+美术检查示例：
+
+```powershell
+node bin/game-harness.mjs art-inspect --workspace examples/probes/art-pipeline
 ```
 
 常用命令：
@@ -111,6 +136,8 @@ node examples/probes/reference-js-analysis/acceptance-cases.mjs
 | `editor <action> --json '<args>'` | 调用受控 Unity Editor 桥（列资源/读层级/建场景对象/材质/预制体等） |
 | `diagnose [jobId]` | 解析日志与 EditMode XML 为结构化诊断 |
 | `rea-analyze <dir> --authorized` | 用 REA 6.0.0 生成参考 JS 应用的证据与摘要（输出在参考目录之外） |
+| `art-inspect [--incoming-dir <dir>]` | 美术资产/程序化网格/导入队列检查与路线建议 |
+| `reference-study <ref> --authorized` | REA 参考拆解：Unity 源码工程、Unity Mono 构建或 JS 应用 |
 | `preset <name>` | 后台运行 `unity_compile / unity_editmode_tests / unity_build_windows / unity_open` |
 | `wait <jobId>` / `jobs` | 等待任务并看日志尾部 / 列出历史任务 |
 | `tool <name> --json '<json>'` | 调用任意工具（含 `game_custom_run` 任意命令） |
@@ -127,7 +154,7 @@ npx -y @deepseek-ai/dsh plugin --profile web add "C:\Users\admin\Documents\game-
 npx -y @deepseek-ai/dsh web
 ```
 
-启动后会话中有 20 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
+启动后会话中有 22 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
 
 ## 两种运行模式：不限制强 AI 的上限
 
@@ -142,7 +169,7 @@ npx -y @deepseek-ai/dsh web
 - `game_job_wait` 让 MCP/CLI 一次拿到最终状态与日志尾部；
 - 核心逻辑不依赖 DSH，MCP 让更多 AI 客户端可接入；后续可再加 GUI 安装包或桌面壳，而不动核心。
 
-## 工具（20 个，DSH / MCP / CLI 共用）
+## 工具（22 个，DSH / MCP / CLI 共用）
 
 | 工具 | 作用 |
 | --- | --- |
@@ -152,8 +179,10 @@ npx -y @deepseek-ai/dsh web
 | `game_engine_status` | 探测 Unity Hub / Unity Editor / Unreal |
 | `game_unity_scaffold` | 套用已验证的 Unity 模板：`grid` 或 `rollball`（含编辑器桥，不覆盖已有文件） |
 | `game_unity_inspect` | 只读检查 Unity 版本、包、场景/预制体/材质/脚本、asmdef 与构建场景 |
-| `game_unity_editor` | 受控 Editor 桥：列资源、读层级、创建场景/对象/材质/预制体、赋材质、设置构建场景 |
+| `game_unity_editor` | 受控 Editor 桥（10 动作）：列资源、读层级、创建场景/对象/材质/预制体/程序化网格、赋材质、设置构建场景 |
 | `game_unity_diagnose` | 把 job 日志与 EditMode XML 解析为编译错误/失败测试/统计 |
+| `game_art_inspect` | 美术资产与导入队列检查：模型/程序化网格/贴图尺寸/音频/材质/台账/路线建议 |
+| `game_reference_study` | REA 参考拆解：Unity 源码工程 / Unity Mono 构建 / JS 应用，输出报告与证据（需 `authorized: true`） |
 | `game_rea_analyze_reference` | 对有权分析的本地 JS 应用生成 REA 证据摘要（`evidence.json` / `rea-summary.md`） |
 | `game_task_create` / `game_task_update` / `game_task_list` | 任务板 |
 | `game_gate_set` | G0–G5 阶段门 |
@@ -166,7 +195,7 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 26 个单元测试
+npm test                 # 30 个单元测试
 npm run check            # 语法检查
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity / Unreal
@@ -179,7 +208,7 @@ game-harness/
 ├─ index.mjs                 ← DSH 插件薄适配器
 ├─ bin/game-harness.mjs      ← 软件版 CLI + MCP 入口
 ├─ lib/
-│  ├─ tools.mjs              ← 20 个工具的唯一定义（DSH/MCP/CLI 共用）
+│  ├─ tools.mjs              ← 22 个工具的唯一定义（DSH/MCP/CLI 共用）
 │  ├─ mcp.mjs                ← 零依赖 MCP stdio 服务器（tools + resources + prompts）
 │  ├─ harness.mjs            ← 项目/任务/阶段门/模式/试玩账本
 │  ├─ engines.mjs            ← Unity/Unreal 探测、预设命令与编辑器桥命令
@@ -187,6 +216,8 @@ game-harness/
 │  ├─ scaffold.mjs           ← 双模板复制与 manifest 合并
 │  ├─ unity.mjs              ← Unity 工程检查、编辑器桥调用与桥安装
 │  ├─ unity-diagnostics.mjs  ← Unity 日志 / NUnit XML 结构化诊断
+│  ├─ assets.mjs             ← 美术资产检查（模型/贴图/程序化网格/导入队列/路线建议）
+│  ├─ reference.mjs          ← REA 参考拆解（Unity 源码/构建、JS 应用、报告渲染）
 │  └─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
 ├─ templates/unity-slice/    ← GridRun 2D 模板（EditMode 19/19，含 MetaProgress + HarnessBridge）
 ├─ templates/rollball-3d/    ← RollBall 3D 物理模板（EditMode 7/7，含 HarnessBridge）
@@ -194,19 +225,24 @@ game-harness/
 ├─ examples/probes/roll-ball/           ← RollBall 3D 物理探针
 ├─ examples/probes/meta-save/           ← 本地最佳记录/存档探针（EditMode 10/10 + `-meta-smoke`）
 ├─ examples/probes/tool-layer/          ← Unity 工具层探针（inspect/editor/diagnose，7/7 + 构建 + smoke）
+├─ examples/probes/art-pipeline/        ← V0.7 美术管线探针（6 程序化网格、Showcase 场景、7/7 + 构建 + smoke）
+├─ examples/probes/reference-unity-study/ ← V0.7 REA 参考拆解报告与证据（自建 RollBall 构建/源码）
 ├─ examples/probes/reference-js/        ← 自建授权 JS 参考样本
 ├─ examples/probes/reference-js-analysis/ ← REA 摘要 → 行为规格 → 11 条验收用例
 ├─ docs/PLAN.md              ← 路线与验收
 ├─ docs/CAPABILITY_MATRIX.md ← 跨项目能力验证与整合结论
+├─ docs/REFERENCE_STUDY.md   ← REA 参考拆解指南与合规边界
+├─ docs/ART_PIPELINE.md      ← 3D 美术与资源管线（程序化/导入/CC0/Blender）
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流
-└─ tests/harness.test.mjs    ← 26 个单元测试
+└─ tests/harness.test.mjs    ← 30 个单元测试
 ```
 
 ## 许可与边界
 
 - 本项目 MIT；DSH 为 MIT；Unity/Unreal 为各自权利人商标，本包不分发引擎或游戏素材。
 - 只分析/使用你拥有或明确获授权的参考程序；REA 只用于静态证据、行为规格与验收用例，不复制源码或素材。
+- V0.7 参考拆解只覆盖 Unity 源码工程与 Mono 构建（REA 读取托管 DLL 元数据）及 JS 应用；IL2CPP 只做文件清点，不脱壳、不反编译、不提供商业游戏加密资源包的解密/解包。
 - 不做绕过付费墙、会员、广告、授权校验、DRM 或模型越狱的组件；个人免费版引擎的收益门槛与商用条款以官网当前条款为准。
 - 本机 REA 默认锁定 `rea-agents@6.0.0`：实测 6.5.0/6.7.0 的 Windows 原生自检（私有对象 DACL）失败，7.x 要求更高 Node 22 小版本；升级 Node 或修复自检后可用 `GAME_HARNESS_REA_PACKAGE` 覆盖并重跑探针。

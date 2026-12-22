@@ -1,0 +1,2367 @@
+{
+  "evidence_id": "ev_9cc2c85f198f9fd1febb6766deb9a21c2d918018164d6b9ab697fd4d971b0b9e",
+  "subject": {
+    "name": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\tool-layer\\UnityProject\\Builds\\Windows\\GameHarness_Data\\Managed\\RollBall.Core.dll",
+    "digest": {
+      "sha256": "175e611023edb0b5ea65c3e0415f1fff2e31c38e924a1246ff3775835f68f1cf"
+    },
+    "format": "pe",
+    "architecture": "x86",
+    "local_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\tool-layer\\UnityProject\\Builds\\Windows\\GameHarness_Data\\Managed\\RollBall.Core.dll"
+  },
+  "provider": {
+    "id": "rea-dotnet-static",
+    "name": "REA managed static analysis provider",
+    "version": "1"
+  },
+  "predicate_type": "rea.analysis",
+  "operation": "inspect_managed_members",
+  "parameters": {},
+  "raw_result": null,
+  "normalized_result": {
+    "artifact": {
+      "path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\tool-layer\\UnityProject\\Builds\\Windows\\GameHarness_Data\\Managed\\RollBall.Core.dll",
+      "sha256": "175e611023edb0b5ea65c3e0415f1fff2e31c38e924a1246ff3775835f68f1cf",
+      "byte_length": 5632,
+      "format": "pe"
+    },
+    "module": {
+      "name": "RollBall.Core.dll",
+      "generation": 0,
+      "mvid": "53f3107a-2157-453c-8ad3-70ebf86ca59a",
+      "enc_id": null,
+      "enc_base_id": null,
+      "token": "0x00000001",
+      "row_offset": 1224
+    },
+    "metadata": {
+      "status": "complete",
+      "version": "v4.0.30319",
+      "table_row_counts": {
+        "Module": 1,
+        "TypeRef": 12,
+        "TypeDef": 3,
+        "Field": 14,
+        "MethodDef": 18,
+        "Param": 9,
+        "MemberRef": 10,
+        "Constant": 10,
+        "CustomAttribute": 22,
+        "DeclSecurity": 1,
+        "StandAloneSig": 1,
+        "PropertyMap": 1,
+        "Property": 9,
+        "MethodSemantics": 13,
+        "Assembly": 1,
+        "AssemblyRef": 1
+      }
+    },
+    "identity_scope": {
+      "token_identity": "build-local",
+      "requires_artifact_sha256": "175e611023edb0b5ea65c3e0415f1fff2e31c38e924a1246ff3775835f68f1cf",
+      "requires_mvid": "53f3107a-2157-453c-8ad3-70ebf86ca59a"
+    },
+    "types": [
+      {
+        "token": "0x02000001",
+        "row_offset": 1306,
+        "namespace": "",
+        "name": "<Module>",
+        "full_name": "<Module>",
+        "flags": 0,
+        "extends_token": null,
+        "field_list": {
+          "first_row": null,
+          "last_row": null,
+          "count": 0
+        },
+        "method_list": {
+          "first_row": null,
+          "last_row": null,
+          "count": 0
+        }
+      },
+      {
+        "token": "0x02000002",
+        "row_offset": 1320,
+        "namespace": "GameHarness.RollBall",
+        "name": "RollBallState",
+        "full_name": "GameHarness.RollBall.RollBallState",
+        "flags": 257,
+        "extends_token": "0x01000008",
+        "field_list": {
+          "first_row": 1,
+          "last_row": 4,
+          "count": 4
+        },
+        "method_list": {
+          "first_row": null,
+          "last_row": null,
+          "count": 0
+        }
+      },
+      {
+        "token": "0x02000003",
+        "row_offset": 1334,
+        "namespace": "GameHarness.RollBall",
+        "name": "RollBallRules",
+        "full_name": "GameHarness.RollBall.RollBallRules",
+        "flags": 1048833,
+        "extends_token": "0x01000009",
+        "field_list": {
+          "first_row": 5,
+          "last_row": 14,
+          "count": 10
+        },
+        "method_list": {
+          "first_row": 1,
+          "last_row": 18,
+          "count": 18
+        }
+      }
+    ],
+    "fields": [
+      {
+        "token": "0x04000001",
+        "row_offset": 1348,
+        "declaring_type_token": "0x02000002",
+        "declaring_type": "GameHarness.RollBall.RollBallState",
+        "name": "value__",
+        "flags": 1542,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "557c754d26e2667287367a856ea5fcd584f35ab796d24a6a875d1648a4637d23",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "i4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x04000002",
+        "row_offset": 1354,
+        "declaring_type_token": "0x02000002",
+        "declaring_type": "GameHarness.RollBall.RollBallState",
+        "name": "Playing",
+        "flags": 32854,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "bb909684911ffc6e62554d900eb4b2b30ba2ce56100a75a9347cc28c3a87257d",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "valuetype:8",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x04000003",
+        "row_offset": 1360,
+        "declaring_type_token": "0x02000002",
+        "declaring_type": "GameHarness.RollBall.RollBallState",
+        "name": "Won",
+        "flags": 32854,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "bb909684911ffc6e62554d900eb4b2b30ba2ce56100a75a9347cc28c3a87257d",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "valuetype:8",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x04000004",
+        "row_offset": 1366,
+        "declaring_type_token": "0x02000002",
+        "declaring_type": "GameHarness.RollBall.RollBallState",
+        "name": "Lost",
+        "flags": 32854,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "bb909684911ffc6e62554d900eb4b2b30ba2ce56100a75a9347cc28c3a87257d",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "valuetype:8",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x04000005",
+        "row_offset": 1372,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "DefaultTimeLimit",
+        "flags": 32854,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "24425aff3642fda4c9e82267f9f9efc0ef3a539bb3c6234769caa793f206e966",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "r4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x04000006",
+        "row_offset": 1378,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "DefaultTotalPickups",
+        "flags": 32854,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "557c754d26e2667287367a856ea5fcd584f35ab796d24a6a875d1648a4637d23",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "i4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x04000007",
+        "row_offset": 1384,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "DefaultMaxHealth",
+        "flags": 32854,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "557c754d26e2667287367a856ea5fcd584f35ab796d24a6a875d1648a4637d23",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "i4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x04000008",
+        "row_offset": 1390,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "<TimeLimit>k__BackingField",
+        "flags": 33,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "24425aff3642fda4c9e82267f9f9efc0ef3a539bb3c6234769caa793f206e966",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "r4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x04000009",
+        "row_offset": 1396,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "<TotalPickups>k__BackingField",
+        "flags": 33,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "557c754d26e2667287367a856ea5fcd584f35ab796d24a6a875d1648a4637d23",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "i4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0400000a",
+        "row_offset": 1402,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "<MaxHealth>k__BackingField",
+        "flags": 33,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "557c754d26e2667287367a856ea5fcd584f35ab796d24a6a875d1648a4637d23",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "i4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0400000b",
+        "row_offset": 1408,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "<TimeLeft>k__BackingField",
+        "flags": 1,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "24425aff3642fda4c9e82267f9f9efc0ef3a539bb3c6234769caa793f206e966",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "r4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0400000c",
+        "row_offset": 1414,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "<Score>k__BackingField",
+        "flags": 1,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "557c754d26e2667287367a856ea5fcd584f35ab796d24a6a875d1648a4637d23",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "i4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0400000d",
+        "row_offset": 1420,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "<Health>k__BackingField",
+        "flags": 1,
+        "signature": {
+          "raw_length": 2,
+          "raw_sha256": "557c754d26e2667287367a856ea5fcd584f35ab796d24a6a875d1648a4637d23",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "i4",
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0400000e",
+        "row_offset": 1426,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "<State>k__BackingField",
+        "flags": 1,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "bb909684911ffc6e62554d900eb4b2b30ba2ce56100a75a9347cc28c3a87257d",
+          "kind": "field",
+          "parse_status": "decoded",
+          "calling_convention": "field",
+          "generic_parameter_count": null,
+          "parameter_count": null,
+          "return_type": null,
+          "parameter_types": [],
+          "field_type": "valuetype:8",
+          "issue": null
+        }
+      }
+    ],
+    "methods": [
+      {
+        "token": "0x06000001",
+        "row_offset": 1432,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_TimeLimit",
+        "rva": 8272,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "eca16234748b0f32ae79679381f1be98ef349669e92eeb6deb761f429628a293",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "r4",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8272,
+          "file_offset": 592,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 7,
+          "il_sha256": "53207d917c5bbb1acfd9da5ce2992ffa8fba2186f019006e56ac91c7b9c8daac",
+          "normalized_il_sha256": "d48ac2829a5016d303d362b06c9f6475940427186cd9ef46f407d0ab4eb87c72",
+          "instruction_count": 3,
+          "decoded_instruction_count": 3,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "ldfld",
+              "operand_kind": "field",
+              "operand": "0x04000008"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000002",
+        "row_offset": 1446,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_TotalPickups",
+        "rva": 8280,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "19e1bd1daf2ae492b895802f55c905ef2d25aea509c6010868e218adb408c010",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "i4",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8280,
+          "file_offset": 600,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 7,
+          "il_sha256": "e814c6e78c7522aed692e7398476c64b0e1856d80d1cd90c82a96f3472b4af44",
+          "normalized_il_sha256": "4fa9e1863260fa6f4d49532a0ab42117a20d1f50967ce18dd72809bfa316f724",
+          "instruction_count": 3,
+          "decoded_instruction_count": 3,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "ldfld",
+              "operand_kind": "field",
+              "operand": "0x04000009"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000003",
+        "row_offset": 1460,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_MaxHealth",
+        "rva": 8288,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "19e1bd1daf2ae492b895802f55c905ef2d25aea509c6010868e218adb408c010",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "i4",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8288,
+          "file_offset": 608,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 7,
+          "il_sha256": "1cbdd57bb74109b224dd612d08c4c65a7acaa3c0b2e4f4e94d1b986906d01e3d",
+          "normalized_il_sha256": "c746d78f0e60cca033faa71123d950309b1356eb492af9a4dd5fc432628bfc57",
+          "instruction_count": 3,
+          "decoded_instruction_count": 3,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "ldfld",
+              "operand_kind": "field",
+              "operand": "0x0400000a"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000004",
+        "row_offset": 1474,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_TimeLeft",
+        "rva": 8296,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "eca16234748b0f32ae79679381f1be98ef349669e92eeb6deb761f429628a293",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "r4",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8296,
+          "file_offset": 616,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 7,
+          "il_sha256": "0482fda5230d2747a95ac953d2a2ab3b49c54793264ada1c79f626653f83ad36",
+          "normalized_il_sha256": "e514973e190e1f884395b4b3ac459ace9eccccaeb8e314648870355555055c14",
+          "instruction_count": 3,
+          "decoded_instruction_count": 3,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "ldfld",
+              "operand_kind": "field",
+              "operand": "0x0400000b"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000005",
+        "row_offset": 1488,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "set_TimeLeft",
+        "rva": 8304,
+        "impl_flags": 0,
+        "flags": 2177,
+        "signature": {
+          "raw_length": 4,
+          "raw_sha256": "7d50df739f41b3d5cdf6efc05539b18b1ea19e25f1aedd96a433ddc45068958f",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "r4"
+          ],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8304,
+          "file_offset": 624,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 8,
+          "il_sha256": "885dd4e5963657268c60ef1c7cbd25994a706c931d870b1da274740f6dfe94e7",
+          "normalized_il_sha256": "cdade1f8d916da3ff589dcecb8200f01a8ef9a702d97d7c00220e1a8079144f1",
+          "instruction_count": 4,
+          "decoded_instruction_count": 4,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldarg.1": 1,
+            "stfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 2,
+              "opcode": "stfld",
+              "operand_kind": "field",
+              "operand": "0x0400000b"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000006",
+        "row_offset": 1502,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_Score",
+        "rva": 8313,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "19e1bd1daf2ae492b895802f55c905ef2d25aea509c6010868e218adb408c010",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "i4",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8313,
+          "file_offset": 633,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 7,
+          "il_sha256": "15886fad36f216950bbed589b5a7318715f19341f4ae6bce0b7167bf3d5b951d",
+          "normalized_il_sha256": "29825e23ac4c8288223a1e12ca83665c2c95786b3831ceb5c73d4d384a95c867",
+          "instruction_count": 3,
+          "decoded_instruction_count": 3,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "ldfld",
+              "operand_kind": "field",
+              "operand": "0x0400000c"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000007",
+        "row_offset": 1516,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "set_Score",
+        "rva": 8321,
+        "impl_flags": 0,
+        "flags": 2177,
+        "signature": {
+          "raw_length": 4,
+          "raw_sha256": "c889396c66b535112cb33472b6ecf61ad5f09860a1ea642fb8c31a4ed004296a",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "i4"
+          ],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8321,
+          "file_offset": 641,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 8,
+          "il_sha256": "05ba624e0612ffff2ff0d0335b0de3cb06412ea338318e709c2d3608f9c5b08a",
+          "normalized_il_sha256": "fb3d5dbe4102ad96c9696383645ffee4c6a71227904e6d68897a2a2d6a9cbac4",
+          "instruction_count": 4,
+          "decoded_instruction_count": 4,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldarg.1": 1,
+            "stfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 2,
+              "opcode": "stfld",
+              "operand_kind": "field",
+              "operand": "0x0400000c"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000008",
+        "row_offset": 1530,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_Health",
+        "rva": 8330,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "19e1bd1daf2ae492b895802f55c905ef2d25aea509c6010868e218adb408c010",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "i4",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8330,
+          "file_offset": 650,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 7,
+          "il_sha256": "c34bd3862807786c2f575ec13e04b08ae21bdba0bd88f04838a3f644766eadb1",
+          "normalized_il_sha256": "d83362f09c44da40f1047c40261d2efff4a81fab84ad399998cb1ebed6bd5ee5",
+          "instruction_count": 3,
+          "decoded_instruction_count": 3,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "ldfld",
+              "operand_kind": "field",
+              "operand": "0x0400000d"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000009",
+        "row_offset": 1544,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "set_Health",
+        "rva": 8338,
+        "impl_flags": 0,
+        "flags": 2177,
+        "signature": {
+          "raw_length": 4,
+          "raw_sha256": "c889396c66b535112cb33472b6ecf61ad5f09860a1ea642fb8c31a4ed004296a",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "i4"
+          ],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8338,
+          "file_offset": 658,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 8,
+          "il_sha256": "47f217306e9e9c1d5f5f71b91a2c46bcecfe47e3ba234260ad0c69b8795d94fe",
+          "normalized_il_sha256": "c1d7f262db8b1b9f69e69b15a84af0a8915a6b283420809b62859c69e93105d4",
+          "instruction_count": 4,
+          "decoded_instruction_count": 4,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldarg.1": 1,
+            "stfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 2,
+              "opcode": "stfld",
+              "operand_kind": "field",
+              "operand": "0x0400000d"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0600000a",
+        "row_offset": 1558,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_State",
+        "rva": 8347,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 4,
+          "raw_sha256": "3fc1ce3609ee8d08ffead455799062aaecf4c2e77f064572604acc42b0b605cb",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "valuetype:8",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8347,
+          "file_offset": 667,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 7,
+          "il_sha256": "48530ee8bb5bbf4fd55f07c0fda90c8f03839bbe2ba6f2585153e87860540062",
+          "normalized_il_sha256": "b27ce8d1baa66e850feae827e3095a5e8b727c7e7db38a6f92861f83037cd676",
+          "instruction_count": 3,
+          "decoded_instruction_count": 3,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "ldfld",
+              "operand_kind": "field",
+              "operand": "0x0400000e"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0600000b",
+        "row_offset": 1572,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "set_State",
+        "rva": 8355,
+        "impl_flags": 0,
+        "flags": 2177,
+        "signature": {
+          "raw_length": 5,
+          "raw_sha256": "b0b771efb3d666590de2b289ec7a2f8f10c633bc6bc1a890b3becd120a928247",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "valuetype:8"
+          ],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8355,
+          "file_offset": 675,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 8,
+          "il_sha256": "9181353d5590f52cc0554e3c32b68d9b194378a6951dc1e85828e4730116e4d2",
+          "normalized_il_sha256": "74f3a8c425b3de7074d43b53b70aaf1be80816525ff9f397433115f7ba6c75b8",
+          "instruction_count": 4,
+          "decoded_instruction_count": 4,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "ldarg.1": 1,
+            "stfld": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 2,
+              "opcode": "stfld",
+              "operand_kind": "field",
+              "operand": "0x0400000e"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0600000c",
+        "row_offset": 1586,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_IsOver",
+        "rva": 8364,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "59a9a8765c535212b9ad71c5c8e1e24ffadbd3331fd04b3bbe1b121ecf6004cc",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "bool",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8364,
+          "file_offset": 684,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 10,
+          "il_sha256": "40e614523b692690ed0f81bd1323adf931c62fa055daafa7c3559bb264ce370d",
+          "normalized_il_sha256": "c7ac7e1f8adc4fac19e8b4069c6676181913eba1d8539f23133e0ffff9888d96",
+          "instruction_count": 5,
+          "decoded_instruction_count": 5,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 1,
+            "call": 1,
+            "ldc.i4.0": 1,
+            "cgt.un": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000a"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0600000d",
+        "row_offset": 1600,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "get_Elapsed",
+        "rva": 8375,
+        "impl_flags": 0,
+        "flags": 2182,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "eca16234748b0f32ae79679381f1be98ef349669e92eeb6deb761f429628a293",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "r4",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8375,
+          "file_offset": 695,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 14,
+          "il_sha256": "7211f559be7d9526082ec830ba30434bc53a04661ea71a0c92a5368a96570a2a",
+          "normalized_il_sha256": "24bd109ef43995a883f4d440f1cbd9aec417f384fc64d339374ecc3bd4c11c49",
+          "instruction_count": 6,
+          "decoded_instruction_count": 6,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 2,
+            "call": 2,
+            "sub": 1,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000001"
+            },
+            {
+              "il_offset": 7,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000004"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0600000e",
+        "row_offset": 1614,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": ".ctor",
+        "rva": 8392,
+        "impl_flags": 0,
+        "flags": 6278,
+        "signature": {
+          "raw_length": 6,
+          "raw_sha256": "0571b7b60c82e109e30531eda47d0976d849063ea51ccdcc6ed8a1007a98364e",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 3,
+          "return_type": "void",
+          "parameter_types": [
+            "r4",
+            "i4",
+            "i4"
+          ],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "fat",
+          "rva": 8392,
+          "file_offset": 712,
+          "max_stack": 2,
+          "init_locals": true,
+          "local_var_sig_token": null,
+          "il_size": 83,
+          "il_sha256": "7c15d296f3f44851bc604c7547ec1e9fba40e8adff554eddef30312e6feef7d6",
+          "normalized_il_sha256": "a88b974a1af119ff258c37959fff0800483f782c1d0250fcec11b8ed338132a3",
+          "instruction_count": 32,
+          "decoded_instruction_count": 32,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 5,
+            "call": 2,
+            "ldarg.1": 2,
+            "ldc.r4": 1,
+            "bgt.un.s": 1,
+            "ldstr": 3,
+            "newobj": 3,
+            "throw": 3,
+            "ldarg.2": 2,
+            "ldc.i4.0": 2,
+            "bgt.s": 2,
+            "ldarg.3": 2,
+            "stfld": 3,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0a000007"
+            },
+            {
+              "il_offset": 7,
+              "opcode": "ldc.r4",
+              "operand_kind": "constant",
+              "operand": "0"
+            },
+            {
+              "il_offset": 12,
+              "opcode": "bgt.un.s",
+              "operand_kind": "branch",
+              "operand": "25"
+            },
+            {
+              "il_offset": 14,
+              "opcode": "ldstr",
+              "operand_kind": "string",
+              "operand": "0x70000001"
+            },
+            {
+              "il_offset": 19,
+              "opcode": "newobj",
+              "operand_kind": "method",
+              "operand": "0x0a000008"
+            },
+            {
+              "il_offset": 27,
+              "opcode": "bgt.s",
+              "operand_kind": "branch",
+              "operand": "40"
+            },
+            {
+              "il_offset": 29,
+              "opcode": "ldstr",
+              "operand_kind": "string",
+              "operand": "0x70000015"
+            },
+            {
+              "il_offset": 34,
+              "opcode": "newobj",
+              "operand_kind": "method",
+              "operand": "0x0a000008"
+            },
+            {
+              "il_offset": 42,
+              "opcode": "bgt.s",
+              "operand_kind": "branch",
+              "operand": "55"
+            },
+            {
+              "il_offset": 44,
+              "opcode": "ldstr",
+              "operand_kind": "string",
+              "operand": "0x7000002f"
+            },
+            {
+              "il_offset": 49,
+              "opcode": "newobj",
+              "operand_kind": "method",
+              "operand": "0x0a000008"
+            },
+            {
+              "il_offset": 57,
+              "opcode": "stfld",
+              "operand_kind": "field",
+              "operand": "0x04000008"
+            },
+            {
+              "il_offset": 64,
+              "opcode": "stfld",
+              "operand_kind": "field",
+              "operand": "0x04000009"
+            },
+            {
+              "il_offset": 71,
+              "opcode": "stfld",
+              "operand_kind": "field",
+              "operand": "0x0400000a"
+            },
+            {
+              "il_offset": 77,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000f"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0600000f",
+        "row_offset": 1628,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "Reset",
+        "rva": 8487,
+        "impl_flags": 0,
+        "flags": 134,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "0c9373898d2dd1c85902837a9e979cb88484e2548a008ad2b2176cc7119d09df",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "void",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8487,
+          "file_offset": 807,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 39,
+          "il_sha256": "12e44064644b1550a737313f4d6701586a5d79f6a8390c9d020b82429aa2ec2e",
+          "normalized_il_sha256": "0b79db960df5005696af6f6f48b2fe21604a86f74b72bf54b656387bdfef4b25",
+          "instruction_count": 15,
+          "decoded_instruction_count": 15,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 6,
+            "call": 6,
+            "ldc.i4.0": 2,
+            "ret": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 2,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000001"
+            },
+            {
+              "il_offset": 7,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000005"
+            },
+            {
+              "il_offset": 14,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000007"
+            },
+            {
+              "il_offset": 21,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000003"
+            },
+            {
+              "il_offset": 26,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000009"
+            },
+            {
+              "il_offset": 33,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000b"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000010",
+        "row_offset": 1642,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "Tick",
+        "rva": 8527,
+        "impl_flags": 0,
+        "flags": 134,
+        "signature": {
+          "raw_length": 4,
+          "raw_sha256": "7d50df739f41b3d5cdf6efc05539b18b1ea19e25f1aedd96a433ddc45068958f",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "r4"
+          ],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8527,
+          "file_offset": 847,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 62,
+          "il_sha256": "4a381cc63c0e9b4994614df628b159e3439a7489b5ba04e0ea47f7f387e443d5",
+          "normalized_il_sha256": "11d5c7b668e91cd1cf4dbe5ff9e504d6b2ea82ff2d49aa7ae6521a5f2437b9dd",
+          "instruction_count": 23,
+          "decoded_instruction_count": 23,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 5,
+            "call": 6,
+            "brtrue.s": 1,
+            "ldarg.1": 2,
+            "ldc.r4": 3,
+            "bgt.un.s": 2,
+            "ret": 2,
+            "sub": 1,
+            "ldc.i4.2": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000a"
+            },
+            {
+              "il_offset": 6,
+              "opcode": "brtrue.s",
+              "operand_kind": "branch",
+              "operand": "16"
+            },
+            {
+              "il_offset": 9,
+              "opcode": "ldc.r4",
+              "operand_kind": "constant",
+              "operand": "0"
+            },
+            {
+              "il_offset": 14,
+              "opcode": "bgt.un.s",
+              "operand_kind": "branch",
+              "operand": "17"
+            },
+            {
+              "il_offset": 18,
+              "opcode": "ldc.r4",
+              "operand_kind": "constant",
+              "operand": "0"
+            },
+            {
+              "il_offset": 24,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000004"
+            },
+            {
+              "il_offset": 31,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0a000009"
+            },
+            {
+              "il_offset": 36,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000005"
+            },
+            {
+              "il_offset": 42,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000004"
+            },
+            {
+              "il_offset": 47,
+              "opcode": "ldc.r4",
+              "operand_kind": "constant",
+              "operand": "0"
+            },
+            {
+              "il_offset": 52,
+              "opcode": "bgt.un.s",
+              "operand_kind": "branch",
+              "operand": "61"
+            },
+            {
+              "il_offset": 56,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000b"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000011",
+        "row_offset": 1656,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "CollectPickup",
+        "rva": 8592,
+        "impl_flags": 0,
+        "flags": 134,
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "59a9a8765c535212b9ad71c5c8e1e24ffadbd3331fd04b3bbe1b121ecf6004cc",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "bool",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "fat",
+          "rva": 8592,
+          "file_offset": 912,
+          "max_stack": 3,
+          "init_locals": true,
+          "local_var_sig_token": "0x11000001",
+          "il_size": 49,
+          "il_sha256": "22dc0df4e47c62990067a849a56c0991a7b3c070ddefa47198f204d7bc2d7dbf",
+          "normalized_il_sha256": "feabb106a9b14307b1a28047ed8d413ef9e6e02f5eceb6cf562270203ae4d67f",
+          "instruction_count": 23,
+          "decoded_instruction_count": 23,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 6,
+            "call": 6,
+            "brfalse.s": 1,
+            "ldc.i4.0": 1,
+            "ret": 2,
+            "stloc.0": 1,
+            "ldloc.0": 1,
+            "ldc.i4.1": 3,
+            "add": 1,
+            "blt.s": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000a"
+            },
+            {
+              "il_offset": 6,
+              "opcode": "brfalse.s",
+              "operand_kind": "branch",
+              "operand": "10"
+            },
+            {
+              "il_offset": 11,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000006"
+            },
+            {
+              "il_offset": 21,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000007"
+            },
+            {
+              "il_offset": 27,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000006"
+            },
+            {
+              "il_offset": 33,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000002"
+            },
+            {
+              "il_offset": 38,
+              "opcode": "blt.s",
+              "operand_kind": "branch",
+              "operand": "47"
+            },
+            {
+              "il_offset": 42,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000b"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      },
+      {
+        "token": "0x06000012",
+        "row_offset": 1670,
+        "declaring_type_token": "0x02000003",
+        "declaring_type": "GameHarness.RollBall.RollBallRules",
+        "name": "Damage",
+        "rva": 8653,
+        "impl_flags": 0,
+        "flags": 134,
+        "signature": {
+          "raw_length": 4,
+          "raw_sha256": "2f5ec6cf5cac876f53114cc5e2fa6bb851066798043261fe78f3530eafb30f84",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "bool",
+          "parameter_types": [
+            "i4"
+          ],
+          "field_type": null,
+          "issue": null
+        },
+        "body": {
+          "status": "present",
+          "header_format": "tiny",
+          "rva": 8653,
+          "file_offset": 973,
+          "max_stack": 8,
+          "init_locals": false,
+          "local_var_sig_token": null,
+          "il_size": 51,
+          "il_sha256": "8a9e4f0e72a1c997aeed7971ffa28cb0a897d2b5f86584ac373f38e7323f862f",
+          "normalized_il_sha256": "d2051ca32212dda7d091e984d68aabe476c6710cbd5f79c6450ea1585e99c8c0",
+          "instruction_count": 24,
+          "decoded_instruction_count": 24,
+          "truncated_instructions": 0,
+          "opcode_counts": {
+            "ldarg.0": 5,
+            "call": 6,
+            "brtrue.s": 2,
+            "ldarg.1": 2,
+            "ldc.i4.0": 3,
+            "bgt.s": 1,
+            "ret": 2,
+            "sub": 1,
+            "ldc.i4.2": 1,
+            "ldc.i4.1": 1
+          },
+          "anchors": [
+            {
+              "il_offset": 1,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000a"
+            },
+            {
+              "il_offset": 6,
+              "opcode": "brtrue.s",
+              "operand_kind": "branch",
+              "operand": "12"
+            },
+            {
+              "il_offset": 10,
+              "opcode": "bgt.s",
+              "operand_kind": "branch",
+              "operand": "14"
+            },
+            {
+              "il_offset": 17,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000008"
+            },
+            {
+              "il_offset": 24,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0a00000a"
+            },
+            {
+              "il_offset": 29,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000009"
+            },
+            {
+              "il_offset": 35,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x06000008"
+            },
+            {
+              "il_offset": 40,
+              "opcode": "brtrue.s",
+              "operand_kind": "branch",
+              "operand": "49"
+            },
+            {
+              "il_offset": 44,
+              "opcode": "call",
+              "operand_kind": "method",
+              "operand": "0x0600000b"
+            }
+          ],
+          "exception_regions": [],
+          "issue": null
+        }
+      }
+    ],
+    "member_refs": [
+      {
+        "token": "0x0a000001",
+        "row_offset": 1738,
+        "parent_token": "0x01000001",
+        "name": ".ctor",
+        "signature": {
+          "raw_length": 4,
+          "raw_sha256": "c889396c66b535112cb33472b6ecf61ad5f09860a1ea642fb8c31a4ed004296a",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "i4"
+          ],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a000002",
+        "row_offset": 1744,
+        "parent_token": "0x01000002",
+        "name": ".ctor",
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "0c9373898d2dd1c85902837a9e979cb88484e2548a008ad2b2176cc7119d09df",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "void",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a000003",
+        "row_offset": 1750,
+        "parent_token": "0x01000003",
+        "name": ".ctor",
+        "signature": {
+          "raw_length": 5,
+          "raw_sha256": "1d2049d945c66d5b9530552d2369938d1dd811d391633d9b8a2c9fad0e908844",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "valuetype:17"
+          ],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a000004",
+        "row_offset": 1756,
+        "parent_token": "0x01000006",
+        "name": ".ctor",
+        "signature": {
+          "raw_length": 5,
+          "raw_sha256": "0fcfedb46db2b1b26a0865751d54e9231de7bc72433439b5f654dfb0ccd4afc7",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "valuetype:21"
+          ],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a000005",
+        "row_offset": 1762,
+        "parent_token": "0x01000007",
+        "name": ".ctor",
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "0c9373898d2dd1c85902837a9e979cb88484e2548a008ad2b2176cc7119d09df",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "void",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a000006",
+        "row_offset": 1768,
+        "parent_token": "0x0100000a",
+        "name": ".ctor",
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "0c9373898d2dd1c85902837a9e979cb88484e2548a008ad2b2176cc7119d09df",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "void",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a000007",
+        "row_offset": 1774,
+        "parent_token": "0x01000009",
+        "name": ".ctor",
+        "signature": {
+          "raw_length": 3,
+          "raw_sha256": "0c9373898d2dd1c85902837a9e979cb88484e2548a008ad2b2176cc7119d09df",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 0,
+          "return_type": "void",
+          "parameter_types": [],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a000008",
+        "row_offset": 1780,
+        "parent_token": "0x0100000b",
+        "name": ".ctor",
+        "signature": {
+          "raw_length": 4,
+          "raw_sha256": "c65dc7d303e94729245de0fa4db4b80ac687af6d0bb38c5c884bc9c11f01e005",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default has-this",
+          "generic_parameter_count": null,
+          "parameter_count": 1,
+          "return_type": "void",
+          "parameter_types": [
+            "string"
+          ],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a000009",
+        "row_offset": 1786,
+        "parent_token": "0x0100000c",
+        "name": "Max",
+        "signature": {
+          "raw_length": 5,
+          "raw_sha256": "9eac7a77002e092ad669b7e5852fde852435e13257c5174bd617242be04ce51e",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default",
+          "generic_parameter_count": null,
+          "parameter_count": 2,
+          "return_type": "r4",
+          "parameter_types": [
+            "r4",
+            "r4"
+          ],
+          "field_type": null,
+          "issue": null
+        }
+      },
+      {
+        "token": "0x0a00000a",
+        "row_offset": 1792,
+        "parent_token": "0x0100000c",
+        "name": "Max",
+        "signature": {
+          "raw_length": 5,
+          "raw_sha256": "d8e6ac56db05a388e5930a577acd67f9774c608c445ba1d11f52d14e15d437cd",
+          "kind": "method",
+          "parse_status": "decoded",
+          "calling_convention": "default",
+          "generic_parameter_count": null,
+          "parameter_count": 2,
+          "return_type": "i4",
+          "parameter_types": [
+            "i4",
+            "i4"
+          ],
+          "field_type": null,
+          "issue": null
+        }
+      }
+    ],
+    "call_edges": [
+      {
+        "caller_token": "0x0600000c",
+        "caller": "GameHarness.RollBall.RollBallRules.get_IsOver",
+        "opcode": "call",
+        "target_token": "0x0600000a",
+        "target_kind": "method-def",
+        "target_name": "get_State"
+      },
+      {
+        "caller_token": "0x0600000d",
+        "caller": "GameHarness.RollBall.RollBallRules.get_Elapsed",
+        "opcode": "call",
+        "target_token": "0x06000001",
+        "target_kind": "method-def",
+        "target_name": "get_TimeLimit"
+      },
+      {
+        "caller_token": "0x0600000d",
+        "caller": "GameHarness.RollBall.RollBallRules.get_Elapsed",
+        "opcode": "call",
+        "target_token": "0x06000004",
+        "target_kind": "method-def",
+        "target_name": "get_TimeLeft"
+      },
+      {
+        "caller_token": "0x0600000e",
+        "caller": "GameHarness.RollBall.RollBallRules..ctor",
+        "opcode": "call",
+        "target_token": "0x0a000007",
+        "target_kind": "member-ref",
+        "target_name": ".ctor"
+      },
+      {
+        "caller_token": "0x0600000e",
+        "caller": "GameHarness.RollBall.RollBallRules..ctor",
+        "opcode": "newobj",
+        "target_token": "0x0a000008",
+        "target_kind": "member-ref",
+        "target_name": ".ctor"
+      },
+      {
+        "caller_token": "0x0600000e",
+        "caller": "GameHarness.RollBall.RollBallRules..ctor",
+        "opcode": "newobj",
+        "target_token": "0x0a000008",
+        "target_kind": "member-ref",
+        "target_name": ".ctor"
+      },
+      {
+        "caller_token": "0x0600000e",
+        "caller": "GameHarness.RollBall.RollBallRules..ctor",
+        "opcode": "newobj",
+        "target_token": "0x0a000008",
+        "target_kind": "member-ref",
+        "target_name": ".ctor"
+      },
+      {
+        "caller_token": "0x0600000e",
+        "caller": "GameHarness.RollBall.RollBallRules..ctor",
+        "opcode": "call",
+        "target_token": "0x0600000f",
+        "target_kind": "method-def",
+        "target_name": "Reset"
+      },
+      {
+        "caller_token": "0x0600000f",
+        "caller": "GameHarness.RollBall.RollBallRules.Reset",
+        "opcode": "call",
+        "target_token": "0x06000001",
+        "target_kind": "method-def",
+        "target_name": "get_TimeLimit"
+      },
+      {
+        "caller_token": "0x0600000f",
+        "caller": "GameHarness.RollBall.RollBallRules.Reset",
+        "opcode": "call",
+        "target_token": "0x06000005",
+        "target_kind": "method-def",
+        "target_name": "set_TimeLeft"
+      },
+      {
+        "caller_token": "0x0600000f",
+        "caller": "GameHarness.RollBall.RollBallRules.Reset",
+        "opcode": "call",
+        "target_token": "0x06000007",
+        "target_kind": "method-def",
+        "target_name": "set_Score"
+      },
+      {
+        "caller_token": "0x0600000f",
+        "caller": "GameHarness.RollBall.RollBallRules.Reset",
+        "opcode": "call",
+        "target_token": "0x06000003",
+        "target_kind": "method-def",
+        "target_name": "get_MaxHealth"
+      },
+      {
+        "caller_token": "0x0600000f",
+        "caller": "GameHarness.RollBall.RollBallRules.Reset",
+        "opcode": "call",
+        "target_token": "0x06000009",
+        "target_kind": "method-def",
+        "target_name": "set_Health"
+      },
+      {
+        "caller_token": "0x0600000f",
+        "caller": "GameHarness.RollBall.RollBallRules.Reset",
+        "opcode": "call",
+        "target_token": "0x0600000b",
+        "target_kind": "method-def",
+        "target_name": "set_State"
+      },
+      {
+        "caller_token": "0x06000010",
+        "caller": "GameHarness.RollBall.RollBallRules.Tick",
+        "opcode": "call",
+        "target_token": "0x0600000a",
+        "target_kind": "method-def",
+        "target_name": "get_State"
+      },
+      {
+        "caller_token": "0x06000010",
+        "caller": "GameHarness.RollBall.RollBallRules.Tick",
+        "opcode": "call",
+        "target_token": "0x06000004",
+        "target_kind": "method-def",
+        "target_name": "get_TimeLeft"
+      },
+      {
+        "caller_token": "0x06000010",
+        "caller": "GameHarness.RollBall.RollBallRules.Tick",
+        "opcode": "call",
+        "target_token": "0x0a000009",
+        "target_kind": "member-ref",
+        "target_name": "Max"
+      },
+      {
+        "caller_token": "0x06000010",
+        "caller": "GameHarness.RollBall.RollBallRules.Tick",
+        "opcode": "call",
+        "target_token": "0x06000005",
+        "target_kind": "method-def",
+        "target_name": "set_TimeLeft"
+      },
+      {
+        "caller_token": "0x06000010",
+        "caller": "GameHarness.RollBall.RollBallRules.Tick",
+        "opcode": "call",
+        "target_token": "0x06000004",
+        "target_kind": "method-def",
+        "target_name": "get_TimeLeft"
+      },
+      {
+        "caller_token": "0x06000010",
+        "caller": "GameHarness.RollBall.RollBallRules.Tick",
+        "opcode": "call",
+        "target_token": "0x0600000b",
+        "target_kind": "method-def",
+        "target_name": "set_State"
+      },
+      {
+        "caller_token": "0x06000011",
+        "caller": "GameHarness.RollBall.RollBallRules.CollectPickup",
+        "opcode": "call",
+        "target_token": "0x0600000a",
+        "target_kind": "method-def",
+        "target_name": "get_State"
+      },
+      {
+        "caller_token": "0x06000011",
+        "caller": "GameHarness.RollBall.RollBallRules.CollectPickup",
+        "opcode": "call",
+        "target_token": "0x06000006",
+        "target_kind": "method-def",
+        "target_name": "get_Score"
+      },
+      {
+        "caller_token": "0x06000011",
+        "caller": "GameHarness.RollBall.RollBallRules.CollectPickup",
+        "opcode": "call",
+        "target_token": "0x06000007",
+        "target_kind": "method-def",
+        "target_name": "set_Score"
+      },
+      {
+        "caller_token": "0x06000011",
+        "caller": "GameHarness.RollBall.RollBallRules.CollectPickup",
+        "opcode": "call",
+        "target_token": "0x06000006",
+        "target_kind": "method-def",
+        "target_name": "get_Score"
+      },
+      {
+        "caller_token": "0x06000011",
+        "caller": "GameHarness.RollBall.RollBallRules.CollectPickup",
+        "opcode": "call",
+        "target_token": "0x06000002",
+        "target_kind": "method-def",
+        "target_name": "get_TotalPickups"
+      },
+      {
+        "caller_token": "0x06000011",
+        "caller": "GameHarness.RollBall.RollBallRules.CollectPickup",
+        "opcode": "call",
+        "target_token": "0x0600000b",
+        "target_kind": "method-def",
+        "target_name": "set_State"
+      },
+      {
+        "caller_token": "0x06000012",
+        "caller": "GameHarness.RollBall.RollBallRules.Damage",
+        "opcode": "call",
+        "target_token": "0x0600000a",
+        "target_kind": "method-def",
+        "target_name": "get_State"
+      },
+      {
+        "caller_token": "0x06000012",
+        "caller": "GameHarness.RollBall.RollBallRules.Damage",
+        "opcode": "call",
+        "target_token": "0x06000008",
+        "target_kind": "method-def",
+        "target_name": "get_Health"
+      },
+      {
+        "caller_token": "0x06000012",
+        "caller": "GameHarness.RollBall.RollBallRules.Damage",
+        "opcode": "call",
+        "target_token": "0x0a00000a",
+        "target_kind": "member-ref",
+        "target_name": "Max"
+      },
+      {
+        "caller_token": "0x06000012",
+        "caller": "GameHarness.RollBall.RollBallRules.Damage",
+        "opcode": "call",
+        "target_token": "0x06000009",
+        "target_kind": "method-def",
+        "target_name": "set_Health"
+      },
+      {
+        "caller_token": "0x06000012",
+        "caller": "GameHarness.RollBall.RollBallRules.Damage",
+        "opcode": "call",
+        "target_token": "0x06000008",
+        "target_kind": "method-def",
+        "target_name": "get_Health"
+      },
+      {
+        "caller_token": "0x06000012",
+        "caller": "GameHarness.RollBall.RollBallRules.Damage",
+        "opcode": "call",
+        "target_token": "0x0600000b",
+        "target_kind": "method-def",
+        "target_name": "set_State"
+      }
+    ],
+    "field_accesses": [
+      {
+        "method_token": "0x06000001",
+        "method": "GameHarness.RollBall.RollBallRules.get_TimeLimit",
+        "opcode": "ldfld",
+        "field_token": "0x04000008",
+        "field_name": "<TimeLimit>k__BackingField"
+      },
+      {
+        "method_token": "0x06000002",
+        "method": "GameHarness.RollBall.RollBallRules.get_TotalPickups",
+        "opcode": "ldfld",
+        "field_token": "0x04000009",
+        "field_name": "<TotalPickups>k__BackingField"
+      },
+      {
+        "method_token": "0x06000003",
+        "method": "GameHarness.RollBall.RollBallRules.get_MaxHealth",
+        "opcode": "ldfld",
+        "field_token": "0x0400000a",
+        "field_name": "<MaxHealth>k__BackingField"
+      },
+      {
+        "method_token": "0x06000004",
+        "method": "GameHarness.RollBall.RollBallRules.get_TimeLeft",
+        "opcode": "ldfld",
+        "field_token": "0x0400000b",
+        "field_name": "<TimeLeft>k__BackingField"
+      },
+      {
+        "method_token": "0x06000005",
+        "method": "GameHarness.RollBall.RollBallRules.set_TimeLeft",
+        "opcode": "stfld",
+        "field_token": "0x0400000b",
+        "field_name": "<TimeLeft>k__BackingField"
+      },
+      {
+        "method_token": "0x06000006",
+        "method": "GameHarness.RollBall.RollBallRules.get_Score",
+        "opcode": "ldfld",
+        "field_token": "0x0400000c",
+        "field_name": "<Score>k__BackingField"
+      },
+      {
+        "method_token": "0x06000007",
+        "method": "GameHarness.RollBall.RollBallRules.set_Score",
+        "opcode": "stfld",
+        "field_token": "0x0400000c",
+        "field_name": "<Score>k__BackingField"
+      },
+      {
+        "method_token": "0x06000008",
+        "method": "GameHarness.RollBall.RollBallRules.get_Health",
+        "opcode": "ldfld",
+        "field_token": "0x0400000d",
+        "field_name": "<Health>k__BackingField"
+      },
+      {
+        "method_token": "0x06000009",
+        "method": "GameHarness.RollBall.RollBallRules.set_Health",
+        "opcode": "stfld",
+        "field_token": "0x0400000d",
+        "field_name": "<Health>k__BackingField"
+      },
+      {
+        "method_token": "0x0600000a",
+        "method": "GameHarness.RollBall.RollBallRules.get_State",
+        "opcode": "ldfld",
+        "field_token": "0x0400000e",
+        "field_name": "<State>k__BackingField"
+      },
+      {
+        "method_token": "0x0600000b",
+        "method": "GameHarness.RollBall.RollBallRules.set_State",
+        "opcode": "stfld",
+        "field_token": "0x0400000e",
+        "field_name": "<State>k__BackingField"
+      },
+      {
+        "method_token": "0x0600000e",
+        "method": "GameHarness.RollBall.RollBallRules..ctor",
+        "opcode": "stfld",
+        "field_token": "0x04000008",
+        "field_name": "<TimeLimit>k__BackingField"
+      },
+      {
+        "method_token": "0x0600000e",
+        "method": "GameHarness.RollBall.RollBallRules..ctor",
+        "opcode": "stfld",
+        "field_token": "0x04000009",
+        "field_name": "<TotalPickups>k__BackingField"
+      },
+      {
+        "method_token": "0x0600000e",
+        "method": "GameHarness.RollBall.RollBallRules..ctor",
+        "opcode": "stfld",
+        "field_token": "0x0400000a",
+        "field_name": "<MaxHealth>k__BackingField"
+      }
+    ],
+    "coverage": {
+      "state": "complete",
+      "issues": []
+    },
+    "limitations": [
+      "Metadata tokens are build-local coordinates and are only meaningful with the reported artifact SHA-256 and MVID.",
+      "CIL instruction anchors are decoded from file-backed method bodies only; no target assembly is loaded or executed.",
+      "Signatures are decoded for common ECMA-335 primitive, class, valuetype, pointer, byref, array, and generic variable forms; unsupported forms retain raw signature hashes."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Metadata tokens are build-local coordinates and are only meaningful with the reported artifact SHA-256 and MVID.",
+    "CIL instruction anchors are decoded from file-backed method bodies only; no target assembly is loaded or executed.",
+    "Signatures are decoded for common ECMA-335 primitive, class, valuetype, pointer, byref, array, and generic variable forms; unsupported forms retain raw signature hashes."
+  ],
+  "locations": [
+    {
+      "kind": "file-offset",
+      "offset": 1224
+    },
+    {
+      "kind": "file-offset",
+      "offset": 592
+    },
+    {
+      "kind": "file-offset",
+      "offset": 600
+    },
+    {
+      "kind": "file-offset",
+      "offset": 608
+    },
+    {
+      "kind": "file-offset",
+      "offset": 616
+    },
+    {
+      "kind": "file-offset",
+      "offset": 624
+    },
+    {
+      "kind": "file-offset",
+      "offset": 633
+    },
+    {
+      "kind": "file-offset",
+      "offset": 641
+    },
+    {
+      "kind": "file-offset",
+      "offset": 650
+    },
+    {
+      "kind": "file-offset",
+      "offset": 658
+    },
+    {
+      "kind": "file-offset",
+      "offset": 667
+    },
+    {
+      "kind": "file-offset",
+      "offset": 675
+    },
+    {
+      "kind": "file-offset",
+      "offset": 684
+    },
+    {
+      "kind": "file-offset",
+      "offset": 695
+    },
+    {
+      "kind": "file-offset",
+      "offset": 712
+    },
+    {
+      "kind": "file-offset",
+      "offset": 807
+    },
+    {
+      "kind": "file-offset",
+      "offset": 847
+    },
+    {
+      "kind": "file-offset",
+      "offset": 912
+    },
+    {
+      "kind": "file-offset",
+      "offset": 973
+    }
+  ],
+  "evidence_links": []
+}

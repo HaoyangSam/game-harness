@@ -1,0 +1,103 @@
+# 3D 美术与资源管线（V0.7）
+
+> 目标：美术资源不足时也能把 3D 游戏做出来，并且不锁死路线。工具提供“检查 + 程序化低模 + 导入队列”，用户可随时换成自己的模型或 CC0 素材。
+
+## 四条路线（按依赖从少到多）
+
+| 路线 | 适用阶段 | 怎么做 | 工具 |
+| --- | --- | --- | --- |
+| A. 程序化低模（零外部依赖） | 原型、灰盒、功能验证、低模原型 | Editor 桥用 C# 生成 `ramp / stairs / arch / column / disc / rock` 网格资产并放进场景 | `game_unity_editor(create_procedural_mesh)` + `add_object(mesh_path)` |
+| B. 用户导入 | 有自己模型或买/下载的素材 | 把 FBX/GLB 先放 `ArtIncoming/` → `game_art_inspect` 检查 → 移入 `Assets/Art/` → 记录许可 | `game_art_inspect` + `game_unity_editor(assign_material / create_prefab)` |
+| C. 免费 CC0 素材包 | 需要一定完成度但预算为零 | 选风格统一的 CC0 包（Kenney / Quaternius / Poly Pizza / Poly Haven / ambientCG），先核验每个资产的许可 | `game_art_inspect` 检查尺寸；`docs/assets/ASSETS.md` 记账 |
+| D. 脚本/AI 辅助建模 | 需要定制且愿意装工具 | Blender Python 脚本生成/整理模型并导出 FBX/GLB；或人工在 Blender 做 | 先安装 Blender（需要用户操作），导出后走路线 B |
+
+> 路线 A 不依赖 Blender、不依赖网络、不需要任何第三方素材许可，适合先把玩法和关卡做扎实；路线 C/D 负责把原型升级到可发布的美术。
+
+## 路线 A：程序化低模
+
+```powershell
+# 生成网格资产（底面中心为原点，y=0 贴地）
+node bin/game-harness.mjs editor create_procedural_mesh --json '{"shape":"rock","name":"Rock","mesh_path":"Assets/Art/Meshes/Rock.asset","size":[1.6,1.2,1.4],"segments":1,"seed":7}'
+
+# 创建展示场景
+node bin/game-harness.mjs editor create_scene --json '{"scene_path":"Assets/Art/Showcase.unity","include_default_objects":true,"set_build_scene":false}'
+
+# 把网格放进场景 + 材质 + 碰撞体
+node bin/game-harness.mjs editor add_object --json '{"scene_path":"Assets/Art/Showcase.unity","name":"Rock","mesh_path":"Assets/Art/Meshes/Rock.asset","material_path":"Assets/Art/Materials/Moss.mat","position":[2.4,0,4.4],"rotation":[0,25,0],"add_collider":true}'
+```
+
+| shape | 说明 | 关键参数 |
+| --- | --- | --- |
+| `ramp` | 楔形坡道，沿 +Z 升高 | `size=[宽,高,深]` |
+| `stairs` | 沿 +Z 上升的台阶，每阶独立盒体 | `size`；`segments`=阶数（默认 5，2–24） |
+| `arch` | 圆拱门（两根柱 + 半圆拱环），中空可穿过 | `size` 需满足 `height > width/2`；`segments`=拱段（默认 10） |
+| `column` | 多边形棱柱 | `size`；`segments`=边数（默认 8） |
+| `disc` | 圆盘/圆柱平台 | `size`；`segments`=边数（默认 24） |
+| `rock` | 细分的二十面体低模岩石，确定性扰动 | `size`；`segments`=细分 0–2（默认 1）；`seed` |
+
+设计约束：
+
+- 每个面独立顶点，`RecalculateNormals()` 得到低多边形硬边；UV 为面内 0–1，用于纯色/简单贴图占位；
+- 网格保存为 `.asset`，可被多个场景/预制体复用；修改已有路径会覆盖同一 `Mesh` 资产（保留 GUID，不破坏引用）；
+- `add_object(mesh_path)` 自动加 `MeshFilter` + `MeshRenderer`，`add_collider: true` 时加 `MeshCollider`；配合材质路径可立即得到可碰撞、可渲染的低模；
+- 复杂建模（角色、绑定、动画、法线烘焙）仍应走 Blender 或外部导入，工具层不限制强模型直接写 Mesh 生成脚本。
+
+## 路线 B：用户导入
+
+1. **放**：把文件放入 workspace 下 `ArtIncoming/`（README 会被忽略）。
+2. **查**：`node bin/game-harness.mjs art-inspect --workspace <workspace>`，看类型、贴图尺寸、超大文件、`.blend` 提醒。
+3. **移**：确认无误后移动到 `UnityProject/Assets/Art/Models/`、`Textures/`、`Audio/` 等目录；Unity 会自动生成 `.meta`。
+4. **配**：`game_unity_editor(create_material / add_object / create_prefab)` 或直接写 C#/Editor 脚本配置导入设置。
+5. **记**：在 `docs/assets/ASSETS.md` 记录：名称、类型、来源/作者、许可（CC0/CC-BY/购买/自制）、状态（占位/最终）、备注。
+
+导入规格建议：
+
+| 项目 | 建议 |
+| --- | --- |
+| 单位/朝向 | Unity 1 unit = 1 米；角色朝向 +Z；Blender 导出用 FBX/GLB 默认轴转换，应用缩放/旋转 |
+| 模型格式 | 优先 `.fbx`、`.glb`/`.gltf`；`.obj` 无骨骼/动画；`.blend` 不可直接导入，先导出 |
+| 面数（GT 730 / 原型） | 角色 2k–15k 三角、场景道具 100–3k、模块件 50–500；先看剪影再堆细节 |
+| 贴图 | 原型 256–1024；最终单张不超过 2048；UI 用图集；颜色贴图 sRGB，法线/粗糙度/金属度非 sRGB |
+| 材质 | 尽量共享材质球；Standard / URP Lit 都可；原型期纯色材质足够 |
+| 动画 | 人形用 Humanoid，机关/道具 Generic；导入后检查 Root Motion 与循环 |
+| 碰撞 | 简单物体 Box/Capsule；地形/复杂静态用 `MeshCollider`；动态刚体尽量凸包 |
+| LOD/性能 | 超过 5k 三角的重复物件考虑 LOD；检查 `game_art_inspect` 的贴图预算提醒 |
+
+## 路线 C：免费/CC0 素材方向
+
+以下是常用来源，**下载前逐个核对许可**（CC0 无需署名；CC-BY 需署名；部分包禁止再分发原始素材）：
+
+| 需求 | 来源示例 |
+| --- | --- |
+| 低模道具/角色/模块化场景 | Kenney（大量 CC0 游戏包）、Quaternius（CC0 低模角色/环境）、Poly Pizza |
+| HDRI 天空、PBR 贴图 | Poly Haven（CC0 HDRI/材质/模型）、ambientCG（CC0 PBR 材质） |
+| 动画 | Mixamo（需 Adobe 账号，遵守其许可）；或自建 Generic 动画 |
+| 音效 | Freesound（逐条看许可，筛 CC0）；OpenGameArt |
+| 字体 | Google Fonts（OFL）；使用前看是否允许嵌入 |
+
+风格策略：美术资源匮乏时，优先 **低多边形 + 统一色板 + 强剪影 + 好灯光/后处理**，而不是混用写实与卡通素材。灰盒阶段只用纯色和几何形状验证可读性。
+
+## 路线 D：Blender / AI 辅助
+
+- 本机当前未检测到 Blender。需要时由用户安装后，可在 `game_custom_run` 中执行 `blender --background --python script.py` 生成并导出 FBX/GLB；工具层不自动下载安装软件。
+- 脚本化建模适合：模块化墙/楼梯、参数化场景件、批量重命名/减面/导出；角色与复杂有机体仍建议人工或专门工具。
+- 外部 AI 生图/生 3D 工具产生的资源同样受许可约束，必须记录来源。
+
+## 其他资源怎么解决
+
+| 资源 | 优先级建议 |
+| --- | --- |
+| 3D 模型 | 程序化低模 → CC0 模块包 → 用户导入/Blender |
+| 贴图/材质 | 纯色材质 → 程序化材质 → ambientCG/Poly Haven CC0 → 自制 |
+| 动画 | 代码驱动程序动画（位移/缩放/旋转曲线）→ 简单关键帧 → Mixamo/自制 |
+| 音效/音乐 | 先静音验证玩法 → CC0 音效 → 免费音乐（核验许可）→ 外包 |
+| UI | Unity UGUI/IMGUI + 纯色/文字；图标可用开源图标库（核验许可） |
+| 关卡/环境 | 程序化生成（噪声/网格） + 模块件拼装；`rock` 等程序化网格适合原型与低模场景 |
+| 特效/光照 | 先靠材质颜色和方向光；后续加粒子、Post Processing、雾 |
+
+## 工具与验收
+
+- `game_art_inspect`：统计模型/程序化网格/贴图/音频/材质；读取 PNG/JPEG 尺寸与部分 `.meta` 导入参数；检查 `ArtIncoming/`；提醒尺寸/许可/缺失模型。
+- `game_unity_editor(create_procedural_mesh)`：6 种低模，返回顶点数、三角形数、包围盒。
+- `game_unity_editor(add_object, mesh_path, add_collider)`：网格实例化进场景。
+- `examples/probes/art-pipeline`：6 种形状全部真实验证，7 个对象入场景并读回 `MeshFilter/MeshRenderer/MeshCollider`；EditMode 7/7、Windows 构建、`-rb-smoke` 通过。

@@ -1,0 +1,207 @@
+{
+  "schema": "game-harness-reference-study",
+  "generated_at": "2026-12-22T01:22:03.347Z",
+  "kind": "unity-build",
+  "reference": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\tool-layer\\UnityProject\\Builds\\Windows",
+  "subject_name": "UnityProject (Windows)",
+  "rea_package": "rea-agents@6.0.0",
+  "warnings": [
+    "Managed 中共 119 个 DLL，已过滤引擎/系统程序集，只分析前 2 个用户程序集"
+  ],
+  "build": {
+    "build_name": "Windows",
+    "data_dir": "GameHarness_Data",
+    "il2cpp": false,
+    "executable_markers": [
+      "GameHarness.exe",
+      "UnityCrashHandler64.exe",
+      "UnityPlayer.dll"
+    ],
+    "managed_dll_total": 119,
+    "managed_dll_considered": 2,
+    "inventory": {
+      "levels": 1,
+      "shared_assets": 1,
+      "asset_files": 3,
+      "asset_bytes": 89880,
+      "resource_files": 0,
+      "resource_bytes": 0,
+      "streaming_files": 0,
+      "streaming_bytes": 0,
+      "bundles": 0
+    },
+    "assemblies": [
+      {
+        "name": "RollBall.Core.dll",
+        "path": "GameHarness_Data/Managed/RollBall.Core.dll",
+        "artifact": {
+          "evidence_id": "ev_63ea2086f255a9971a609e92a8785377559fd6d2295923d2cba7d694b6bf710e",
+          "provider_id": "rea-dotnet-static",
+          "provider_version": "1",
+          "sha256": "175e611023edb0b5ea65c3e0415f1fff2e31c38e924a1246ff3775835f68f1cf",
+          "byte_length": 5632,
+          "architecture": "x86",
+          "classification": "managed",
+          "is_managed": true
+        },
+        "members": {
+          "name": "RollBall.Core",
+          "types_total": 3,
+          "user_types_count": 2,
+          "methods": 18,
+          "fields": 14,
+          "methods_with_body": 18,
+          "call_edges": 32,
+          "coverage": "complete",
+          "user_types": [
+            {
+              "full_name": "GameHarness.RollBall.RollBallRules",
+              "namespace": "GameHarness.RollBall",
+              "methods": 18,
+              "fields": 10,
+              "method_names": [
+                "get_TimeLimit",
+                "get_TotalPickups",
+                "get_MaxHealth",
+                "get_TimeLeft",
+                "set_TimeLeft",
+                "get_Score",
+                "set_Score",
+                "get_Health",
+                "set_Health",
+                "get_State",
+                "set_State",
+                "get_IsOver",
+                "get_Elapsed",
+                "Reset",
+                "Tick",
+                "CollectPickup",
+                "Damage"
+              ]
+            },
+            {
+              "full_name": "GameHarness.RollBall.RollBallState",
+              "namespace": "GameHarness.RollBall",
+              "methods": 0,
+              "fields": 4,
+              "method_names": []
+            }
+          ],
+          "limitations": [
+            "Metadata tokens are build-local coordinates and are only meaningful with the reported artifact SHA-256 and MVID.",
+            "CIL instruction anchors are decoded from file-backed method bodies only; no target assembly is loaded or executed.",
+            "Signatures are decoded for common ECMA-335 primitive, class, valuetype, pointer, byref, array, and generic variable forms; unsupported forms retain raw signature hashes."
+          ]
+        },
+        "status": "ok",
+        "error": ""
+      },
+      {
+        "name": "RollBall.Presentation.dll",
+        "path": "GameHarness_Data/Managed/RollBall.Presentation.dll",
+        "artifact": {
+          "evidence_id": "ev_67a483e717a9c732c91dbbdfeb0f96caeb90ff60cc3d50d6eeb046e3f15b931e",
+          "provider_id": "rea-dotnet-static",
+          "provider_version": "1",
+          "sha256": "7dc88431f13eca2bde17f8d3bfab31e03a540114f33208da73d46708f9d6f3f2",
+          "byte_length": 17920,
+          "architecture": "x86",
+          "classification": "managed",
+          "is_managed": true
+        },
+        "members": {
+          "name": "RollBall.Presentation",
+          "types_total": 7,
+          "user_types_count": 5,
+          "methods": 39,
+          "fields": 40,
+          "methods_with_body": 39,
+          "call_edges": 390,
+          "coverage": "complete",
+          "user_types": [
+            {
+              "full_name": "GameHarness.RollBall.RollBallGame",
+              "namespace": "GameHarness.RollBall",
+              "methods": 23,
+              "fields": 31,
+              "method_names": [
+                "Awake",
+                "Start",
+                "SetupCameraAndLight",
+                "BuildArena",
+                "BuildActors",
+                "CreatePrimitive",
+                "CreateRuntimeMaterial",
+                "Restart",
+                "Update",
+                "FixedUpdate",
+                "LateUpdate",
+                "UpdatePickups",
+                "OnPickupEntered",
+                "CollectPickupInternal",
+                "UpdateChaser",
+                "SmokeRoutine",
+                "EnsureStyles",
+                "Style",
+                "DrawRect",
+                "OnGUI",
+                "DrawOverlay"
+              ]
+            },
+            {
+              "full_name": "RollBall__Presentation__SFR",
+              "namespace": "",
+              "methods": 6,
+              "fields": 0,
+              "method_names": [
+                "F9yBX",
+                "FJMkL",
+                "F7rIw",
+                "F4Gkp",
+                "Register",
+                "RegisterLifecycleMethod"
+              ]
+            },
+            {
+              "full_name": "GameHarness.RollBall.RollBallPickup",
+              "namespace": "GameHarness.RollBall",
+              "methods": 2,
+              "fields": 2,
+              "method_names": [
+                "OnTriggerEnter"
+              ]
+            },
+            {
+              "full_name": "__UnityModuleInitialization",
+              "namespace": "",
+              "methods": 1,
+              "fields": 0,
+              "method_names": [
+                "Initialize"
+              ]
+            },
+            {
+              "full_name": "GameHarness.RollBall.RollBallBootstrap",
+              "namespace": "GameHarness.RollBall",
+              "methods": 1,
+              "fields": 0,
+              "method_names": [
+                "AutoStart"
+              ]
+            }
+          ],
+          "limitations": [
+            "Metadata tokens are build-local coordinates and are only meaningful with the reported artifact SHA-256 and MVID.",
+            "CIL instruction anchors are decoded from file-backed method bodies only; no target assembly is loaded or executed.",
+            "Signatures are decoded for common ECMA-335 primitive, class, valuetype, pointer, byref, array, and generic variable forms; unsupported forms retain raw signature hashes."
+          ]
+        },
+        "status": "ok",
+        "error": ""
+      }
+    ],
+    "warnings": [
+      "Managed 中共 119 个 DLL，已过滤引擎/系统程序集，只分析前 2 个用户程序集"
+    ]
+  }
+}

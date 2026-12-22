@@ -20,8 +20,10 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, buildRequestPayload } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, buildRequestPayload, PROCEDURAL_MESH_SHAPES } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
+import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
+import { inspectArtAssets, formatArtInspection, imageDimensions } from '../lib/assets.mjs'
 import { startJob, waitForJob, readJob, readJobLog } from '../lib/jobs.mjs'
 import { handleMcpMessage } from '../lib/mcp.mjs'
 import { scaffoldUnityProject } from '../lib/scaffold.mjs'
@@ -665,4 +667,196 @@ test('CLI starts as an MCP stdio server and answers JSON-RPC', async () => {
   } finally {
     child.kill()
   }
+})
+test('reference study scans a Unity project source into classes, modules and design signals', async () => {
+  const ws = tempDir()
+  const ref = path.join(ws, 'ref-project')
+  fs.mkdirSync(path.join(ref, 'ProjectSettings'), { recursive: true })
+  fs.mkdirSync(path.join(ref, 'Packages'), { recursive: true })
+  fs.mkdirSync(path.join(ref, 'Assets', 'Scripts'), { recursive: true })
+  fs.mkdirSync(path.join(ref, 'Assets', 'Editor'), { recursive: true })
+  fs.writeFileSync(path.join(ref, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: 6000.7.1f1\n')
+  fs.writeFileSync(path.join(ref, 'ProjectSettings', 'EditorBuildSettings.asset'), 'EditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Main.unity\n')
+  fs.writeFileSync(path.join(ref, 'Packages', 'manifest.json'), JSON.stringify({ dependencies: { 'com.unity.test-framework': '1.9.0' } }))
+  fs.writeFileSync(path.join(ref, 'Assets', 'Main.unity'), '%YAML 1.1\n')
+  fs.writeFileSync(path.join(ref, 'Assets', 'Hero.prefab'), '%YAML 1.1\n')
+  fs.writeFileSync(path.join(ref, 'Assets', 'Scripts', 'GameRules.cs'), `using UnityEngine;
+namespace Demo {
+  public class GameRules : MonoBehaviour {
+    [SerializeField] private int hp = 3;
+    void Update() { if (Input.GetKey(KeyCode.R)) hp = 3; }
+  }
+  public class Balance : ScriptableObject { public int maxHp = 3; }
+}
+`)
+  fs.writeFileSync(path.join(ref, 'Assets', 'Editor', 'BuildGame.cs'), `using UnityEditor;
+public class BuildGame : EditorWindow { [MenuItem("Game/Build")] public static void Build() { AssetDatabase.Refresh(); } }
+`)
+  fs.writeFileSync(path.join(ref, 'Assets', 'Game.asmdef'), JSON.stringify({ name: 'Demo.Game', references: ['Demo.Core'], includePlatforms: [] }))
+
+  assert.equal(detectReferenceKind(ref), 'unity-project')
+  const scan = scanUnitySource(ref)
+  assert.equal(scan.unity_version, '6000.7.1f1')
+  assert.equal(scan.counts.scripts, 2)
+  assert.equal(scan.counts.prefabs, 1)
+  assert.ok(scan.classes.some(c => c.name === 'GameRules' && c.is_monobehaviour))
+  assert.ok(scan.classes.some(c => c.name === 'Balance' && c.is_scriptableobject))
+  assert.ok(scan.classes.some(c => c.name === 'BuildGame' && c.is_editor))
+  assert.ok(scan.patterns.some(p => p.id === 'input_legacy'))
+  assert.ok(scan.patterns.some(p => p.id === 'serialized_field'))
+  assert.equal(scan.assemblies[0].name, 'Demo.Game')
+
+  const result = await studyReference({ workspace: ws, reference: 'ref-project', authorized: true, output_dir: 'study-source' })
+  assert.equal(result.study.kind, 'unity-project')
+  assert.ok(fs.existsSync(result.studyPath))
+  assert.ok(fs.existsSync(result.markdownPath))
+  const markdown = fs.readFileSync(result.markdownPath, 'utf8')
+  assert.match(markdown, /参考游戏拆解/)
+  assert.match(markdown, /GameRules/)
+  assert.match(markdown, /它是怎么做成一款游戏的/)
+  assert.match(markdown, /BEHAVIOR_SPEC\.md/)
+  assert.match(markdown, /Input\.GetKey|旧输入/)
+  await assert.rejects(
+    () => studyReference({ workspace: ws, reference: 'ref-project', authorized: false }),
+    err => err.code === 'AUTHORIZATION_REQUIRED',
+  )
+  await assert.rejects(
+    () => studyReference({ workspace: ws, reference: 'ref-project', authorized: true, output_dir: 'ref-project/out' }),
+    err => err.code === 'OUTPUT_INSIDE_REFERENCE',
+  )
+})
+
+test('reference study uses REA managed evidence for a Unity Mono build and filters system DLLs', async () => {
+  const ws = tempDir()
+  const ref = path.join(ws, 'fake-build')
+  const managed = path.join(ref, 'fake-build_Data', 'Managed')
+  fs.mkdirSync(managed, { recursive: true })
+  fs.writeFileSync(path.join(managed, 'Assembly-CSharp.dll'), 'fake managed dll')
+  fs.writeFileSync(path.join(managed, 'System.dll'), 'system dll')
+  fs.writeFileSync(path.join(ref, 'UnityPlayer.dll'), 'fake player')
+  fs.writeFileSync(path.join(ref, 'fake-build.exe'), 'fake exe')
+  fs.writeFileSync(path.join(ref, 'fake-build_Data', 'level0'), 'level')
+  const calls = []
+  const fakeRunner = async (options) => {
+    calls.push(options.args)
+    if (options.args.includes('inspect-managed-artifact')) {
+      return {
+        exitCode: 0, stderr: '',
+        stdout: JSON.stringify({
+          evidence_id: 'ev_art',
+          provider: { id: 'rea-dotnet-static', version: '1' },
+          subject: { digest: { sha256: 'deadbeef' } },
+          normalized_result: { artifact: { byte_length: 42, sha256: 'deadbeef' }, pe: { architecture: 'x86' }, classification: { status: 'managed' } },
+          limitations: ['static only'],
+        }),
+      }
+    }
+    if (options.args.includes('inspect-managed-members')) {
+      return {
+        exitCode: 0, stderr: '',
+        stdout: JSON.stringify({
+          evidence_id: 'ev_mem',
+          provider: { id: 'rea-dotnet-static', version: '1' },
+          normalized_result: {
+            types: [
+              { full_name: '<Module>' },
+              { full_name: 'Game.GameRules' },
+              { full_name: 'Game.Player' },
+              { full_name: 'UnitySourceGeneratedAssemblyMonoScriptTypes_v1' },
+            ],
+            methods: [
+              { declaring_type: 'Game.GameRules', name: 'Tick', body: { status: 'present' } },
+              { declaring_type: 'Game.GameRules', name: 'Reset', body: { status: 'present' } },
+              { declaring_type: 'Game.Player', name: 'Move', body: { status: 'present' } },
+            ],
+            fields: [{ declaring_type: 'Game.GameRules', name: 'score' }],
+            call_edges: [{}, {}],
+            coverage: { state: 'complete' },
+          },
+          limitations: ['Metadata tokens are build-local coordinates.'],
+        }),
+      }
+    }
+    throw new Error(`unexpected REA args: ${options.args.join(' ')}`)
+  }
+  assert.equal(detectReferenceKind(ref), 'unity-build')
+  const result = await studyReference({ workspace: ws, reference: 'fake-build', authorized: true, output_dir: 'study-build', runner: fakeRunner })
+  const study = JSON.parse(fs.readFileSync(result.studyPath, 'utf8'))
+  assert.equal(study.kind, 'unity-build')
+  assert.equal(study.build.managed_dll_total, 2)
+  assert.equal(study.build.managed_dll_considered, 1)
+  assert.equal(study.build.assemblies.length, 1)
+  assert.equal(study.build.assemblies[0].name, 'Assembly-CSharp.dll')
+  assert.equal(study.build.assemblies[0].status, 'ok')
+  assert.equal(study.build.assemblies[0].members.user_types_count, 2)
+  assert.equal(study.build.assemblies[0].members.methods, 3)
+  assert.deepEqual(study.build.assemblies[0].members.user_types[0].method_names, ['Tick', 'Reset'])
+  assert.equal(calls.length, 2)
+  assert.ok(calls[0].includes('inspect-managed-artifact'))
+  assert.ok(calls[1].includes('inspect-managed-members'))
+  assert.ok(fs.existsSync(path.join(result.rawDir, 'Assembly-CSharp.artifact.json')))
+  assert.ok(fs.existsSync(path.join(result.rawDir, 'Assembly-CSharp.members.json')))
+  const markdown = fs.readFileSync(result.markdownPath, 'utf8')
+  assert.match(markdown, /REA 托管静态证据/)
+  assert.match(markdown, /Game\.GameRules/)
+  assert.match(markdown, /Tick, Reset/)
+  assert.equal(detectReferenceKind(path.join(ws, 'missing')), null)
+})
+
+test('art inspection reads generated meshes, texture dimensions, incoming queue and warnings', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const assets = path.join(ws, 'UnityProject', 'Assets', 'Art')
+  fs.mkdirSync(assets, { recursive: true })
+  fs.writeFileSync(path.join(assets, 'Hero.fbx'), 'fbx')
+  fs.writeFileSync(path.join(assets, 'Hero.fbx.meta'), 'ModelImporter:\n  scaleFactor: 1\n  useFileScale: 1\n  animationType: 2\n  materialImportMode: 1\n')
+  fs.writeFileSync(path.join(assets, 'Rock.asset'), '%YAML 1.1\nMesh:\n  m_VertexCount: 42\n  m_LocalAABB: {}\n')
+  const png = Buffer.alloc(24)
+  Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).copy(png, 0)
+  png.writeUInt32BE(4096, 16)
+  png.writeUInt32BE(2048, 20)
+  fs.writeFileSync(path.join(assets, 'Big.png'), png)
+  fs.writeFileSync(path.join(assets, 'Big.png.meta'), 'TextureImporter:\n  maxTextureSize: 4096\n  textureType: 0\n  sRGBTexture: 1\n')
+  fs.writeFileSync(path.join(assets, 'Hit.wav'), 'wav')
+  assert.deepEqual(imageDimensions(path.join(assets, 'Big.png')), { width: 4096, height: 2048, format: 'png' })
+
+  const incoming = path.join(ws, 'ArtIncoming')
+  fs.mkdirSync(incoming, { recursive: true })
+  fs.writeFileSync(path.join(incoming, 'Crate.fbx'), 'fbx')
+  fs.writeFileSync(path.join(incoming, 'notes.txt'), 'notes')
+  const info = inspectArtAssets({ workspace: ws })
+  assert.equal(info.project_exists, true)
+  assert.equal(info.counts.models, 1)
+  assert.equal(info.counts.generated_meshes, 1)
+  assert.equal(info.counts.textures, 1)
+  assert.equal(info.counts.audio, 1)
+  assert.equal(info.textures[0].dimensions.width, 4096)
+  assert.equal(info.models[0].import.scale_factor, '1')
+  assert.equal(info.incoming.exists, true)
+  assert.equal(info.incoming.files.length, 2)
+  assert.equal(info.incoming.unsupported.length, 1)
+  assert.ok(info.warnings.some(w => /超过 2048/.test(w)))
+  assert.ok(info.warnings.some(w => /ArtIncoming/.test(w)))
+  const text = formatArtInspection(info)
+  assert.match(text, /程序化网格/)
+  assert.match(text, /Rock\.asset/)
+  assert.match(text, /Big\.png · 4096×2048 max=4096/)
+  assert.match(text, /导入目录/)
+})
+
+test('buildRequestPayload validates procedural mesh actions and mesh_path add_object fields', () => {
+  assert.deepEqual(PROCEDURAL_MESH_SHAPES, ['ramp', 'stairs', 'arch', 'column', 'disc', 'rock'])
+  const rock = buildRequestPayload('create_procedural_mesh', { shape: 'rock', mesh_path: 'Assets/Art/Rock.asset', size: [2, 1, 2], seed: 7, segments: 1 })
+  assert.equal(rock.action, 'create_procedural_mesh')
+  assert.deepEqual(rock.size, [2, 1, 2])
+  assert.equal(rock.seed, 7)
+  assert.equal(rock.segments, 1)
+  const defaults = buildRequestPayload('create_procedural_mesh', { shape: 'ramp', mesh_path: 'Assets/Art/Ramp.asset' })
+  assert.deepEqual(defaults.size, [1, 1, 1])
+  assert.throws(() => buildRequestPayload('create_procedural_mesh', { shape: 'nope', mesh_path: 'Assets/Rock.asset' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('create_procedural_mesh', { shape: 'rock', mesh_path: 'Assets/Rock.prefab' }), err => err.code === 'INVALID_INPUT')
+  const obj = buildRequestPayload('add_object', { name: 'Rock', mesh_path: 'Assets/Art/Rock.asset', add_collider: true, position: [1, 0, 2] })
+  assert.equal(obj.mesh_path, 'Assets/Art/Rock.asset')
+  assert.equal(obj.add_collider, true)
+  assert.deepEqual(obj.position, [1, 0, 2])
 })

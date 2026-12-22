@@ -53,6 +53,8 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness inspect [--workspace <dir>]               只读检查 Unity 工程结构
   game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
   game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
+  game-harness art-inspect [--incoming-dir <dir>] [--workspace <dir>]  检查 3D/贴图/音频资产与导入队列
+  game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  用 REA/静态扫描拆解 Unity 工程、Unity Mono 构建或 JS 应用
   game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]  用 REA 生成参考 JS 应用的证据摘要
   game-harness tool <工具名> [--json '<参数JSON>']        调用任意工具（也可从 stdin 读 JSON）
   game-harness preset <预设名>                            启动 unity_compile / unity_editmode_tests / unity_build_windows / unity_open
@@ -135,6 +137,21 @@ export async function runCli(argv = process.argv.slice(2)) {
     }
     if (command === 'diagnose') {
       console.log(await callTool('game_unity_diagnose', { workspace, job_id: positionals[1] }, ctx))
+      return
+    }
+    if (command === 'art-inspect') {
+      const payload = { workspace }
+      if (typeof flags['incoming-dir'] === 'string') payload.incoming_dir = flags['incoming-dir']
+      console.log(await callTool('game_art_inspect', payload, ctx))
+      return
+    }
+    if (command === 'reference-study') {
+      const reference = positionals[1]
+      if (!reference) throw Object.assign(new Error('用法：game-harness reference-study <参考对象> --authorized [--output-dir <dir>]'), { code: 'INVALID_INPUT' })
+      const payload = { workspace, reference, authorized: flags.authorized === true || flags.authorized === 'true' }
+      if (typeof flags['output-dir'] === 'string') payload.output_dir = flags['output-dir']
+      if (typeof flags['timeout-ms'] === 'string') payload.timeout_ms = Number(flags['timeout-ms'])
+      console.log(await callTool('game_reference_study', payload, ctx))
       return
     }
     if (command === 'rea-analyze') {
