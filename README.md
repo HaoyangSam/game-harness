@@ -1,6 +1,6 @@
 # Game Harness
 
-让 AI 在 Unity 里做**可验证的游戏开发**：Unity 工具层（工程检查、结构化编辑器操作、编译/测试诊断）、项目账本、任务板、阶段门、Unity 工程模板、后台编译/测试/构建、日志证据、试玩记录，以及 **REA 参考游戏拆解**（Unity 源码工程/构建、JS 应用）与 **3D 美术管线**（程序化低模、导入检查、素材台账）。目标不是“一键生成大型游戏”，也不是只打磨某一款示例游戏，而是提供一套可被不同模型调用、能做出各类游戏原型的工具与验证闭环。
+让 AI 在 Unity 里做**可验证的游戏开发**：Unity 工具层（工程检查、结构化编辑器操作、编译/测试诊断）、项目账本、任务板、阶段门、Unity 工程模板、后台编译/测试/构建、日志证据、试玩记录，以及 **REA 参考游戏拆解**（Unity 源码工程/Mono 构建、JS 应用、APK 只读静态清点）与 **3D 美术管线**（程序化低模、导入检查、素材台账）。目标不是“一键生成大型游戏”，也不是只打磨某一款示例游戏，而是提供一套可被不同模型调用、能做出各类游戏原型的工具与验证闭环。
 
 同一套核心有三种入口：
 
@@ -10,16 +10,18 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.7.1 证据闭环加固与跨工程修复（2026-12-22）
+## 当前状态：V0.7.2 APK 只读参考清点与开源参考调研（2026-12-22）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试 | **38/38 通过**（`npm test`）；`npm run check` 通过 |
+| 单元测试 | **40/40 通过**（`npm test`）；`npm run check` 通过（含 `lib/apk.mjs`） |
 | 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
 | DSH 插件 | 已完成；注册 **23** 个 `game_*` 工具 |
+| V0.7.2 APK 参考清点 | `lib/apk.mjs` 零依赖只读读取 APK：AndroidManifest 包名/版本/SDK/权限/启动 Activity、引擎指纹（Unity IL2CPP/Mono、Cocos2d-x、Flutter、React Native、Unreal、Godot）、Unity 版本与 `global-metadata.dat` 元数据版本、`ScriptingAssemblies.json` 程序集名称、ABI/原生库/资源体积；3 个用户提供的真实 APK 在仓库外验证（1 个 Cocos2d-x C++、2 个 Unity IL2CPP 2022.3.62 + metadata v31），不反编译、不脱壳、不提取资源/代码 |
+| V0.7.2 开源参考调研 | `docs/OPEN_SOURCE_REFERENCES.md`：整理 awesome-unity 导航、Mindustry（GPLv3）与 jynew（自定义限制性许可，不复制代码/素材）的工程结构与 AI 工作流经验，并列出下一阶段落地顺序 |
 | V0.7.1 判定与证据 | `tests === null` 或缺本任务测试 XML 一律判未验证/失败；EditMode XML 按 job 隔离为 `test-results/editmode-<jobId>.xml`；`evidence` 必须带真实 `job_id`，由工具回查 `jobs/*.json` 的 status/exit_code、日志与测试数，对不上就拒；运行模式只能由用户通过 `game-harness mode` 切换，`free` 也不能免 `done` 证据 |
 | V0.7.1 后台任务 | 每个 job 由独立监管进程记录 `pid`、执行超时、支持 `cancel` 终止进程树并释放启动锁；同一 Unity 工程同时只允许一个引擎任务；Unreal 探测与预设已移除，当前只支持 Unity |
 | 跨工程修复 | `inspect` 读取 `manifest.json` 直接依赖，缺失时回退 `packages-lock.json` 识别内置/传递 Test Framework；`unity_build_windows` 在缺少 `BuildGame.cs` 时自动补装通用 `Assets/GameHarness/Editor/BuildGame.cs`（不覆盖已有实现，冲突抛 `BUILD_HELPER_CONFLICT`） |
@@ -30,7 +32,7 @@
 | 强代理模式 | `mode: "free"` 放宽 WIP/P0 与阶段门硬约束；模式只能由用户在终端用 `game-harness mode guided|free` 切换；`free` 下任务 `done` 仍必须引用可回查的通过 job 证据；`game_custom_run` 可跑任意命令 |
 | 跨项目与自建样本验证 | 见 `docs/CROSS_PROJECT_VALIDATION.md`：陌生 MIT 开源工程 `UnityPlayground` 跑通 `inspect`、REA 源码拆解（103 类/14 类设计信号）、`unity_compile`（`job-mxy2ifx9-061b`，exit=0，错误 0）、Editor 桥 `project_info` / `get_hierarchy`（50 对象）；修复后识别内置 `Test Framework 1.9.0（builtin）`，自动补装 `BuildGame.cs` 后 Windows 构建通过（`job-mxy3hygf-69c8`，exit=0，Mono 构建）；外部测试工程 `UnitySystemsShowcase`（MIT，VContainer 改同版本本地包、测试源码未改）EditMode **85/85** 通过（`job-mxy3pzqd-cca0`）且证据回查接受，原样 manifest 因 GitHub git 连接重置失败（`job-mxy3nzoh-fe3b`）列为网络边界；外部 Mono 构建 `DaggerfallUnity v1.1.1` 的 REA 分析 6/6 程序集成功（3,145 用户类型/27,594 方法，最多 6 个程序集）；`UnityPlayground` 0/0 测试被正确拒判 |
 
-## Unity 工具层（V0.6 起，V0.7/V0.7.1 扩展）
+## Unity 工具层（V0.6 起，V0.7/V0.7.1/V0.7.2 扩展）
 
 不是只靠提示词告诉模型“怎么写 Unity”，而是把模型最需要的三类操作做成可执行工具，由 DSH / MCP / CLI 共用：
 
@@ -40,7 +42,7 @@
 | `game_unity_editor` | 受控的编辑器桥（10 动作）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，通过 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；首次调用自动把 `HarnessBridge.cs` 补进工程；不驱动 GUI、不手改场景 YAML |
 | `game_unity_diagnose` | 解析 job 日志与本任务隔离的 `test-results/editmode-<jobId>.xml`：编译错误文件/行号/错误码、失败测试消息与堆栈、通过/失败/跳过统计、构建失败与成功标记；缺 XML 或 `tests === null` 输出“未验证/失败”及原因 | 不再读取共享 `editmode.xml`，也不再用 mtime 兜底；`ok` 需要 job passed、exit=0、日志非空、无编译/通用错误，测试任务还需 XML 全部通过 |
 | `game_art_inspect` | 统计模型/程序化网格/贴图/材质/音频/动画，读取 PNG/JPEG 尺寸与部分 `.meta` 参数，检查 `ArtIncoming/` 导入队列与素材台账，给出四条美术路线 | 只读；不修改工程；`.blend` 仅提醒导出 FBX/GLB |
-| `game_reference_study` | **REA 参考拆解**：识别 Unity 源码工程 / Unity Mono 构建 / JS 应用，生成 `REFERENCE_STUDY.md`、`study.json` 与原始证据；强制 `authorized: true` | 只分析有权分析的参考对象；不复制源码/素材；IL2CPP 只清点不脱壳；不提供破解/去 DRM/绕过付费/广告/授权 |
+| `game_reference_study` | **REA 参考拆解**：识别 Unity 源码工程 / Unity Mono 构建 / JS 应用 / `.apk`，生成 `REFERENCE_STUDY.md`、`study.json`（Mono 构建另含原始 REA 证据）；强制 `authorized: true` | 只分析有权分析的参考对象；不复制源码/素材；Windows IL2CPP 构建只清点不脱壳；APK 只读清点清单/引擎/程序集名称/资源体积，不反编译、不脱壳、不提取资源；不提供破解/去 DRM/绕过付费/广告/授权 |
 
 说明与边界：
 
@@ -54,12 +56,13 @@
 
 ## V0.7：REA 参考拆解与 3D 美术管线
 
-两份专题文档：
+两份专题文档与一份调研：
 
-- `docs/REFERENCE_STUDY.md`：REA 能分析什么（Unity 源码/Mono 构建/JS 应用）、合规边界、报告怎么变成行为规格与验收用例、自建 RollBall 构建验证结果；
-- `docs/ART_PIPELINE.md`：用户导入之外的路线（程序化低模、免费 CC0 素材包、Blender 脚本/AI 辅助）以及各类资源（模型/贴图/动画/音效/UI/特效）的替代方案与导入规格。
+- `docs/REFERENCE_STUDY.md`：REA 能分析什么（Unity 源码/Mono 构建/JS 应用/APK 只读清点）、合规边界、报告怎么变成行为规格与验收用例、自建 RollBall 构建与 3 个 APK 样本验证结果；
+- `docs/ART_PIPELINE.md`：用户导入之外的路线（程序化低模、免费 CC0 素材包、Blender 脚本/AI 辅助）以及各类资源（模型/贴图/动画/音效/UI/特效）的替代方案与导入规格；
+- `docs/OPEN_SOURCE_REFERENCES.md`：awesome-unity、Mindustry、jynew 三个参考源的许可边界、可借鉴结构与下一阶段建议。
 
-**REA 参考拆解**要点：Unity 编辑器构建的托管 DLL（`*_Data/Managed/Assembly-CSharp*.dll`）可直接由 `rea-dotnet-static` 读取类型/方法/字段/IL 锚点与调用边；报告用 9 条“拆解清单”引导写 `BEHAVIOR_SPEC.md` 与 `ACCEPTANCE_CASES.md`。**不做破解、去 DRM、绕过付费/会员/广告/授权或解密商业资源包**，只分析你拥有或获授权的对象。
+**REA 参考拆解**要点：Unity 编辑器构建的托管 DLL（`*_Data/Managed/Assembly-CSharp*.dll`）可直接由 `rea-dotnet-static` 读取类型/方法/字段/IL 锚点与调用边；APK 走零依赖只读清点，给出包信息、引擎与后端、程序集名称线索和资源体积，不反编译/不脱壳/不提取资源；报告用 9 条“拆解清单”引导写 `BEHAVIOR_SPEC.md` 与 `ACCEPTANCE_CASES.md`。**不做破解、去 DRM、绕过付费/会员/广告/授权或解密商业资源包**，只分析你拥有或获授权的对象。
 
 **3D 美术**要点：`create_procedural_mesh` 在 Unity 编辑器内直接生成 `ramp / stairs / arch / column / disc / rock` 六种低模（每面独立顶点、硬边、y=0 贴地）；`add_object(mesh_path, add_collider)` 直接把网格放进场景。需要更精细美术时走 `ArtIncoming/` → `game_art_inspect` → `Assets/Art/...`，或 Blender 脚本（本机当前未安装 Blender，需要用户安装）。
 
@@ -112,7 +115,7 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | `editor <action> --json '<args>'` | 运行 Unity Editor 桥动作并返回结构化结果（含 `create_procedural_mesh`） |
 | `diagnose [jobId]` | 结构化诊断最近或指定 job 的编译/测试/构建错误；缺本任务 XML 标未验证 |
 | `art-inspect [--incoming-dir ArtIncoming]` | 检查美术资产、程序化网格、导入队列与素材台账，给出可用美术路线 |
-| `reference-study <参考对象> --authorized [--output-dir <目录>]` | 用 REA/静态扫描拆解参考 Unity 工程、Unity Mono 构建或 JS 应用，生成 `REFERENCE_STUDY.md` 与 `study.json` |
+| `reference-study <参考对象> --authorized [--output-dir <目录>]` | 用 REA/静态扫描拆解参考 Unity 工程、Unity Mono 构建、JS 应用或 `.apk`（APK 只读清点），生成 `REFERENCE_STUDY.md` 与 `study.json` |
 | `mode <guided|free>` | 仅用户：切换项目运行模式并刷新 `AGENTS.md` 规则 |
 | `cancel <jobId>` | 取消运行中的后台任务、终止进程树并释放启动锁 |
 
@@ -123,6 +126,7 @@ REA 参考拆解（只对有权分析的参考对象使用；`--authorized` 必�
 node bin/game-harness.mjs rea-analyze examples/probes/reference-js --authorized --output-dir examples/probes/reference-js-analysis/generated
 node bin/game-harness.mjs reference-study "C:\Refs\SomeGame\Builds\Windows" --authorized --output-dir examples/probes/reference-unity-study/some-build
 node bin/game-harness.mjs reference-study "C:\Refs\SomeOpenSourceUnityGame" --authorized --output-dir examples/probes/reference-unity-study/some-project
+node bin/game-harness.mjs reference-study "C:\Refs\sample.apk" --authorized --output-dir "C:\Refs\out\sample-apk-study"
 ```
 
 美术检查示例：
@@ -144,7 +148,7 @@ node bin/game-harness.mjs art-inspect --workspace examples/probes/art-pipeline
 | `diagnose [jobId]` | 解析本任务隔离日志与 EditMode XML 为结构化诊断；缺 XML 判未验证 |
 | `rea-analyze <dir> --authorized` | 用 REA 6.0.0 生成参考 JS 应用的证据与摘要（输出在参考目录之外） |
 | `art-inspect [--incoming-dir <dir>]` | 美术资产/程序化网格/导入队列检查与路线建议 |
-| `reference-study <ref> --authorized` | REA 参考拆解：Unity 源码工程、Unity Mono 构建或 JS 应用 |
+| `reference-study <ref> --authorized` | REA 参考拆解：Unity 源码工程、Unity Mono 构建、JS 应用或 `.apk`（APK 只读清点，不反编译/不脱壳） |
 | `preset <name> [--timeout-ms N]` | 后台运行 `unity_compile / unity_editmode_tests / unity_build_windows / unity_open`，省略 `--timeout-ms` 时批任务默认 30 分钟、`unity_open` 不超时 |
 | `wait <jobId>` / `jobs` | 等待任务并看日志尾部 / 列出历史任务（含 pid/exit/测试摘要） |
 | `cancel <jobId>` | 取消运行中任务并释放启动锁 |

@@ -6,7 +6,7 @@
 > 2. **陌生开源 Unity 测试工程 `varadig/UnitySystemsShowcase`（MIT）**：工程自带真实 EditMode 测试；原样运行因 Unity Package Manager 拉取 GitHub git 依赖时连接被重置而失败（`job-mxy3nzoh-fe3b`，exit=1、无测试 XML，被诊断为未验证/失败）。在隔离副本中仅把 `VContainer 1.20.0` 的 git 依赖替换为同版本本地包后（测试与业务源码未改），EditMode 测试 **85/85 通过**（`job-mxy3pzqd-cca0`，exit=0），并通过 `game_gate_set` 证据回查。
 > 3. **外部 Mono 构建 `Interkarma/daggerfall-unity` `v1.1.1-cve-2025` 的 Windows 64 位 Release（MIT 代码）**：`reference-study --authorized` 对 6/6 个用户程序集分析成功。
 >
-> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 5 节。对应代码：Game Harness V0.7.1（23 个工具，38 项 Node 单元测试）。
+> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 5 节。对应代码：Game Harness V0.7.2（23 个工具，40 项 Node 单元测试；V0.7.1 跨工程验证时为 38 项）。
 
 ## 1. 外部验证 A：陌生开源 Unity 工程 UnityPlayground
 
@@ -225,7 +225,7 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - **诊断覆盖范围**：已支持按 job 隔离的 EditMode NUnit XML、日志编译错误与 Windows 构建成功标记；PlayMode 测试 XML、构建报告 JSON 与更细的编辑器异常栈尚未解析。
 - **GridRun 体验**：真人试玩记录仍为 2/5；无音效、动画与内容数据化；`MetaProgress` 只记录历史最佳，不提供解锁奖励。
 - **RollBall 只是能力探针**：计时收集 6 光球，不是完整产品；尚未与更深玩法结合。
-- **REA 覆盖范围与规模**：已验证 JavaScript 应用、Unity 源码工程与 Unity Mono 托管构建（`rea-dotnet-static`）；IL2CPP 构建仅清点、不脱壳；原生二进制/APK/ASAR 未验证。外部 Mono 构建只分析前 6 个用户程序集，且过滤会把 `mcs.dll` 等系统/第三方程序集计入用户类型；大构建原始证据近 200 MB（本次约 196.96 MB）。任何第三方参考程序都必须先确认授权；本仓库只包含自建样本。
+- **REA 覆盖范围与规模**：已验证 JavaScript 应用、Unity 源码工程与 Unity Mono 托管构建（`rea-dotnet-static`）；Windows Unity IL2CPP 构建仅清点、不脱壳；Android `.apk` 在 V0.7.2 支持只读静态清点（容器/AndroidManifest/引擎指纹/Unity 版本与 metadata 版本/脚本程序集名称/资源体积），已用用户提供的 3 个 APK 样本验证（输出在仓库外），不反编译、不脱壳、不提取资源或代码；原生二进制/IL2CPP 方法体还原/资源包解密未验证且不在范围内。外部 Mono 构建只分析前 6 个用户程序集，且过滤会把 `mcs.dll` 等系统/第三方程序集计入用户类型；大构建原始证据近 200 MB（本次约 196.96 MB）。任何第三方参考程序都必须先确认授权；本仓库只包含自建样本。
 - **3D 美术**：程序化低模与检查工具已实测；Blender 未安装（脚本建模路线未实测）；`ArtIncoming/` 尚未放入真实 FBX/GLB 走完导入；角色/绑定/动画/复杂着色器仍依赖外部工具与用户素材。
 
 ## 8. 复现外部验证摘要

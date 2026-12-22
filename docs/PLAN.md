@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.1 更新）
+# Game Harness 项目方案（V0.7.2 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 38/38 通过（V0.7.1，含跨工程修复新增 2 项）；`npm run check` 通过。
+- 单元测试 40/40 通过（V0.7.2，含跨工程修复 2 项与 APK 清点 2 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -77,6 +77,12 @@
   - UnityPlayground 修复后构建通过：`job-mxy3hygf-69c8`，passed/exit=0，自动补装 `BuildGame.cs`，Mono 构建输出 `Builds/Windows/GameHarness.exe`（日志 109,426,318 bytes）；自建 `examples/first-slice` 复验构建 `job-mxy3rbd8-b8d6` 通过、EditMode `job-mxy3sjxo-2d76` 19/19 通过；
   - 外部测试工程 `varadig/UnitySystemsShowcase`（MIT，commit `5c37fc79…`，声明 Unity 6000.3.10f1）：原样运行因 Unity Package Manager 拉取 VContainer GitHub git 依赖连接被重置而 `job-mxy3nzoh-fe3b` failed/exit=1、无 XML（诊断为未验证）；在隔离副本仅把 `manifest.json` 中 VContainer 依赖替换为 1.20.0 同版本本地包（业务/测试源码未改）后，EditMode `job-mxy3pzqd-cca0` passed/exit=0，**85/85 通过**，`game_gate_set` 证据回查接受；PlayMode 未跑；
   - 新增 `inspect` Test Framework 回退与 `ensureUnityBuildScript` 2 项单元测试，Node **38/38** 通过。
+- **V0.7.2 已验证部分（2026-12-22 · APK 只读参考清点与开源参考调研）**：
+  - 新增 `lib/apk.mjs`（纯 Node 零依赖）：ZIP 中央目录（含 Zip64）只读枚举、轻量 Android 二进制 `AndroidManifest.xml` 解析（包名/版本/SDK/权限/启动 Activity）、引擎指纹与后端识别（Unity IL2CPP/Mono、Cocos2d-x、Flutter、React Native、Unreal、Godot）、`libunity.so` 版本候选提取、`global-metadata.dat` 魔数/元数据版本、`ScriptingAssemblies.json` 程序集名称、ABI/原生库/资源目录与体积统计；
+  - `detectReferenceKind` / `studyReference` / `game_reference_study` / CLI `reference-study` 支持 `.apk`（`kind: "apk"`）；报告包含“架构/热更新/测试命名线索”和合规说明；**不反编译、不脱壳、不提取/复制资源或代码，不输出清单中的签名/密钥值**；
+  - 3 个用户提供的真实 APK 在仓库外 `game-harness-validation/apk-study/` 验证：1 个 Cocos2d-x C++（10,218 条目 / 144.2 MB）、2 个 Unity IL2CPP 2022.3.62（metadata v31；分别 164 与 235 个脚本程序集名，后者可见 `HybridCLR.Runtime.dll`/`*.Hotfix.dll` 命名线索）；不把分析产物提交进仓库；
+  - 新增 `docs/OPEN_SOURCE_REFERENCES.md`：记录 awesome-unity（样本池/静态分析分类）、Mindustry（GPLv3：core/平台壳分离、内容驱动生成、headless 测试隔离）与 jynew（自定义限制性许可：不复制代码/素材；借鉴分层 AGENTS、上下文包、schema/补丁校验、无头测试与署名检查）的调研结论及 P0–P3 落地顺序；
+  - 新增 APK 单测 2 项（合成 ZIP + 二进制 AXML），Node **40/40** 通过；`npm run check` 纳入 `lib/apk.mjs`。未打 release 包。
 
 ## 4. 路线
 
@@ -131,6 +137,14 @@
 - [ ] 可选的用户导入真实 FBX/GLB 样例实测（当前仅 README 占位与检查逻辑单测）
 - [ ] 与外部 AI 共用的 MCP 配置与 UI 壳（发布相关，非本轮重点）
 
+### V0.7.2 — APK 只读参考清点与开源参考调研（已完成）
+
+- [x] `lib/apk.mjs`：零依赖只读 APK 清点（AndroidManifest / 引擎指纹 / Unity 版本 / metadata 版本 / 程序集名称 / 资源体积）
+- [x] `reference-study` / `game_reference_study` 支持 `.apk`
+- [x] 3 个用户提供 APK 样本仓库外验证（Cocos2d-x C++ ×1、Unity IL2CPP ×2）
+- [x] `docs/OPEN_SOURCE_REFERENCES.md`：三个开源参考源的许可边界、可借鉴经验与 P0–P3 路线
+- [ ] 下一阶段：从 awesome-unity 选择许可证清晰的陌生开源工程做跨项目验证（与 `docs/OPEN_SOURCE_REFERENCES.md` P1 对应）
+
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 
 - [x] 可选模板：`grid`（2D 格子肉鸽）与 `rollball`（3D 物理探针），已有工程不覆盖
@@ -143,7 +157,8 @@
 - [ ] 一键生成 DSH / Claude / Cursor / Codex 等客户端的 MCP 配置
 - [ ] 发布 npm 包与 GitHub Release
 - [x] 跨项目验证：已跑通陌生开源工程 `UnityPlayground`（自动补装 `BuildGame.cs` 后构建通过）与外部 Mono 构建 `Daggerfall Unity`；外部测试工程 `UnitySystemsShowcase`（VContainer 改本地包，测试源码未改）真实 EditMode 85/85 通过；原样 git 依赖失败、版本漂移与构建脚本边界见 `docs/CROSS_PROJECT_VALIDATION.md`
-- [ ] 可选：REA 更多输入形态（原生二进制/APK/ASAR）；Unreal 已从当前范围移除，不做支持宣称
+- [x] APK 只读静态清点（V0.7.2）；ASAR 已按 JS 应用识别
+- [ ] 可选：更多输入形态（原生二进制/其他平台构建）；IL2CPP 不脱壳/不反编译；Unreal 已从当前范围移除，不做支持宣称
 
 ## 5. 风险与止损
 

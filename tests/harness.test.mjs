@@ -23,6 +23,7 @@ import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngi
 import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, PROCEDURAL_MESH_SHAPES } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
+import { parseAndroidManifest } from '../lib/apk.mjs'
 import { inspectArtAssets, formatArtInspection, imageDimensions } from '../lib/assets.mjs'
 import { startJob, cancelJob, waitForJob, readJob, readJobLog, listJobs } from '../lib/jobs.mjs'
 import { verifyEvidence } from '../lib/evidence.mjs'
@@ -998,6 +999,215 @@ test('CLI starts as an MCP stdio server and answers JSON-RPC', async () => {
     child.kill()
   }
 })
+
+function buildStoredZip(files) {
+  const localParts = []
+  const centralParts = []
+  let offset = 0
+  for (const file of files) {
+    const name = Buffer.from(file.name, 'utf8')
+    const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(String(file.data), 'utf8')
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0x0800, 6)
+    local.writeUInt32LE(data.length, 18)
+    local.writeUInt32LE(data.length, 22)
+    local.writeUInt16LE(name.length, 26)
+    localParts.push(local, name, data)
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0x0800, 8)
+    central.writeUInt32LE(data.length, 20)
+    central.writeUInt32LE(data.length, 24)
+    central.writeUInt16LE(name.length, 28)
+    central.writeUInt32LE(offset, 42)
+    centralParts.push(central, name)
+    offset += 30 + name.length + data.length
+  }
+  const cd = Buffer.concat(centralParts)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(files.length, 8)
+  eocd.writeUInt16LE(files.length, 10)
+  eocd.writeUInt32LE(cd.length, 12)
+  eocd.writeUInt32LE(offset, 16)
+  return Buffer.concat([...localParts, cd, eocd])
+}
+
+function buildTestManifest() {
+  const events = [
+    { type: 'start', name: 'manifest', attrs: [{ name: 'package', string: 'com.example.demo' }, { name: 'versionName', string: '1.2.3' }, { name: 'versionCode', int: 123 }] },
+    { type: 'start', name: 'uses-sdk', attrs: [{ name: 'minSdkVersion', int: 23 }, { name: 'targetSdkVersion', int: 35 }] },
+    { type: 'start', name: 'uses-permission', attrs: [{ name: 'name', string: 'android.permission.INTERNET' }] },
+    { type: 'end', name: 'uses-permission' },
+    { type: 'start', name: 'application', attrs: [{ name: 'label', string: 'Demo Game' }] },
+    { type: 'start', name: 'activity', attrs: [{ name: 'name', string: 'com.example.demo.MainActivity' }] },
+    { type: 'start', name: 'intent-filter', attrs: [] },
+    { type: 'start', name: 'action', attrs: [{ name: 'name', string: 'android.intent.action.MAIN' }] },
+    { type: 'end', name: 'action' },
+    { type: 'start', name: 'category', attrs: [{ name: 'name', string: 'android.intent.category.LAUNCHER' }] },
+    { type: 'end', name: 'category' },
+    { type: 'end', name: 'intent-filter' },
+    { type: 'end', name: 'activity' },
+    { type: 'end', name: 'application' },
+    { type: 'end', name: 'manifest' },
+  ]
+  const strings = []
+  const indexOf = s => {
+    const i = strings.indexOf(s)
+    if (i >= 0) return i
+    strings.push(s)
+    return strings.length - 1
+  }
+  for (const ev of events) {
+    indexOf(ev.name)
+    for (const a of ev.attrs || []) {
+      indexOf(a.name)
+      if (a.string !== undefined) indexOf(a.string)
+    }
+  }
+  const offsets = []
+  const dataParts = []
+  let cursor = 0
+  for (const s of strings) {
+    const bytes = Buffer.from(s, 'utf8')
+    const encoded = Buffer.concat([Buffer.from([bytes.length & 0x7f, bytes.length & 0x7f]), bytes, Buffer.from([0])])
+    offsets.push(cursor)
+    dataParts.push(encoded)
+    cursor += encoded.length
+  }
+  const stringsStart = 28 + offsets.length * 4
+  const pool = Buffer.alloc(stringsStart + cursor)
+  pool.writeUInt16LE(0x0001, 0)
+  pool.writeUInt16LE(28, 2)
+  pool.writeUInt32LE(pool.length, 4)
+  pool.writeUInt32LE(strings.length, 8)
+  pool.writeUInt32LE(0x100, 16)
+  pool.writeUInt32LE(stringsStart, 20)
+  offsets.forEach((off, i) => pool.writeUInt32LE(off, 28 + i * 4))
+  Buffer.concat(dataParts).copy(pool, stringsStart)
+  const chunks = [pool]
+  for (const ev of events) {
+    if (ev.type === 'start') {
+      const attrs = ev.attrs || []
+      const size = 16 + 20 + attrs.length * 20
+      const chunk = Buffer.alloc(size)
+      chunk.writeUInt16LE(0x0102, 0)
+      chunk.writeUInt16LE(16, 2)
+      chunk.writeUInt32LE(size, 4)
+      chunk.writeUInt32LE(1, 8)
+      chunk.writeUInt32LE(0xffffffff, 16)
+      chunk.writeUInt32LE(indexOf(ev.name), 20)
+      chunk.writeUInt16LE(20, 24)
+      chunk.writeUInt16LE(20, 26)
+      chunk.writeUInt16LE(attrs.length, 28)
+      let p = 36
+      for (const a of attrs) {
+        chunk.writeUInt32LE(0xffffffff, p)
+        chunk.writeUInt32LE(indexOf(a.name), p + 4)
+        chunk.writeUInt32LE(0xffffffff, p + 8)
+        chunk.writeUInt16LE(8, p + 12)
+        if (a.string !== undefined) {
+          chunk.writeUInt8(0x03, p + 15)
+          chunk.writeUInt32LE(indexOf(a.string), p + 16)
+        } else {
+          chunk.writeUInt8(0x10, p + 15)
+          chunk.writeUInt32LE(a.int, p + 16)
+        }
+        p += 20
+      }
+      chunks.push(chunk)
+    } else {
+      const chunk = Buffer.alloc(24)
+      chunk.writeUInt16LE(0x0103, 0)
+      chunk.writeUInt16LE(16, 2)
+      chunk.writeUInt32LE(24, 4)
+      chunk.writeUInt32LE(1, 8)
+      chunk.writeUInt32LE(0xffffffff, 16)
+      chunk.writeUInt32LE(indexOf(ev.name), 20)
+      chunks.push(chunk)
+    }
+  }
+  const body = Buffer.concat(chunks)
+  const root = Buffer.alloc(8)
+  root.writeUInt16LE(0x0003, 0)
+  root.writeUInt16LE(8, 2)
+  root.writeUInt32LE(8 + body.length, 4)
+  return Buffer.concat([root, body])
+}
+
+test('APK reference study performs read-only Unity IL2CPP static inventory', async () => {
+  const manifest = buildTestManifest()
+  const parsed = parseAndroidManifest(manifest)
+  assert.equal(parsed.parse_ok, true)
+  assert.equal(parsed.package_name, 'com.example.demo')
+  assert.equal(parsed.version_name, '1.2.3')
+  assert.equal(parsed.version_code, 123)
+  assert.equal(parsed.min_sdk, 23)
+  assert.equal(parsed.target_sdk, 35)
+  assert.equal(parsed.label, 'Demo Game')
+  assert.equal(parsed.main_activity, 'com.example.demo.MainActivity')
+  assert.deepEqual(parsed.permissions, ['android.permission.INTERNET'])
+
+  const meta = Buffer.alloc(16)
+  meta.writeUInt32LE(0xfab11baf, 0)
+  meta.writeUInt32LE(31, 4)
+  const zip = buildStoredZip([
+    { name: 'AndroidManifest.xml', data: manifest },
+    { name: 'lib/arm64-v8a/libunity.so', data: Buffer.from('prefix Unity 2022.3.62f1 noise 2018.3.0a1 suffix', 'latin1') },
+    { name: 'lib/arm64-v8a/libil2cpp.so', data: Buffer.from('fake il2cpp') },
+    { name: 'assets/bin/Data/ScriptingAssemblies.json', data: JSON.stringify({ names: ['Assembly-CSharp.dll', 'Demo.Core.dll', 'Demo.Hotfix.dll', 'UnityEngine.dll'] }) },
+    { name: 'assets/bin/Data/Managed/Metadata/global-metadata.dat', data: meta },
+    { name: 'assets/Art/hero.png', data: Buffer.from('not a real png') },
+  ])
+  const ws = tempDir()
+  const apkPath = path.join(ws, 'demo.apk')
+  fs.writeFileSync(apkPath, zip)
+  assert.equal(detectReferenceKind(apkPath), 'apk')
+  const result = await studyReference({ workspace: ws, reference: 'demo.apk', authorized: true, output_dir: 'study-apk' })
+  assert.equal(result.study.kind, 'apk')
+  assert.equal(result.study.apk.android.package_name, 'com.example.demo')
+  assert.equal(result.study.apk.engine.id, 'unity')
+  assert.equal(result.study.apk.engine.backend, 'il2cpp')
+  assert.equal(result.study.apk.engine.unity_version, '2022.3.62f1')
+  assert.deepEqual(result.study.apk.engine.unity_version_candidates, ['2022.3.62f1'])
+  assert.equal(result.study.apk.engine.metadata_version, 31)
+  assert.equal(result.study.apk.script_assemblies.count, 4)
+  assert.ok(result.study.apk.script_assemblies.names.includes('Demo.Hotfix.dll'))
+  assert.ok(result.study.warnings.some(w => /IL2CPP/.test(w)))
+  const markdown = fs.readFileSync(result.markdownPath, 'utf8')
+  assert.match(markdown, /APK 容器清点/)
+  assert.match(markdown, /IL2CPP 元数据 v31/)
+  assert.match(markdown, /架构\/热更新\/测试命名线索/)
+  assert.match(markdown, /不反编译、不脱壳/)
+  assert.match(markdown, /Demo\.Hotfix\.dll/)
+})
+
+test('APK reference study handles Cocos2d-x and malformed manifests without extracting assets', async () => {
+  const ws = tempDir()
+  fs.writeFileSync(path.join(ws, 'cocos.apk'), buildStoredZip([
+    { name: 'AndroidManifest.xml', data: Buffer.from('not binary xml') },
+    { name: 'lib/armeabi-v7a/libcocos2dcpp.so', data: Buffer.from('fake') },
+    { name: 'assets/HD/sprite.png', data: Buffer.from('x') },
+  ]))
+  const result = await studyReference({ workspace: ws, reference: 'cocos.apk', authorized: true, output_dir: 'study-cocos' })
+  assert.equal(result.study.apk.android.parse_ok, false)
+  assert.equal(result.study.apk.engine.id, 'cocos2d-x')
+  assert.equal(result.study.apk.engine.backend, 'c++')
+  assert.ok(result.study.warnings.some(w => /AndroidManifest\.xml 解析失败/.test(w)))
+  const markdown = fs.readFileSync(result.markdownPath, 'utf8')
+  assert.match(markdown, /Cocos2d-x/)
+  assert.match(markdown, /APK 容器清点/)
+  fs.writeFileSync(path.join(ws, 'broken.apk'), 'not a zip')
+  await assert.rejects(
+    () => studyReference({ workspace: ws, reference: 'broken.apk', authorized: true, output_dir: 'study-broken' }),
+    err => err.code === 'APK_INVALID_ZIP',
+  )
+})
+
 test('reference study scans a Unity project source into classes, modules and design signals', async () => {
   const ws = tempDir()
   const ref = path.join(ws, 'ref-project')
