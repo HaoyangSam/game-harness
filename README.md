@@ -27,7 +27,7 @@
 | RollBall 同源样本组 | 基础 `examples/probes/roll-ball`：3D 物理、Windows 构建、`-rb-smoke`、窗口渲染/移动/超时失败遮罩验证；同步为 `templates/rollball-3d` 后从新目录 `init → scaffold → unity_editmode_tests` 复验 + 构建 + smoke 通过（`moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`）。四个同源变体各只新增一项能力证据，**不再并列展示 N/N**：`meta-save` 新增 3 条 `MetaProgress` 测试与 `-meta-smoke` 磁盘落盘；`tool-layer` 完成 9 类 Editor 桥动作 12 次成功调用（另有 1 次漏传 `scene_path` 错误路径）并验证 `Broken.cs` 诊断返回 `CS0103` 文件/行号；`art-pipeline` 生成 6 种程序化低模（7 个网格对象放进 `Showcase.unity` 读回组件）并完成构建 + smoke；`reference-unity-study` 用 REA 分析自建 RollBall Windows Mono 构建（119 个 DLL 过滤出 2 个用户程序集，2/2 分析成功；用户类型 7/方法 57/调用边 422）与源码工程（13 类/14 类设计信号） |
 | REA JS 参考闭环 | `rea-agents@6.0.0` 分析自建 `examples/probes/reference-js` 成功；据此写行为规格与验收用例，**11/11** 通过 |
 | 强代理模式 | `mode: "free"` 放宽 WIP/P0 与阶段门硬约束；模式只能由用户在终端用 `game-harness mode guided|free` 切换；`free` 下任务 `done` 仍必须引用可回查的通过 job 证据；`game_custom_run` 可跑任意命令 |
-| 自建样本验证 | 见 `docs/SELF_BUILT_VALIDATION.md`；**尚未**用陌生开源 Unity 工程或外部 Mono 构建验证，不称“跨项目验证” |
+| 跨项目与自建样本验证 | 见 `docs/CROSS_PROJECT_VALIDATION.md`：陌生 MIT 开源工程 `UnityPlayground` 跑通 `inspect`、REA 源码拆解（103 类/14 类设计信号）、`unity_compile`（`job-mxy2ifx9-061b`，exit=0，错误 0）、Editor 桥 `project_info` / `get_hierarchy`（50 对象）；外部 Mono 构建 `DaggerfallUnity v1.1.1` 的 REA 分析 6/6 程序集成功（3,145 用户类型/27,594 方法，最多 6 个程序集）；外部工程 EditMode 0/0 被正确拒判；`unity_build_windows` 因缺 `BuildGame.cs` 失败，列为边界 |
 
 ## Unity 工具层（V0.6 起，V0.7/V0.7.1 扩展）
 
@@ -241,7 +241,7 @@ game-harness/
 ├─ examples/probes/reference-js/        ← 自建授权 JS 参考样本
 ├─ examples/probes/reference-js-analysis/ ← REA 摘要 → 行为规格 → 11 条验收用例
 ├─ docs/PLAN.md              ← 路线与验收
-├─ docs/SELF_BUILT_VALIDATION.md ← 自建样本验证与证据边界（未做陌生项目跨项目验证）
+├─ docs/CROSS_PROJECT_VALIDATION.md ← 跨项目与自建样本验证、外部对象来源及失败边界
 ├─ docs/REFERENCE_STUDY.md   ← REA 参考拆解指南与合规边界
 ├─ docs/ART_PIPELINE.md      ← 3D 美术与资源管线（程序化/导入/CC0/Blender）
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引

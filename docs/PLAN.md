@@ -36,7 +36,7 @@
   - GridRun V0.3 实机通关种子 `#515902`（第 5 层胜利，HP 20/22，15 击杀，50 步，约 3–4 分钟），记录 fun 2/5；V0.5 实机通关 `#17518`（10 层，HP 13/35，35 击杀，100 步，约 10–12 分钟），fun 3.5/5；
   - RollBall 3D 探针 `examples/probes/roll-ball`：EditMode 7/7、Windows 构建、`-rb-smoke`、窗口渲染/移动/失败遮罩验证；已抽象为 `templates/rollball-3d`，从零脚手架复验 7/7 + 构建 + smoke 通过；
   - REA 6.0.0 参考分析探针 `examples/probes/reference-js`：证据摘要 → `BEHAVIOR_SPEC.md` → 11 条验收用例全部通过；已整合 `lib/rea.mjs`、工具 `game_rea_analyze_reference` 与 CLI `rea-analyze`；
-  - 自建样本验证与未完成项见 `docs/SELF_BUILT_VALIDATION.md`（未做陌生开源 Unity 工程与外部 Mono 构建验证，不称跨项目验证）。
+  - 自建样本验证与未完成项见 `docs/CROSS_PROJECT_VALIDATION.md`（V0.7.1 时仅自建样本；2026-12-22 已补外部验证，边界见该文件）。
 - **V0.5 已验证部分（2026-12-22）**：
   - GridRun 按试玩反馈修复：右栏敌人摘要固定多行区域（5 敌不重叠日志标题）、扩至 10 层/35 敌、重做升级取舍与敌人成长、层间回复 4 HP；
   - 战斗反馈：伤害飘字、受击/击杀描边闪烁、轻微震屏、低血警示/陷阱、清场提示；结算显示历史最佳与本地新纪录；
@@ -64,8 +64,13 @@
   - 证据可核对：`evidence` 必须带真实 `job_id`，工具回查 `jobs/*.json` 的 status/exit_code、日志、测试 XML 与测试数；evidence 文本中的 `7/7`、`passed=7`、`failed=0` 等声明与 job 对不上就拒；`free` 模式下任务 `done` 仍要求已验证证据，错误文案不再教代理切 `free`；
   - 模式用户开关：`project.json` 记录 `mode_policy: "user_only"`，`game_project_update` 移除 `mode`，`updateProject` 非用户调用抛 `MODE_USER_ONLY`；CLI 新增 `game-harness mode guided|free`（`ctx.actor='user'`）；`game_project_init` 由代理传 `mode:'free'` 也抛 `MODE_USER_ONLY`，仅用户终端 `init --mode free` 可通过（CLI init 传 `actor:'user'`）；
   - 任务监管：`lib/jobs.mjs` + `lib/job-runner.mjs` 每个 job 由独立监管进程管理，记录 `pid`/`timeout_ms`/测试快照；支持 `cancelJob` 与 `game_job_cancel`/CLI `cancel`；超时标 `timed_out`、取消标 `cancelled` 并终止进程树；Unity 任务用启动锁互斥（`JOB_LOCKED`），CLI 启动后台任务立即返回；
-  - 宣称收回：删除全部 Unreal 探测/预设/工具字段（仅支持 Unity）；`docs/CAPABILITY_MATRIX.md` 改名为 `docs/SELF_BUILT_VALIDATION.md`，明确仅自建样本验证，四个 RollBall 变体合为同源组、不并列 N/N，未做陌生开源 Unity 工程与外部 Mono 构建验证；
+  - 宣称收回：删除全部 Unreal 探测/预设/工具字段（仅支持 Unity）；`docs/CAPABILITY_MATRIX.md` 先改名为 `docs/SELF_BUILT_VALIDATION.md`（现为 `docs/CROSS_PROJECT_VALIDATION.md`），当时明确仅自建样本验证，四个 RollBall 变体合为同源组、不并列 N/N，未做陌生开源 Unity 工程与外部 Mono 构建验证；
   - 23 个工具（新增 `game_job_cancel`），Node 单元测试 **36/36** 通过，`npm run check` 通过；真实 Unity 工程 `examples/probes/art-pipeline` 经 CLI 运行 `unity_editmode_tests`：job `job-mxy1sg8j-822e` passed/exit=0、7/7、生成隔离 XML `editmode-job-mxy1sg8j-822e.xml`；`verifyEvidence` 接受 `job-mxy1sg8j-822e passed；EditMode 7/7 通过，failed=0`，拒绝 `8/8`（`EVIDENCE_CLAIM_MISMATCH`）。
+- **跨项目验证（2026-12-22）**：
+  - 陌生开源 Unity 工程 `Unity-Technologies/UnityPlayground`（MIT，commit `1784663d…`，声明 Unity `6000.0.66f2`，用 `6000.7.1f1` 隔离验证）：`inspect`、`reference-study`（103 类/14 类设计信号/91 脚本）、`unity_compile`（`job-mxy2ifx9-061b`，exit=0，编译错误 0）、Editor 桥 `project_info`（`job-mxy2mgzq-93a5`）与 `get_hierarchy`（`job-mxy2tzz7-aff0`，50 对象）通过；
+  - `unity_editmode_tests`（`job-mxy2myhd-b60a`）产出 0/0 XML 且 exit=0，`diagnose` 判“未通过/未验证”，`verifyEvidence` 拒绝 `EditMode 0/0 通过`（`EVIDENCE_TESTS_NOT_PASSED`）；
+  - 失败边界：`unity_build_windows`（`job-mxy2rw7y-873e`）在未套用脚手架的外部工程报 `executeMethod class 'BuildGame' could not be found`；`inspect` 对内置/传递解析的 Test Framework 提示偏保守；
+  - 外部 Mono 构建 `Interkarma/daggerfall-unity` `v1.1.1-cve-2025` Windows 64 位 Release（MIT 代码）：REA 6/6 用户程序集成功，3,145 用户类型/27,594 方法，覆盖全部 complete；边界为 126 个 DLL 只取前 6 个、含 `mcs.dll` 等过滤噪声、原始证据约 196.96 MB；详见 `docs/CROSS_PROJECT_VALIDATION.md`。
 
 ## 4. 路线
 
@@ -125,13 +130,13 @@
 - [x] 可选模板：`grid`（2D 格子肉鸽）与 `rollball`（3D 物理探针），已有工程不覆盖
 - [x] REA 6.0.0 参考 JS 分析适配器：授权确认、输出隔离、证据摘要、CLI/MCP/DSH 三入口共用
 - [x] REA 探针闭环：`BEHAVIOR_SPEC.md` + 11 条验收用例通过
-- [x] 自建样本验证与证据边界 `docs/SELF_BUILT_VALIDATION.md`（仅自建样本，含 RollBall 同源组说明；不称跨项目验证）
+- [x] 跨项目与自建样本验证 `docs/CROSS_PROJECT_VALIDATION.md`（含 RollBall 同源组说明、外部 UnityPlayground 与 Daggerfall Mono 构建证据及失败边界）
 - [x] 把第一轮试玩反馈修进 GridRun（UI/时长/升级取舍/反馈）并增加试玩记录（2/5）
 - [x] 新探针验证本地最佳记录/存档并整合进 GridRun 模板
 - [ ] 把 CLI/MCP 包成可双击/可安装的软件版（先做本地 Web 控制台或 Tauri 壳，核心不动）
 - [ ] 一键生成 DSH / Claude / Cursor / Codex 等客户端的 MCP 配置
 - [ ] 发布 npm 包与 GitHub Release
-- [ ] 跨项目验证：跑通一个陌生开源 Unity 工程与一个外部 Mono 构建后，再把 `docs/SELF_BUILT_VALIDATION.md` 升级为跨项目验证
+- [x] 跨项目验证：已跑通陌生开源 Unity 工程 `UnityPlayground` 与外部 Mono 构建 `Daggerfall Unity`；`unity_build_windows` 外部工程缺 `BuildGame.cs`、外部真实测试通过路径等边界见 `docs/CROSS_PROJECT_VALIDATION.md`
 - [ ] 可选：REA 更多输入形态（原生二进制/APK/ASAR）；Unreal 已从当前范围移除，不做支持宣称
 
 ## 5. 风险与止损
@@ -142,6 +147,6 @@
 | AI 写散工程（弱模型） | guided 模式：一次一个 P0、证据闭环、阶段门 |
 | 强模型被规则束缚 | free 模式（用户切换）+ `game_custom_run` + 只用原语；规则仅写入 AGENTS.md 建议；`done` 仍保留可回查证据，不放宽真实性 |
 | 代理伪造/夸大验证 | evidence 强制真实 job_id，工具回查 job 状态/退出码/日志/测试 XML 与数字声明，对不上就拒；无 XML 判未验证；模式只能用户切 |
-| Unity 版本/网络差异 | `scaffold` 动态读取内置 Test Framework 版本；构建预设用 `-executeMethod` |
+| Unity 版本/网络差异 | `scaffold` 动态读取内置 Test Framework 版本；构建预设用 `-executeMethod`；外部工程可能被更高版本编辑器自动升级包并改写设置，必须在隔离副本/VCS 上运行并检查 diff |
 | 版权/许可 | 不复制参考游戏素材/代码；只用 CC0/许可清晰素材并记录；不做破解/绕过授权组件 |
 | REA 版本与 Windows 自检 | 本机锁定 `rea-agents@6.0.0`；6.5+/6.7+ 实测原生 DACL 自检失败，7.x 还要求更高 Node 小版本；通过 `GAME_HARNESS_REA_PACKAGE` 可覆盖并重跑探针 |
