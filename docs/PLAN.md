@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.4 更新）
+# Game Harness 项目方案（V0.7.5 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -10,7 +10,7 @@
 | DSH 插件 | `index.mjs`、`cordis.patch.yml` | 把同一批工具 + `game-harness` 技能注册进 DeepSeek Harness |
 | Unity 模板 | `templates/unity-slice/`、`templates/rollball-3d/` | 真实可编译、可测试、可构建的 2D 格子肉鸽与 3D 物理探针工程（脚手架时单选模板） |
 
-核心 `lib/tools.mjs` 是唯一工具定义（25 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
+核心 `lib/tools.mjs` 是唯一工具定义（27 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
 
 ## 2. 强 AI 不设上限的设计
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 44/44 通过（V0.7.4，在 V0.7.3 的 41 项上新增内容校验、内容校验工具/CLI、上下文导出 3 项）；`npm run check` 通过。
+- 单元测试 47/47 通过（V0.7.5，在 V0.7.4 的 44 项上新增 Sculta 可选适配器检测/npx 固定版本、生成管线/失败清理与 CLI 3 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -54,7 +54,7 @@
   - 新增 `lib/reference.mjs` 与 `game_reference_study` / CLI `reference-study`：识别 Unity 源码工程、Unity Mono 构建与 JS 应用；强制 `authorized: true`、输出目录不得在参考对象内；生成 `REFERENCE_STUDY.md`、`study.json` 与 raw REA 证据；
   - REA 6.0.0 `rea-dotnet-static` 对本仓库自建 RollBall Windows Mono 构建真实跑通：119 个 DLL 过滤出 2 个用户程序集，2/2 分析成功，用户类型 7 个、方法 57 个、调用边 422 条、覆盖率 complete；报告给出 9 条“怎么做成一款游戏”拆解清单；
   - 源码工程静态扫描：13 个类（MonoBehaviour 2 / Editor 7 / Test 1）、8 个脚本、2 场景、1 预制体、14 类设计信号；探针输出在 `examples/probes/reference-unity-study`；
-  - 新增 `lib/assets.mjs` 与 `game_art_inspect` / CLI `art-inspect`：模型/程序化网格/贴图尺寸/音频/材质统计、`ArtIncoming/` 导入检查、素材台账、四条美术路线（`docs/ART_PIPELINE.md`）；
+  - 新增 `lib/assets.mjs` 与 `game_art_inspect` / CLI `art-inspect`：模型/程序化网格/贴图尺寸/音频/材质统计、`ArtIncoming/` 导入检查、素材台账、五条美术路线（`docs/ART_PIPELINE.md`）；
   - `HarnessBridge.cs` 新增 `create_procedural_mesh`，支持 `ramp / stairs / arch / column / disc / rock` 六种低模（底面中心为原点、硬边、确定性 seed），`add_object` 支持 `mesh_path` + `add_collider`；同步 `templates/unity-slice` 与 `templates/rollball-3d`；
   - 独立探针 `examples/probes/art-pipeline`：6 种程序化网格真实验证；`Showcase.unity` 放 7 个网格对象（含 Column 父子层级）并读回 MeshFilter/MeshRenderer/MeshCollider；`art-inspect` 识别 6 个程序化网格；EditMode **7/7**、Windows 构建（约 28 秒）、`-rb-smoke` 退出 0（`rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`）；
   - Node 单元测试 **30/30** 通过（V0.7 当时的测试数），`npm run check` 通过。
@@ -169,6 +169,14 @@
 - [x] 更新 README、OPEN_SOURCE_REFERENCES P2、CROSS_PROJECT_VALIDATION、MCP_SETUP、WORKFLOW 与版本号 0.7.4（未打 release 包）
 - [ ] P3 第三方许可/署名检查扩展到模板与依赖清单（后续）
 
+### V0.7.5 — 可选 Sculta 硬表面低模工具（已完成）
+
+- [x] 评估 Sculta（`wrong-nebula/sculta`，`sculta-3d@0.4.7`，GPL-3.0-or-later）：Windows 实测 CLI 生成、OBJ/GLB/PNG 产物、Unity 6000.7.1f1 原生 OBJ 导入与 Z-up→Y-up 轴转换边界
+- [x] `lib/sculta.mjs`：`game_sculta_status` / `game_sculta_generate` 与 CLI `sculta`，原生二进制优先、`npx -y sculta-3d@0.4.7` 固定版本回退，校验 `--json` 水密/几何统计，生成 `SourceArt/Sculta/` 并默认复制 OBJ 到 `Assets/Art/Sculta/`
+- [x] 不捆绑/不复制 GPL 代码或二进制，不加入 npm 依赖；许可边界与推荐下载方式写入 README、`docs/ART_PIPELINE.md` 路线 E、`docs/OPEN_SOURCE_REFERENCES.md`
+- [x] Node 47/47 通过；仓库外真实探针跑通 `sculta status → sculta Crate → art-inspect → Unity add_object`（`job-mxyt35q0-1058`）→ `get_hierarchy`（`job-mxyt42gt-1d00`）
+- [x] 版本号 0.7.5（未打 release 包）
+
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 
 - [x] 可选模板：`grid`（2D 格子肉鸽）与 `rollball`（3D 物理探针），已有工程不覆盖
@@ -193,5 +201,5 @@
 | 强模型被规则束缚 | free 模式（用户切换）+ `game_custom_run` + 只用原语；规则仅写入 AGENTS.md 建议；`done` 仍保留可回查证据，不放宽真实性 |
 | 代理伪造/夸大验证 | evidence 强制真实 job_id，工具回查 job 状态/退出码/日志/测试 XML 与数字声明，对不上就拒；无 XML 判未验证；模式只能用户切 |
 | Unity 版本/网络差异 | `scaffold` 动态读取内置 Test Framework 版本；`inspect` 在 manifest 缺失时回退 `packages-lock.json`；构建预设用 `-executeMethod`，缺 `BuildGame.cs` 时自动补装通用脚本；外部工程被更高版本编辑器打开会自动升级包并改写设置，外部 git 包依赖也可能因网络失败，必须在隔离副本/VCS 上运行、记录 diff；用同版本本地包替换依赖时须标注“依赖本地化” |
-| 版权/许可 | 不复制参考游戏素材/代码；只用 CC0/许可清晰素材并记录；不做破解/绕过授权组件 |
+| 版权/许可 | 不复制参考游戏素材/代码；只用 CC0/许可清晰素材并记录；不做破解/绕过授权组件；Sculta 为 GPL-3.0-or-later 外部可选工具，不捆绑源码/二进制、不加入 npm 依赖，只以独立进程调用并保留许可说明 |
 | REA 版本与 Windows 自检 | 本机锁定 `rea-agents@6.0.0`；6.5+/6.7+ 实测原生 DACL 自检失败，7.x 还要求更高 Node 小版本；通过 `GAME_HARNESS_REA_PACKAGE` 可覆盖并重跑探针 |

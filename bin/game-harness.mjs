@@ -55,6 +55,8 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
   game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
   game-harness art-inspect [--incoming-dir <dir>] [--workspace <dir>]  检查 3D/贴图/音频资产与导入队列
+  game-harness sculta status [--workspace <dir>] [--check-version]  检查可选 Sculta 外部建模工具是否可用
+  game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import]  用可选 Sculta 生成硬表面低模
   game-harness content-validate [--file <path>] [--workspace <dir>]  校验 grid-content.json 字段与跨字段约束
   game-harness context-export [--max-items 20] [--stdout] [--workspace <dir>]  导出可选项目上下文包
   game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  用 REA/静态扫描拆解 Unity 工程、Unity Mono 构建、JS 应用或 APK（APK 仅只读清点）
@@ -155,6 +157,29 @@ export async function runCli(argv = process.argv.slice(2)) {
       const payload = { workspace }
       if (typeof flags['incoming-dir'] === 'string') payload.incoming_dir = flags['incoming-dir']
       console.log(await callTool('game_art_inspect', payload, ctx))
+      return
+    }
+    if (command === 'sculta') {
+      const action = positionals[1]
+      if (!action || action === 'status') {
+        const payload = { workspace }
+        if (flags['check-version'] === true) payload.check_version = true
+        if (typeof flags['sculta-bin'] === 'string') payload.sculta_bin = flags['sculta-bin']
+        console.log(await callTool('game_sculta_status', payload, ctx))
+        return
+      }
+      const payload = { workspace, name: action }
+      if (typeof flags['script-file'] === 'string') payload.script_path = flags['script-file']
+      else if (typeof flags.script === 'string') payload.script = flags.script
+      else throw Object.assign(new Error('用法：game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import]'), { code: 'INVALID_INPUT' })
+      if (flags['no-import'] === true) payload.import_to_unity = false
+      if (flags.glb === true) payload.include_glb = true
+      if (flags['no-preview'] === true) payload.preview = false
+      if (flags['no-strict'] === true) payload.strict = false
+      if (typeof flags['source-dir'] === 'string') payload.source_dir = flags['source-dir']
+      if (typeof flags['sculta-bin'] === 'string') payload.sculta_bin = flags['sculta-bin']
+      if (typeof flags['timeout-ms'] === 'string') payload.timeout_ms = Number(flags['timeout-ms'])
+      console.log(await callTool('game_sculta_generate', payload, ctx))
       return
     }
     if (command === 'content-validate') {

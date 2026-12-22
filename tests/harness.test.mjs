@@ -25,6 +25,7 @@ import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from 
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
 import { inspectArtAssets, formatArtInspection, imageDimensions } from '../lib/assets.mjs'
+import { detectSculta, getScultaStatus, generateWithSculta, formatScultaStatus, formatScultaResult, SCULTA_NPM_PACKAGE } from '../lib/sculta.mjs'
 import { startJob, cancelJob, waitForJob, readJob, readJobLog, listJobs } from '../lib/jobs.mjs'
 import { verifyEvidence } from '../lib/evidence.mjs'
 import { handleMcpMessage } from '../lib/mcp.mjs'
@@ -1661,4 +1662,221 @@ test('context export writes compact project map and stays optional', async () =>
   assert.ok(quick.tasks.open.length <= 1)
   assert.ok(quick.unity.scenes.length <= 1)
   assert.ok(quick.unity.prefabs.length <= 1)
+})
+
+function writeFakeSculta(dir, filename = 'fake-sculta.js', options = {}) {
+  const file = path.join(dir, filename)
+  const source = `#!/usr/bin/env node
+const fs = require('node:fs')
+const path = require('node:path')
+const argv = process.argv.slice(2)
+if (process.env.FAKE_SCULTA_LOG) {
+  fs.writeFileSync(process.env.FAKE_SCULTA_LOG, JSON.stringify(argv))
+}
+if (argv.includes('--version')) {
+  console.log('${options.version || 'sculta 0.4.7-fake'}')
+  process.exit(0)
+}
+if (argv[0] === '-y') argv.splice(0, 2)
+if (argv[0] !== 'eval') {
+  console.error('unexpected fake sculta args: ' + JSON.stringify(argv))
+  process.exit(2)
+}
+const outs = []
+let render = null
+let script = null
+for (let i = 1; i < argv.length; i += 1) {
+  if (argv[i] === '--out') { outs.push(argv[i + 1]); i += 1 }
+  else if (argv[i] === '--render') { render = argv[i + 1]; i += 1 }
+  else if (argv[i] === '--strict' || argv[i] === '--no-strict' || argv[i] === '--json') { /* flag */ }
+  else if (!argv[i].startsWith('--')) script = argv[i]
+}
+if (!script || !fs.existsSync(script)) {
+  console.log(JSON.stringify({ ok: false, error: 'script not found' }))
+  process.exit(1)
+}
+const text = fs.readFileSync(script, 'utf8')
+if (text.includes('FAIL')) {
+  console.log(JSON.stringify({ ok: false, error: 'simulated sculta failure' }))
+  process.exit(1)
+}
+const obj = 'v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3\\n'
+for (const out of outs) {
+  if (out.toLowerCase().endsWith('.obj')) fs.writeFileSync(out, obj)
+  else if (out.toLowerCase().endsWith('.glb')) fs.writeFileSync(out, Buffer.from('glTF-fake'))
+}
+if (render) fs.writeFileSync(render, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl8Z7sAAAAASUVORK5CYII=', 'base64'))
+console.log(JSON.stringify({
+  ok: true,
+  elapsed_ms: 12.3,
+  parts: { crate: {
+    verts: 24, edges: 48, faces: 26, tris: 44, watertight: true,
+    non_manifold_edges: 0, boundary_edges: 0, components: 1, volume: 0.781,
+    bbox_min: [-0.5, -0.5, 0], bbox_max: [0.5, 0.5, 0.8], size: [1, 1, 0.8]
+  } },
+  warnings: []
+}))
+`
+  fs.writeFileSync(file, source, 'utf8')
+  return file
+}
+
+test('Sculta optional detection, pinned npx fallback and license boundary', async () => {
+  const dir = tempDir()
+  const fake = writeFakeSculta(dir)
+  const direct = detectSculta({ sculta_bin: fake, env: {} })
+  assert.equal(direct.available, true)
+  assert.equal(direct.runner, 'binary')
+  assert.equal(direct.label, 'node fake-sculta.js')
+  assert.equal(direct.source, fake)
+
+  const missing = detectSculta({ sculta_bin: path.join(dir, 'nope.exe'), env: {} })
+  assert.equal(missing.available, false)
+  assert.match(missing.error, /不存在/)
+
+  const fakeNpx = path.join(dir, 'fake-npx-cli.js')
+  fs.writeFileSync(fakeNpx, `#!/usr/bin/env node\nconst { spawnSync } = require('node:child_process')\nconst args = process.argv.slice(2)\nconsole.log(JSON.stringify(args))\n`, 'utf8')
+  const npxDetection = detectSculta({ env: { ...process.env, GAME_HARNESS_NPX_CLI: fakeNpx } })
+  assert.equal(npxDetection.available, true)
+  assert.equal(npxDetection.runner, 'npx')
+  assert.equal(npxDetection.source, SCULTA_NPM_PACKAGE)
+  assert.ok(npxDetection.baseArgs.includes(SCULTA_NPM_PACKAGE))
+  assert.equal(npxDetection.baseArgs.includes('-y'), true)
+
+  const status = await getScultaStatus({ workspace: dir, sculta_bin: fake, check_version: true })
+  assert.equal(status.available, true)
+  assert.equal(status.version, 'sculta 0.4.7-fake')
+  const statusText = formatScultaStatus(status)
+  assert.match(statusText, /状态：可用/)
+  assert.match(statusText, /GPL-3\.0-or-later/)
+  assert.match(statusText, /不捆绑/)
+
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'))
+  assert.equal(pkg.dependencies?.sculta ?? pkg.optionalDependencies?.['sculta-3d'] ?? null, null)
+  assert.equal(pkg.license, 'MIT')
+
+  const toolStatus = await callTool('game_sculta_status', { workspace: dir, sculta_bin: fake }, { defaultWorkspace: dir })
+  assert.match(toolStatus, /Sculta 可选建模工具状态/)
+  assert.match(toolStatus, /原生二进制/)
+})
+
+test('Sculta generation writes source/OBJ/preview/report and copies OBJ into Unity project', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const scaffold = scaffoldUnityProject(ws)
+  const binDir = tempDir()
+  const fake = writeFakeSculta(binDir)
+
+  const text = await callTool('game_sculta_generate', {
+    workspace: ws,
+    name: 'Crate',
+    script: 'crate = box(1.0, 1.0, 0.8) | align(z, min, 0)',
+    sculta_bin: fake,
+  }, { defaultWorkspace: ws })
+  assert.match(text, /Sculta 生成完成：Crate/)
+  assert.match(text, /水密 是/)
+  assert.match(text, /rotation.*-90/)
+  assert.match(text, /GPL-3\.0-or-later/)
+
+  const sourceDir = path.join(ws, 'SourceArt', 'Sculta')
+  const scriptFile = path.join(sourceDir, 'Crate.sculta')
+  const objFile = path.join(sourceDir, 'Crate.obj')
+  const pngFile = path.join(sourceDir, 'Crate.png')
+  const reportFile = path.join(sourceDir, 'Crate.sculta-report.json')
+  const unityObj = path.join(scaffold.unityProject, 'Assets', 'Art', 'Sculta', 'Crate.obj')
+  for (const file of [scriptFile, objFile, pngFile, reportFile, unityObj]) {
+    assert.ok(fs.existsSync(file), `missing ${file}`)
+  }
+  assert.match(fs.readFileSync(scriptFile, 'utf8'), /align\(z, min, 0\)/)
+  assert.match(fs.readFileSync(objFile, 'utf8'), /^v 0 0 0/m)
+  assert.equal(fs.readFileSync(objFile).length, fs.readFileSync(unityObj).length)
+  const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'))
+  assert.equal(report.license, 'GPL-3.0-or-later')
+  assert.equal(report.runner.kind, 'binary')
+  assert.equal(report.outputs.unity_obj, 'UnityProject/Assets/Art/Sculta/Crate.obj')
+  assert.equal(report.summary.watertight, true)
+  assert.equal(report.summary.tris, 44)
+  assert.ok(!fs.readdirSync(sourceDir).some(name => name.startsWith('.tmp-')))
+
+  const inspected = inspectArtAssets({ workspace: ws })
+  assert.equal(inspected.counts.models, 1)
+  assert.equal(inspected.models[0].path, 'Assets/Art/Sculta/Crate.obj')
+  assert.ok(inspected.pipeline.some(line => /Sculta/.test(line)))
+
+  const scriptPath = path.join(ws, 'custom-src', 'Barrel.sculta')
+  fs.mkdirSync(path.dirname(scriptPath), { recursive: true })
+  fs.writeFileSync(scriptPath, 'barrel = box(0.8, 0.8, 1.0)\n', 'utf8')
+  const fromFile = await callTool('game_sculta_generate', {
+    workspace: ws,
+    name: 'Barrel',
+    script_path: scriptPath,
+    sculta_bin: fake,
+    include_glb: true,
+    import_to_unity: false,
+  }, { defaultWorkspace: ws })
+  assert.match(fromFile, /GLB：/)
+  assert.match(fromFile, /未复制到 Unity 工程/)
+  assert.ok(fs.existsSync(path.join(sourceDir, 'Barrel.glb')))
+  assert.ok(!fs.existsSync(path.join(scaffold.unityProject, 'Assets', 'Art', 'Sculta', 'Barrel.obj')))
+
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, name: '../Bad', script: 'x = box()', sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'INVALID_INPUT',
+  )
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, name: 'Both', script: 'x = box()', script_path: scriptPath, sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'INVALID_INPUT',
+  )
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, name: 'Broken', script: 'FAIL', sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'SCULTA_FAILED' && /simulated sculta failure/.test(err.message),
+  )
+  assert.ok(!fs.existsSync(path.join(sourceDir, 'Broken.obj')))
+  assert.ok(!fs.readdirSync(sourceDir).some(name => name.startsWith('.tmp-')))
+
+  const cli = spawnSync(process.execPath, [CLI_PATH, 'sculta', 'CliCrate', '--script-file', scriptPath, '--workspace', ws, '--sculta-bin', fake], { encoding: 'utf8' })
+  assert.equal(cli.status, 0, cli.stderr)
+  assert.match(cli.stdout, /Sculta 生成完成：CliCrate/)
+  assert.ok(fs.existsSync(path.join(scaffold.unityProject, 'Assets', 'Art', 'Sculta', 'CliCrate.obj')))
+  const cliStatus = spawnSync(process.execPath, [CLI_PATH, 'sculta', 'status', '--workspace', ws, '--sculta-bin', fake], { encoding: 'utf8' })
+  assert.equal(cliStatus.status, 0, cliStatus.stderr)
+  assert.match(cliStatus.stdout, /Sculta 可选建模工具状态/)
+})
+
+test('Sculta npx fallback invokes pinned package as a separate process', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  scaffoldUnityProject(ws)
+  const dir = tempDir()
+  const log = path.join(dir, 'npx-args.json')
+  const fakeNpx = path.join(dir, 'fake-npx-cli.js')
+  const fakeSculta = writeFakeSculta(dir)
+  const npxSource = `#!/usr/bin/env node
+const fs = require('node:fs')
+const { spawnSync } = require('node:child_process')
+const args = process.argv.slice(2)
+fs.writeFileSync(${JSON.stringify(log)}, JSON.stringify(args))
+if (args.includes('--version')) { console.log('sculta 0.4.7 (npx)'); process.exit(0) }
+const result = spawnSync(process.execPath, [${JSON.stringify(fakeSculta)}, ...args], { encoding: 'utf8' })
+if (result.stdout) process.stdout.write(result.stdout)
+if (result.stderr) process.stderr.write(result.stderr)
+process.exit(result.status ?? 1)
+`
+  fs.writeFileSync(fakeNpx, npxSource, 'utf8')
+  const env = { ...process.env, GAME_HARNESS_NPX_CLI: fakeNpx }
+  const result = await generateWithSculta({
+    workspace: ws,
+    name: 'NpxCrate',
+    script: 'crate = box(1, 1, 1)',
+    env,
+  })
+  assert.equal(result.runner.kind, 'npx')
+  assert.equal(result.runner.package, SCULTA_NPM_PACKAGE)
+  const args = JSON.parse(fs.readFileSync(log, 'utf8'))
+  assert.deepEqual(args.slice(0, 2), ['-y', SCULTA_NPM_PACKAGE])
+  assert.equal(args[2], 'eval')
+  assert.ok(args.includes('--strict'))
+  assert.ok(args.includes('--json'))
+  assert.match(formatScultaResult(result), /npx sculta-3d@0\.4\.7/)
+  assert.ok(fs.existsSync(path.join(ws, 'SourceArt', 'Sculta', 'NpxCrate.obj')))
 })

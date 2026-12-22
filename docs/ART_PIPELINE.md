@@ -1,8 +1,8 @@
-# 3D 美术与资源管线（V0.7）
+# 3D 美术与资源管线（V0.7.5）
 
-> 目标：美术资源不足时也能把 3D 游戏做出来，并且不锁死路线。工具提供“检查 + 程序化低模 + 导入队列”，用户可随时换成自己的模型或 CC0 素材。
+> 目标：美术资源不足时也能把 3D 游戏做出来，并且不锁死路线。工具提供“检查 + 程序化低模 + 可选脚本建模 + 导入队列”，用户可随时换成自己的模型或 CC0 素材。
 
-## 四条路线（按依赖从少到多）
+## 五条路线（按依赖从少到多）
 
 | 路线 | 适用阶段 | 怎么做 | 工具 |
 | --- | --- | --- | --- |
@@ -10,8 +10,9 @@
 | B. 用户导入 | 有自己模型或买/下载的素材 | 把 FBX/GLB 先放 `ArtIncoming/` → `game_art_inspect` 检查 → 移入 `Assets/Art/` → 记录许可 | `game_art_inspect` + `game_unity_editor(assign_material / create_prefab)` |
 | C. 免费 CC0 素材包 | 需要一定完成度但预算为零 | 选风格统一的 CC0 包（Kenney / Quaternius / Poly Pizza / Poly Haven / ambientCG），先核验每个资产的许可 | `game_art_inspect` 检查尺寸；`docs/assets/ASSETS.md` 记账 |
 | D. 脚本/AI 辅助建模 | 需要定制且愿意装工具 | Blender Python 脚本生成/整理模型并导出 FBX/GLB；或人工在 Blender 做 | 先安装 Blender（需要用户操作），导出后走路线 B |
+| E. Sculta 硬表面低模（可选外部工具） | 没有 Blender/素材，但需要参数化箱体/齿轮/管道/建筑模块等精确硬表面低模 | `game_sculta_generate` 调用用户环境中的 Sculta（优先原生二进制，否则 npx 按需运行固定版本 `sculta-3d@0.4.7`），生成 OBJ/PNG/源脚本并复制 OBJ 到 `Assets/Art/Sculta/` → `add_object` | `game_sculta_status` + `game_sculta_generate`；不捆绑、不分发 Sculta |
 
-> 路线 A 不依赖 Blender、不依赖网络、不需要任何第三方素材许可，适合先把玩法和关卡做扎实；路线 C/D 负责把原型升级到可发布的美术。
+> 路线 A 不依赖 Blender、不依赖网络、不需要任何第三方素材许可，适合先把玩法和关卡做扎实；路线 C/D/E 负责在特定缺口补道具/占位，其中 E 只做硬表面低模，不覆盖角色/绑定/动画/贴图绘制。升级到可发布美术仍需要 Blender、外部导入或 CC0 素材。
 
 ## 路线 A：程序化低模
 
@@ -83,11 +84,45 @@ node bin/game-harness.mjs editor add_object --json '{"scene_path":"Assets/Art/Sh
 - 脚本化建模适合：模块化墙/楼梯、参数化场景件、批量重命名/减面/导出；角色与复杂有机体仍建议人工或专门工具。
 - 外部 AI 生图/生 3D 工具产生的资源同样受许可约束，必须记录来源。
 
+## 路线 E：Sculta 硬表面脚本建模（可选外部工具）
+
+Sculta（`wrong-nebula/sculta`，npm 包 `sculta-3d`）是面向 AI 代理的声明式 3D 硬表面/B-rep 建模工具：`box | bevel | shell | cut | ...`、语义选择器（`top`/`sides`/`vertical` 等）、布尔/倒角/细分/阵列/UV/减面，输出 OBJ/GLB/STL/STEP、四视图 PNG 与 SVG。适合在本机没有 Blender、没有外部素材时，补参数化箱体、齿轮、管道、台阶、建筑模块等精确低模；**不做有机雕刻、角色绑定、动画、着色器节点或贴图绘制**。
+
+### 许可边界（重要）
+
+- Sculta 是 **GPL-3.0-or-later**；Game Harness 是 MIT。本项目**不打包、不复制、不修改、不静态/动态链接** Sculta 源码或二进制，不把 `sculta-3d` 写入 `package.json` 依赖；只把用户环境中的 Sculta 或 `npx -y sculta-3d@0.4.7` 当作**独立进程**调用，并把生成的文件写入用户工作区。
+- 这比把 GPL 软件直接并进 MIT 仓库更清晰，但**不是法律意见，也不是自动免责**：若你修改 Sculta、把它与自己的程序打包分发或对外提供二进制安装包，GPL 义务可能适用于该分发；商业发布前请自行核对许可或咨询律师。项目文档和产物记录其来源；生成的 OBJ/PNG 等文件属于你的项目产物，仍建议在 `docs/assets/ASSETS.md` 记录生成方式与许可证边界。
+
+### 推荐下载/调用方式
+
+1. **快速使用（推荐）**：直接调用 `game_sculta_generate`。工具会优先检测 `SCULTA_BIN` / `sculta_bin` / PATH 中的原生二进制；没有时回退 `npx -y sculta-3d@0.4.7`（固定版本，首次需要联网下载到 npm 缓存；不随 Game Harness 分发）。
+2. **离线/稳定使用**：从 <https://github.com/wrong-nebula/sculta/releases> 下载原生二进制，放进 PATH，或设置环境变量 `SCULTA_BIN` / 给工具传 `sculta_bin`。工具不自动安装软件。
+3. **先检查状态**：`game_sculta_status`（可带 `check_version: true`）或 `node bin/game-harness.mjs sculta status`。
+
+### 工具用法与产物
+
+```powershell
+# 检查可选工具状态（不安装）
+node bin/game-harness.mjs sculta status --workspace <workspace> --check-version
+
+# 生成硬表面低模：源脚本 + OBJ + 预览 PNG + 诊断 JSON 写入 SourceArt/Sculta/
+# 同时复制 OBJ 到 UnityProject/Assets/Art/Sculta/（默认；--no-import 可关闭）
+node bin/game-harness.mjs sculta Crate --workspace <workspace> --script-file crate.sculta
+# 或直接调用工具：
+# game_sculta_generate({ name: "Crate", script: "crate = box(1,1,0.8) | bevel(all,0.06) | flat() | align(z,min,0)" })
+```
+
+- 输出：`SourceArt/Sculta/<name>.sculta`（可人工修改的源脚本）、`<name>.obj`、`<name>.png`（四视图预览）、`<name>.sculta-report.json`（几何统计/水密/原始 Sculta JSON）；可选 `include_glb: true` 额外输出 `<name>.glb` 到源目录（不复制到 Unity，因为 Unity 默认不能直接导入 GLB）。
+- Unity：`game_art_inspect` 会识别 `Assets/Art/Sculta/<name>.obj` 为模型；用 `game_unity_editor add_object` 加进场景（`add_collider: true` 可加碰撞体）。
+- 硬表面脚本建议：在末尾加 `align(z, min, 0)` 让底面落在 z=0。Sculta 默认 **Z-up / 米**，实测 Unity 6000.7.1f1 对 OBJ 不做轴向烘焙（`bakeAxisConversion: 0`），`add_object` 时使用 `rotation: [-90, 0, 0]` 可把 Z-up 立成 Unity Y-up 且底面落在 y=0。
+- **OBJ 限制（实测 0.4.7）**：Sculta 默认 OBJ 只有顶点和面，即使脚本加 `unwrap()`/`smooth()` 导出的 OBJ 仍没有 `vt`/`vn`（`vt=0, vn=0`），适合纯色/扁平/低模占位；需要贴图/UV/切线时用 `include_glb: true` 并在 Unity 安装 glTFast/UnityGLTF，或经 Blender 转换。
+- **能力与当前验证边界**：Sculta 的声明式语法、水密/流形校验、四视图预览和 OBJ 导出在 Windows Node 22.23.2 + Unity 6000.7.1f1 上实测通过（24 顶点/26 面/44 三角箱子，`watertight=true`；`art-inspect` 识别模型，`add_object` 放入 `Showcase.unity` 并读回 `MeshFilter/MeshRenderer/MeshCollider`）；第三方评测指出其不适合替代 Blender、部分“重写 Blender”宣传夸大、npm 版 `inspect` 子命令缺失、性能基准有争议。请固定 `sculta-3d@0.4.7` 并检查 `--json` 的水密/流形结果，不把营销数字当保证。
+
 ## 其他资源怎么解决
 
 | 资源 | 优先级建议 |
 | --- | --- |
-| 3D 模型 | 程序化低模 → CC0 模块包 → 用户导入/Blender |
+| 3D 模型 | 程序化低模 → Sculta 硬表面低模 → CC0 模块包 → 用户导入/Blender |
 | 贴图/材质 | 纯色材质 → 程序化材质 → ambientCG/Poly Haven CC0 → 自制 |
 | 动画 | 代码驱动程序动画（位移/缩放/旋转曲线）→ 简单关键帧 → Mixamo/自制 |
 | 音效/音乐 | 先静音验证玩法 → CC0 音效 → 免费音乐（核验许可）→ 外包 |
@@ -98,6 +133,8 @@ node bin/game-harness.mjs editor add_object --json '{"scene_path":"Assets/Art/Sh
 ## 工具与验收
 
 - `game_art_inspect`：统计模型/程序化网格/贴图/音频/材质；读取 PNG/JPEG 尺寸与部分 `.meta` 导入参数；检查 `ArtIncoming/`；提醒尺寸/许可/缺失模型。
+- `game_sculta_status` / `game_sculta_generate`：可选 Sculta 检测与硬表面低模生成（不捆绑 GPL 软件；OBJ 复制到 `Assets/Art/Sculta/`）。
 - `game_unity_editor(create_procedural_mesh)`：6 种低模，返回顶点数、三角形数、包围盒。
 - `game_unity_editor(add_object, mesh_path, add_collider)`：网格实例化进场景。
 - `examples/probes/art-pipeline`：6 种形状全部真实验证，7 个对象入场景并读回 `MeshFilter/MeshRenderer/MeshCollider`；EditMode 7/7、Windows 构建、`-rb-smoke` 通过。
+- Sculta 集成探针（仓库外 `game-harness-validation/sculta-integration-workspace`，2026-12-22）：`game_sculta_status` 识别 `npx sculta-3d@0.4.7`；`game_sculta_generate` 生成 `Crate`（24 顶点/26 面/44 三角，水密）、`art-inspect` 识别 `Assets/Art/Sculta/Crate.obj`；Unity `add_object(rotation:[-90,0,0], add_collider:true)` 成功（`job-mxyt35q0-1058`），`get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`）。

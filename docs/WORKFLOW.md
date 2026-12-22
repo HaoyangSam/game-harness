@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.7.4）
+# AI 开发工作流（V0.7.5）
 
 ## 先看项目模式
 
@@ -85,7 +85,8 @@ guided 规则：
 
 - 默认占位优先：Cube / Sphere / 纯色 / 程序化纹理 / UI 卡片；3D 低模优先用 `game_unity_editor(action=create_procedural_mesh)` 直接生成 `ramp / stairs / arch / column / disc / rock`；
 - 外部素材：先放 `ArtIncoming/` → `game_art_inspect` 检查 → 移入 `Assets/Art/...` → 记录 `docs/assets/ASSETS.md`（来源、作者、许可、状态）；
-- 免费 CC0 素材（Kenney / Quaternius / Poly Haven / ambientCG）与 Blender 脚本路线见 `docs/ART_PIPELINE.md`；Blender 需用户先安装；
+- 免费 CC0 素材（Kenney / Quaternius / Poly Haven / ambientCG）、Blender 脚本路线见 `docs/ART_PIPELINE.md`；Blender 需用户先安装；
+- 硬表面低模可选 Sculta（外部 GPL-3.0-or-later 工具，不随 Game Harness 分发）：先 `game_sculta_status` 检查，再 `game_sculta_generate` 生成 OBJ/PNG/源脚本并复制到 `Assets/Art/Sculta/`；脚本用 `align(z, min, 0)` 贴地，Unity `add_object` 用 `rotation: [-90, 0, 0]`；OBJ 无 UV/法线，只适合纯色低模原型；先 `game_art_inspect` 确认再入场景；
 - 不复制任何参考游戏的代码、素材、内部命名或界面。
 
 ## REA 参考拆解的位置（V0.7）

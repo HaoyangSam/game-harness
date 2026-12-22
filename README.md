@@ -10,16 +10,17 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.7.4 数据驱动内容与可选项目上下文导出（2026-12-22）
+## 当前状态：V0.7.5 可选 Sculta 硬表面低模工具（2026-12-22）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试 | **44/44 通过**（`npm test`）；`npm run check` 通过（含 `lib/apk.mjs`） |
-| 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
+| 单元测试 | **47/47 通过**（`npm test`）；`npm run check` 通过（含 `lib/sculta.mjs`） |
+| 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
-| DSH 插件 | 已完成；注册 **25** 个 `game_*` 工具 |
+| DSH 插件 | 已完成；注册 **27** 个 `game_*` 工具 |
+| V0.7.5 Sculta 可选适配 | `game_sculta_status` / `game_sculta_generate` 与 CLI `sculta`：检测用户原生 `sculta` 或回退 `npx -y sculta-3d@0.4.7`（固定版本，独立进程）；不把 GPL-3.0-or-later 的 Sculta 源码/二进制加入本仓库或依赖。生成校验后的 OBJ/预览 PNG/源脚本/诊断 JSON 到 `SourceArt/Sculta/`，默认复制 OBJ 到 `UnityProject/Assets/Art/Sculta/`。真实探针：`Crate`（24 顶点/26 面/44 三角，水密），`art-inspect` 识别模型；Unity 6000.7.1f1 `add_object(rotation:[-90,0,0], add_collider:true)` 成功（`job-mxyt35q0-1058`），`get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`） |
 | V0.7.4 内容数据化与 schema | GridRun 模板/示例新增 `Assets/Game/Resources/grid-content.json` + `grid-content.schema.json` 与纯 C# `GridContent`（无 UnityEngine 依赖）：棋盘、规则、敌人、楼层生成表、升级池均可改数据，`GridRun` 新增 `GridContent` 构造重载并保留原默认构造；`GridGameApp` 通过 `Resources.Load<TextAsset>("grid-content")` 读取，缺失/无效时回退内置默认内容并日志提示；`game_content_validate` / `content-validate` 校验字段、范围、敌人引用、1..maxFloor 楼层覆盖、每层容量与升级数量（校验失败 CLI 退出 1） |
 | V0.7.4 可选上下文导出 | `game_context_export` / `context-export` 生成 `.game-harness/context/project-context.json` 与 `.md`（项目/阶段门/任务、Unity inspect 摘要、grid-content 摘要、最近 job、文档与下一步建议）；`write=false` / `--stdout` 只输出 Markdown；只读采集，不限制强 AI 直接读写工程 |
 | V0.7.2 APK 参考清点 | `lib/apk.mjs` 零依赖只读读取 APK：AndroidManifest 包名/版本/SDK/权限/启动 Activity、引擎指纹（Unity IL2CPP/Mono、Cocos2d-x、Flutter、React Native、Unreal、Godot）、Unity 版本与 `global-metadata.dat` 元数据版本、`ScriptingAssemblies.json` 程序集名称、ABI/原生库/资源体积；3 个用户提供的真实 APK 在仓库外验证（1 个 Cocos2d-x C++、2 个 Unity IL2CPP 2022.3.62 + metadata v31），不反编译、不脱壳、不提取资源/代码 |
@@ -45,18 +46,28 @@
 | `game_unity_inspect` | 只读扫描 Unity 版本、包/Test Framework、场景/预制体/材质/脚本数量、asmdef 程序集引用、构建场景与桥/构建脚本状态；静态诊断场景/预制体结构、缺失脚本、未解析脚本/资源/预制体 GUID、asmdef GUID 引用、构建配置与 JSON 解析问题 | 直接读 `ProjectSettings`、`manifest.json`、`packages-lock.json`（Test Framework 回退来源）、`Assets`、`.asmdef`、场景/预制体/资源 YAML 与 `.meta` 索引，不需要启动 Unity；只读不改工程；超限（单文件 8 MB/总量 96 MB/80,000 个 `.meta`）时提示截断 |
 | `game_unity_editor` | 受控的编辑器桥（10 动作）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，通过 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；首次调用自动把 `HarnessBridge.cs` 补进工程；不驱动 GUI、不手改场景 YAML |
 | `game_unity_diagnose` | 解析 job 日志与本任务隔离的 `test-results/editmode-<jobId>.xml`：编译错误文件/行号/错误码、失败测试消息与堆栈、通过/失败/跳过统计、构建失败与成功标记；缺 XML 或 `tests === null` 输出“未验证/失败”及原因 | 不再读取共享 `editmode.xml`，也不再用 mtime 兜底；`ok` 需要 job passed、exit=0、日志非空、无编译/通用错误，测试任务还需 XML 全部通过 |
-| `game_art_inspect` | 统计模型/程序化网格/贴图/材质/音频/动画，读取 PNG/JPEG 尺寸与部分 `.meta` 参数，检查 `ArtIncoming/` 导入队列与素材台账，给出四条美术路线 | 只读；不修改工程；`.blend` 仅提醒导出 FBX/GLB |
+| `game_art_inspect` | 统计模型/程序化网格/贴图/材质/音频/动画，读取 PNG/JPEG 尺寸与部分 `.meta` 参数，检查 `ArtIncoming/` 导入队列与素材台账，给出五条美术路线（含可选 Sculta） | 只读；不修改工程；`.blend` 仅提醒导出 FBX/GLB |
+| `game_sculta_status` | 检查可选 Sculta 是否可用：原生 `sculta` 二进制（`SCULTA_BIN`/PATH）优先，否则提示使用 Node 自带 npx 按需运行固定版本 `sculta-3d@0.4.7`；可 `check_version` | 不自动安装、不捆绑、不复制 GPL-3.0-or-later 工具源码或二进制；仅说明推荐下载与许可边界 |
+| `game_sculta_generate` | 调用独立进程 Sculta，按 `.sculta` 脚本生成硬表面低模：校验 `--json` 水密/几何统计，写源脚本/OBJ/预览 PNG/诊断 JSON 到 `SourceArt/Sculta/`，默认复制 OBJ 到 `UnityProject/Assets/Art/Sculta/`（可 `include_glb`） | OBJ 无 UV/法线，适合纯色低模；默认 Z-up，`align(z,min,0)` 贴地，Unity `add_object` 用 `rotation:[-90,0,0]`；不替代 Blender/有机建模 |
 | `game_reference_study` | **REA 参考拆解**：识别 Unity 源码工程 / Unity Mono 构建 / JS 应用 / `.apk`，生成 `REFERENCE_STUDY.md`、`study.json`（Mono 构建另含原始 REA 证据）；强制 `authorized: true` | 只分析有权分析的参考对象；不复制源码/素材；Windows IL2CPP 构建只清点不脱壳；APK 只读清点清单/引擎/程序集名称/资源体积，不反编译、不脱壳、不提取资源；不提供破解/去 DRM/绕过付费/广告/授权 |
 
 说明与边界：
 
 - 目前是“窄而硬”的原语，不是通用 Unity C# 执行沙盒：桥支持固定动作集合，复杂逻辑仍走 `game_custom_run` 或直接写 C#/Editor 脚本；强模型上限不被限制。
 - 批处理每次都是新进程，`add_object` / `assign_material` / `create_prefab` / `get_hierarchy` 等应显式传 `scene_path`。
-- 非 DSH 客户端除了 25 个工具，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）和 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
+- 非 DSH 客户端除了 27 个工具，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）和 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
 - 证据纪律：`game_task_update` 与 `game_gate_set` 传入的 `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）；工具回查 `jobs/<id>.json` 的 `status/exit_code`、日志非空、本任务测试 XML 与测试数，并与 evidence 文本中的 `7/7 通过`、`passed=7`、`failed=0` 等声明比对，对不上就拒绝。
 - 运行模式策略：`project.json` 记录 `mode_policy: "user_only"`；`game_project_update` 不暴露 `mode`，代理调用会被 `MODE_USER_ONLY` 拒绝；只有用户终端 `game-harness mode guided|free` 能切换。
 - 后台任务：启动时先原子抢锁（Unity 锁键为 `unity:<abs project path>`），同一工程已有活跃任务时抛 `JOB_LOCKED`；每个 job 由独立监管进程写状态，含 `pid`/`timeout_ms`/`test_results_path`/`tests` 快照；超时标 `timed_out`，取消标 `cancelled`，都会终止进程树并释放锁。CLI 启动任务后立即返回，不会因后台子进程阻塞。
 - 构建脚本自举：`unity_build_windows` 缺少 `GameHarness.EditorTools.BuildGame.BuildWindows` 时，会自动安装通用 `Assets/GameHarness/Editor/BuildGame.cs`；已有同名类但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`。场景选择优先 `EditorBuildSettings` 中启用且存在的场景，否则按路径使用 `Assets` 下全部场景，都没有才创建占位场景；默认输出 `Builds/Windows/GameHarness.exe`（`GAME_HARNESS_BUILD_DIR` 可覆盖目录）。
+
+## V0.7.5：可选 Sculta 硬表面低模工具
+
+- **定位**：`Sculta`（`wrong-nebula/sculta`，npm `sculta-3d`）是面向 AI 的声明式 3D 硬表面/B-rep 建模工具，适合在没有 Blender/外部素材时补参数化箱体、齿轮、管道、模块件等低模；不做有机雕刻、角色绑定、动画、着色器节点或贴图绘制。
+- **可选、不捆绑**：Sculta 为 **GPL-3.0-or-later**，Game Harness 为 MIT。本项目不把其源码/二进制加入仓库、安装包或 `package.json` 依赖，只调用用户环境中的独立进程：优先 `SCULTA_BIN` / `sculta_bin` / PATH 中的原生二进制，否则回退 `npx -y sculta-3d@0.4.7`（首次需联网下载到 npm 缓存）。这是降低再分发/衍生作品风险的边界，**不是法律意见或自动免责**；商业再分发前请核对 GPL 义务。
+- **工具**：`game_sculta_status` 检查可用性；`game_sculta_generate` 生成 `SourceArt/Sculta/<name>.{sculta,obj,png,sculta-report.json}`（可选 GLB），默认复制 OBJ 到 `UnityProject/Assets/Art/Sculta/<name>.obj`。CLI：`node bin/game-harness.mjs sculta status|generate...`（示例见 `docs/ART_PIPELINE.md` 路线 E）。
+- **实测要点**：Windows Node 22.23.2 + `npx sculta-3d@0.4.7` 正常；箱子 24 顶点/26 面/44 三角、`watertight=true`；Unity 6000.7.1f1 原生识别 `.obj`（`.glb` 默认被标为 `other`，需 glTFast）；`add_object` 可直接引用 `.obj`，`rotation: [-90,0,0]` 把 Z-up 立成 Y-up，`add_collider: true` 生成 MeshCollider；OBJ 导出即使加 `unwrap()`/`smooth()` 也不含 UV/法线（`vt=0, vn=0`），只适合纯色/低模占位。`--pivot base` 在 0.4.7 未改变 OBJ 包围盒，脚本用 `align(z, min, 0)` 实测贴地有效。
+- **验证**：Node 47/47（新增 Sculta 检测/npx 固定版本、生成管线、CLI、许可边界与失败清理测试）；仓库外探针 `sculta-integration-workspace` 跑通 `sculta status → sculta Crate → art-inspect 识别 Assets/Art/Sculta/Crate.obj → add_object`（`job-mxyt35q0-1058`）→ `get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`）。详见 `docs/ART_PIPELINE.md` 与 `docs/OPEN_SOURCE_REFERENCES.md`。
 
 ## V0.7.4：数据驱动内容与可选上下文导出
 
@@ -70,12 +81,12 @@
 两份专题文档与一份调研：
 
 - `docs/REFERENCE_STUDY.md`：REA 能分析什么（Unity 源码/Mono 构建/JS 应用/APK 只读清点）、合规边界、报告怎么变成行为规格与验收用例、自建 RollBall 构建与 3 个 APK 样本验证结果；
-- `docs/ART_PIPELINE.md`：用户导入之外的路线（程序化低模、免费 CC0 素材包、Blender 脚本/AI 辅助）以及各类资源（模型/贴图/动画/音效/UI/特效）的替代方案与导入规格；
+- `docs/ART_PIPELINE.md`：用户导入之外的路线（程序化低模、免费 CC0 素材包、Blender 脚本/AI 辅助、可选 Sculta 硬表面低模）以及各类资源（模型/贴图/动画/音效/UI/特效）的替代方案与导入规格；
 - `docs/OPEN_SOURCE_REFERENCES.md`：awesome-unity、Mindustry、jynew 三个参考源的许可边界、可借鉴结构与下一阶段建议。
 
 **REA 参考拆解**要点：Unity 编辑器构建的托管 DLL（`*_Data/Managed/Assembly-CSharp*.dll`）可直接由 `rea-dotnet-static` 读取类型/方法/字段/IL 锚点与调用边；APK 走零依赖只读清点，给出包信息、引擎与后端、程序集名称线索和资源体积，不反编译/不脱壳/不提取资源；报告用 9 条“拆解清单”引导写 `BEHAVIOR_SPEC.md` 与 `ACCEPTANCE_CASES.md`。**不做破解、去 DRM、绕过付费/会员/广告/授权或解密商业资源包**，只分析你拥有或获授权的对象。
 
-**3D 美术**要点：`create_procedural_mesh` 在 Unity 编辑器内直接生成 `ramp / stairs / arch / column / disc / rock` 六种低模（每面独立顶点、硬边、y=0 贴地）；`add_object(mesh_path, add_collider)` 直接把网格放进场景。需要更精细美术时走 `ArtIncoming/` → `game_art_inspect` → `Assets/Art/...`，或 Blender 脚本（本机当前未安装 Blender，需要用户安装）。
+**3D 美术**要点：`create_procedural_mesh` 在 Unity 编辑器内直接生成 `ramp / stairs / arch / column / disc / rock` 六种低模（每面独立顶点、硬边、y=0 贴地）；`add_object(mesh_path, add_collider)` 直接把网格放进场景。需要更精细美术时走 `ArtIncoming/` → `game_art_inspect` → `Assets/Art/...`，或 Blender 脚本（本机当前未安装 Blender，需要用户安装），硬表面低模还可选用外部 Sculta（`game_sculta_generate`，不随仓库分发）。
 
 ## 示例切片：GridRun（格子肉鸽）
 
@@ -126,6 +137,8 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | `editor <action> --json '<args>'` | 运行 Unity Editor 桥动作并返回结构化结果（含 `create_procedural_mesh`） |
 | `diagnose [jobId]` | 结构化诊断最近或指定 job 的编译/测试/构建错误；缺本任务 XML 标未验证 |
 | `art-inspect [--incoming-dir ArtIncoming]` | 检查美术资产、程序化网格、导入队列与素材台账，给出可用美术路线 |
+| `sculta status [--check-version]` | 检查可选 Sculta 外部工具是否可用（不安装）与推荐下载/许可说明 |
+| `sculta <name> --script-file <file> [--glb] [--no-import]` | 用可选 Sculta 生成硬表面低模 OBJ/预览/源脚本；默认复制 OBJ 到 `Assets/Art/Sculta/` |
 | `reference-study <参考对象> --authorized [--output-dir <目录>]` | 用 REA/静态扫描拆解参考 Unity 工程、Unity Mono 构建、JS 应用或 `.apk`（APK 只读清点），生成 `REFERENCE_STUDY.md` 与 `study.json` |
 | `mode <guided|free>` | 仅用户：切换项目运行模式并刷新 `AGENTS.md` 规则 |
 | `cancel <jobId>` | 取消运行中的后台任务、终止进程树并释放启动锁 |
@@ -144,6 +157,10 @@ node bin/game-harness.mjs reference-study "C:\Refs\sample.apk" --authorized --ou
 
 ```powershell
 node bin/game-harness.mjs art-inspect --workspace examples/probes/art-pipeline
+
+# 可选 Sculta 硬表面低模（不随 Game Harness 分发；可用原生二进制或 npx 按需运行）
+node bin/game-harness.mjs sculta status --workspace <workspace> --check-version
+node bin/game-harness.mjs sculta Crate --workspace <workspace> --script-file crate.sculta
 ```
 
 常用命令：
@@ -177,7 +194,7 @@ npx -y @deepseek-ai/dsh plugin --profile web add "C:\Users\admin\Documents\game-
 npx -y @deepseek-ai/dsh web
 ```
 
-启动后会话中有 25 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
+启动后会话中有 27 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
 
 ## 两种运行模式：不限制强 AI 的上限
 
@@ -193,7 +210,7 @@ npx -y @deepseek-ai/dsh web
 - `game_job_wait` 让 MCP/CLI 一次拿到最终状态与日志尾部；
 - 核心逻辑不依赖 DSH，MCP 让更多 AI 客户端可接入；后续可再加 GUI 安装包或桌面壳，而不动核心。
 
-## 工具（25 个，DSH / MCP / CLI 共用）
+## 工具（27 个，DSH / MCP / CLI 共用）
 
 | 工具 | 作用 |
 | --- | --- |
@@ -208,6 +225,8 @@ npx -y @deepseek-ai/dsh web
 | `game_art_inspect` | 美术资产与导入队列检查：模型/程序化网格/贴图尺寸/音频/材质/台账/路线建议 |
 | `game_content_validate` | 校验 `grid-content.json`（字段/范围/引用/楼层覆盖/容量/升级池），与 schema、C# 解析及 Node 校验同源（第 24 个工具） |
 | `game_context_export` | 可选导出 `.game-harness/context/project-context.json/.md` 紧凑项目上下文包；`write: false` 只返回 Markdown（第 25 个工具） |
+| `game_sculta_status` | 检查可选 Sculta（GPL-3.0-or-later 外部工具）是否可用：原生二进制优先，否则提示 npx 固定版本；不安装、不捆绑（第 26 个工具） |
+| `game_sculta_generate` | 调用独立进程 Sculta 生成硬表面低模 OBJ/PNG/源脚本/诊断 JSON；校验水密并默认复制 OBJ 到 `Assets/Art/Sculta/`（第 27 个工具） |
 | `game_reference_study` | REA 参考拆解：Unity 源码工程 / Unity Mono 构建 / JS 应用，输出报告与证据（需 `authorized: true`） |
 | `game_rea_analyze_reference` | 对有权分析的本地 JS 应用生成 REA 证据摘要（`evidence.json` / `rea-summary.md`） |
 | `game_task_create` / `game_task_update` / `game_task_list` | 任务板；`done` 的 evidence 必须带真实 job id 并通过回查，free 模式同样要求 |
@@ -222,7 +241,7 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 44 个单元测试
+npm test                 # 47 个单元测试
 npm run check            # 语法检查
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
@@ -235,7 +254,7 @@ game-harness/
 ├─ index.mjs                 ← DSH 插件薄适配器
 ├─ bin/game-harness.mjs      ← 软件版 CLI + MCP 入口
 ├─ lib/
-│  ├─ tools.mjs              ← 25 个工具的唯一定义（DSH/MCP/CLI 共用）
+│  ├─ tools.mjs              ← 27 个工具的唯一定义（DSH/MCP/CLI 共用）
 │  ├─ mcp.mjs                ← 零依赖 MCP stdio 服务器（tools + resources + prompts）
 │  ├─ harness.mjs            ← 项目/任务/阶段门/模式/试玩账本与证据准入
 │  ├─ evidence.mjs           ← evidence 回查 jobs/*.json、日志与测试数声明比对
@@ -247,6 +266,7 @@ game-harness/
 │  ├─ unity-parsers.mjs      ← 纯 Unity 日志 / NUnit XML 解析与通过判定
 │  ├─ unity-diagnostics.mjs  ← 按 job 隔离的 Unity 诊断与 ok/未验证判定
 │  ├─ assets.mjs             ← 美术资产检查（模型/贴图/程序化网格/导入队列/路线建议）
+│  ├─ sculta.mjs             ← 可选 Sculta 外部进程适配器（检测/生成/校验；不捆绑 GPL 代码）
 │  ├─ reference.mjs          ← REA 参考拆解（Unity 源码/构建、JS 应用、报告渲染）
 │  ├─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
 │  ├─ content.mjs            ← grid-content.json schema 约束校验（镜像 C# GridContent.Parse）
@@ -264,16 +284,17 @@ game-harness/
 ├─ docs/PLAN.md              ← 路线与验收
 ├─ docs/CROSS_PROJECT_VALIDATION.md ← 跨项目与自建样本验证、外部对象来源及失败边界
 ├─ docs/REFERENCE_STUDY.md   ← REA 参考拆解指南与合规边界
-├─ docs/ART_PIPELINE.md      ← 3D 美术与资源管线（程序化/导入/CC0/Blender）
+├─ docs/ART_PIPELINE.md      ← 3D 美术与资源管线（程序化/导入/CC0/Blender/Sculta）
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流、证据与任务纪律
-└─ tests/harness.test.mjs    ← 44 个单元测试
+└─ tests/harness.test.mjs    ← 47 个单元测试
 ```
 
 ## 许可与边界
 
 - 本项目 MIT；DSH 为 MIT；Unity 为权利人商标，本包不分发引擎或游戏素材；Unreal 不在当前支持范围。
+- Sculta 为外部可选工具，许可证 **GPL-3.0-or-later**；本包不捆绑、不复制、不修改其源码或二进制，不把它列为 npm 依赖；只通过独立进程调用用户环境中的 `sculta` 或 `npx -y sculta-3d@0.4.7`。选择“推荐下载 + 外部调用”可降低再分发/衍生作品风险，但不是法律意见或自动免责；商业发布前请自行核对 GPL 义务。
 - 只分析/使用你拥有或明确获授权的参考程序；REA 只用于静态证据、行为规格与验收用例，不复制源码或素材。
 - 当前参考拆解覆盖 Unity 源码工程、Unity Mono 构建（REA 读取托管 DLL 元数据）、JS 应用及 Android APK 只读静态清点；Windows IL2CPP 构建只做文件清点，不脱壳、不反编译、不提供商业游戏加密资源包解密/解包。
 - 不做绕过付费墙、会员、广告、授权校验、DRM 或模型越狱的组件；个人免费版引擎的收益门槛与商用条款以官网当前条款为准。

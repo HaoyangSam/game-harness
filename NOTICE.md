@@ -13,3 +13,7 @@ or Unity Technologies.
   under the user's own license. Other product names are trademarks of their
   respective owners.
 - No third-party game assets, code, or reverse-engineered content are bundled.
+- Optional external tool Sculta (https://github.com/wrong-nebula/sculta) is
+  licensed GPL-3.0-or-later and is NOT bundled. Game Harness only detects a
+  user-installed `sculta` binary or invokes `npx -y sculta-3d@0.4.7` as a
+  separate process; generated files are written to the user's workspace.
