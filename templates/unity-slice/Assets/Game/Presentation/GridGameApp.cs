@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using GameHarness.Game;
+using GameHarness.MetaSave;
 using UnityEngine;
 
 namespace GameHarness.Presentation
@@ -30,14 +32,48 @@ namespace GameHarness.Presentation
         private GUIStyle _hudStyle;
         private GUIStyle _labelStyle;
         private GUIStyle _smallStyle;
+        private GUIStyle _rosterStyle;
         private GUIStyle _cellStyle;
         private GUIStyle _buttonStyle;
         private GUIStyle _upgradeStyle;
         private GUIStyle _bigTitleStyle;
+        private GUIStyle _floatStyle;
+
+        private struct EnemySnapshot
+        {
+            public EnemyState Enemy;
+            public int X;
+            public int Y;
+            public int Hp;
+        }
+
+        private struct FloatText
+        {
+            public string Text;
+            public Vector2 Position;
+            public Color Color;
+            public float Start;
+            public float Duration;
+        }
+
+        private readonly List<FloatText> _floatTexts = new List<FloatText>();
+        private float _shakeUntil;
+        private float _hurtFlashUntil;
+        private float _enemyFlashUntil;
+        private int _enemyFlashX = -1;
+        private int _enemyFlashY = -1;
+        private MetaRecord _meta;
+        private string _metaPath;
+        private bool _runRecorded;
+        private bool _newBestFloor;
+        private bool _newBestKills;
+        private bool _newBestWinSteps;
 
         private void Awake()
         {
             _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 18);
+            _metaPath = MetaProgressStore.DefaultPath(Application.persistentDataPath, "gridrun-meta.txt");
+            _meta = MetaProgressStore.LoadOrCreate(_metaPath);
             Restart();
         }
 
@@ -67,11 +103,28 @@ namespace GameHarness.Presentation
             _run = new GridRun(seed);
             _toast = "";
             _toastUntil = 0f;
+            _floatTexts.Clear();
+            _shakeUntil = 0f;
+            _hurtFlashUntil = 0f;
+            _enemyFlashUntil = 0f;
+            _enemyFlashX = -1;
+            _enemyFlashY = -1;
+            _runRecorded = false;
+            _newBestFloor = false;
+            _newBestKills = false;
+            _newBestWinSteps = false;
         }
 
         private void Update()
         {
             if (_run == null) return;
+
+            float now = Time.unscaledTime;
+            for (int i = _floatTexts.Count - 1; i >= 0; i--)
+            {
+                if (now - _floatTexts[i].Start > _floatTexts[i].Duration) _floatTexts.RemoveAt(i);
+            }
+            RecordRunIfFinished();
 
             if (Input.GetKeyDown(KeyCode.R))
             {
@@ -93,20 +146,132 @@ namespace GameHarness.Presentation
             else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) DoMove(Direction.Down);
             else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) DoMove(Direction.Left);
             else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) DoMove(Direction.Right);
-            else if (Input.GetKeyDown(KeyCode.Space)) _run.Wait();
+            else if (Input.GetKeyDown(KeyCode.Space)) DoWait();
         }
 
         private void DoMove(Direction direction)
         {
             if (_run.IsOver || _run.AwaitingUpgrade) return;
-            _run.Move(direction);
+            RunTrackedAction(() => _run.Move(direction));
+        }
+
+        private void DoWait()
+        {
+            if (_run.IsOver || _run.AwaitingUpgrade) return;
+            RunTrackedAction(() => _run.Wait());
         }
 
         private void ChooseUpgrade(int index)
         {
             if (_run == null || !_run.AwaitingUpgrade) return;
             if (index < 0 || index >= _run.Offered.Count) return;
-            _run.ChooseUpgrade(index);
+            UpgradeOption chosen = _run.ChooseUpgrade(index);
+            _toast = $"获得强化：{chosen.Name}";
+            _toastUntil = Time.unscaledTime + 2.2f;
+        }
+
+        private List<EnemySnapshot> CaptureEnemies()
+        {
+            var snapshot = new List<EnemySnapshot>(_run.Enemies.Count);
+            for (int i = 0; i < _run.Enemies.Count; i++)
+            {
+                EnemyState enemy = _run.Enemies[i];
+                snapshot.Add(new EnemySnapshot { Enemy = enemy, X = enemy.X, Y = enemy.Y, Hp = enemy.Hp });
+            }
+            return snapshot;
+        }
+
+        /// <summary>
+        /// Runs one rules action and turns state deltas into presentation feedback:
+        /// damage numbers, hit flashes, subtle screen shake, and an exit-unlocked toast.
+        /// </summary>
+        private void RunTrackedAction(Func<bool> action)
+        {
+            int hpBefore = _run.Hp;
+            int enemiesBefore = _run.Enemies.Count;
+            List<EnemySnapshot> before = CaptureEnemies();
+            bool changed = action();
+            if (!changed) return;
+
+            float now = Time.unscaledTime;
+            for (int i = 0; i < before.Count; i++)
+            {
+                EnemySnapshot old = before[i];
+                int newHp = 0;
+                bool stillAlive = false;
+                for (int j = 0; j < _run.Enemies.Count; j++)
+                {
+                    EnemyState current = _run.Enemies[j];
+                    if (ReferenceEquals(current, old.Enemy))
+                    {
+                        newHp = current.Hp;
+                        stillAlive = true;
+                        break;
+                    }
+                }
+                if (newHp < old.Hp)
+                {
+                    int damage = old.Hp - newHp;
+                    AddFloatText($"-{damage}", CellCenter(old.X, old.Y), new Color(1f, 0.86f, 0.35f));
+                    _enemyFlashX = old.X;
+                    _enemyFlashY = old.Y;
+                    _enemyFlashUntil = now + 0.18f;
+                }
+                if (!stillAlive)
+                {
+                    // Enemy died: leave the flash on its last cell for a beat.
+                    _enemyFlashX = old.X;
+                    _enemyFlashY = old.Y;
+                    _enemyFlashUntil = now + 0.18f;
+                }
+            }
+
+            if (_run.Hp < hpBefore)
+            {
+                int damage = hpBefore - _run.Hp;
+                AddFloatText($"-{damage}", CellCenter(_run.Player.X, _run.Player.Y), new Color(1f, 0.36f, 0.32f));
+                _hurtFlashUntil = now + 0.25f;
+                _shakeUntil = now + 0.20f;
+            }
+
+            if (enemiesBefore > 0 && _run.Enemies.Count == 0 && !_run.AwaitingUpgrade && !_run.IsOver)
+            {
+                _toast = "敌人已清空，出口已开启！";
+                _toastUntil = now + 2.5f;
+            }
+
+            RecordRunIfFinished();
+        }
+
+        private void RecordRunIfFinished()
+        {
+            if (_run == null || !_run.IsOver || _runRecorded) return;
+            _runRecorded = true;
+
+            _newBestFloor = _run.Floor > _meta.BestFloor;
+            _newBestKills = _run.Kills > _meta.BestKills;
+            _newBestWinSteps = _run.Victory && (_meta.BestWinSteps <= 0 || _run.Steps < _meta.BestWinSteps);
+            _meta.RecordRun(_run.Victory, _run.Floor, _run.Kills, _run.Steps);
+            try
+            {
+                MetaProgressStore.Save(_metaPath, _meta);
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning($"[GameHarness] meta-save-failed path={_metaPath} {error.Message}");
+            }
+        }
+
+        private void AddFloatText(string text, Vector2 position, Color color)
+        {
+            _floatTexts.Add(new FloatText
+            {
+                Text = text,
+                Position = position,
+                Color = color,
+                Start = Time.unscaledTime,
+                Duration = 0.85f,
+            });
         }
 
         private void OnCellClicked(int x, int y)
@@ -139,8 +304,13 @@ namespace GameHarness.Presentation
             _labelStyle.wordWrap = true;
             _smallStyle = NewLabelStyle(font, 15, FontStyle.Normal, new Color(0.82f, 0.87f, 0.95f));
             _smallStyle.wordWrap = false;
+            _rosterStyle = NewLabelStyle(font, 15, FontStyle.Normal, new Color(0.86f, 0.90f, 0.97f));
+            _rosterStyle.wordWrap = true;
+            _rosterStyle.alignment = TextAnchor.UpperLeft;
             _bigTitleStyle = NewLabelStyle(font, 42, FontStyle.Bold, Color.white);
             _bigTitleStyle.alignment = TextAnchor.MiddleCenter;
+            _floatStyle = NewLabelStyle(font, 24, FontStyle.Bold, Color.white);
+            _floatStyle.alignment = TextAnchor.MiddleCenter;
 
             _cellStyle = NewButtonStyle(font, 17, FontStyle.Bold, TextAnchor.MiddleCenter);
             _cellStyle.wordWrap = true;
@@ -207,12 +377,21 @@ namespace GameHarness.Presentation
             if (scale <= 0f) scale = 1f;
             float offsetX = (Screen.width - VirtualWidth * scale) * 0.5f;
             float offsetY = (Screen.height - VirtualHeight * scale) * 0.5f;
+            float now = Time.unscaledTime;
+            if (now < _shakeUntil)
+            {
+                float strength = Mathf.Clamp01((_shakeUntil - now) / 0.20f);
+                offsetX += Mathf.Sin(now * 95f) * 5f * strength;
+                offsetY += Mathf.Cos(now * 110f) * 3f * strength;
+            }
             Matrix4x4 previousMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(offsetX, offsetY, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
 
             DrawBackground();
             DrawHeader();
             DrawGrid();
+            DrawStatusFeedback();
+            DrawFloatTexts();
             DrawSidePanel();
             DrawFooter();
 
@@ -236,6 +415,23 @@ namespace GameHarness.Presentation
                 $"第 {_run.Floor} / {_run.MaxFloor} 层  ·  清空敌人后走到出口  ·  种子 #{_run.Seed}", _subtitleStyle);
         }
 
+        private Rect CellRect(int x, int y)
+        {
+            // Screen y grows downward; grid y grows upward so Up = row toward the top.
+            int rowFromTop = _run.Height - 1 - y;
+            return new Rect(
+                GridLeft + x * (CellSize + CellGap),
+                GridTop + rowFromTop * (CellSize + CellGap),
+                CellSize,
+                CellSize);
+        }
+
+        private Vector2 CellCenter(int x, int y)
+        {
+            Rect rect = CellRect(x, y);
+            return new Vector2(rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f);
+        }
+
         private void DrawGrid()
         {
             bool interactive = !_run.IsOver && !_run.AwaitingUpgrade;
@@ -243,13 +439,7 @@ namespace GameHarness.Presentation
             {
                 for (int x = 0; x < _run.Width; x++)
                 {
-                    // Screen y grows downward; grid y grows upward so Up = row toward the top.
-                    int rowFromTop = _run.Height - 1 - y;
-                    var rect = new Rect(
-                        GridLeft + x * (CellSize + CellGap),
-                        GridTop + rowFromTop * (CellSize + CellGap),
-                        CellSize,
-                        CellSize);
+                    Rect rect = CellRect(x, y);
 
                     Color color;
                     string text;
@@ -303,14 +493,63 @@ namespace GameHarness.Presentation
             }
 
             // Wait button under the grid.
-            DrawActionButton(new Rect(GridLeft, 646f, 250f, 44f), "等待一回合 (Space)", new Color(0.22f, 0.30f, 0.46f), () =>
-            {
-                if (!_run.IsOver && !_run.AwaitingUpgrade) _run.Wait();
-            });
+            DrawActionButton(new Rect(GridLeft, 646f, 250f, 44f), "等待一回合 (Space)", new Color(0.22f, 0.30f, 0.46f), DoWait);
 
             if (!string.IsNullOrEmpty(_toast) && Time.unscaledTime < _toastUntil)
             {
+                Color previous = GUI.color;
+                GUI.color = new Color(1f, 0.88f, 0.55f, 1f);
                 GUI.Label(new Rect(GridLeft, 614f, 540f, 24f), _toast, _subtitleStyle);
+                GUI.color = previous;
+            }
+        }
+
+        private static void DrawBorder(Rect rect, Color color, float thickness)
+        {
+            DrawRect(new Rect(rect.x, rect.y, rect.width, thickness), color);
+            DrawRect(new Rect(rect.x, rect.yMax - thickness, rect.width, thickness), color);
+            DrawRect(new Rect(rect.x, rect.y, thickness, rect.height), color);
+            DrawRect(new Rect(rect.xMax - thickness, rect.y, thickness, rect.height), color);
+        }
+
+        private void DrawStatusFeedback()
+        {
+            float now = Time.unscaledTime;
+            if (_run.Hp < _run.MaxHp * 0.25f && !_run.IsOver)
+            {
+                // Low-HP warning vignette.
+                float pulse = 0.10f + 0.05f * Mathf.Sin(now * 5f);
+                DrawRect(new Rect(0f, 0f, VirtualWidth, VirtualHeight), new Color(0.82f, 0.10f, 0.10f, pulse));
+            }
+
+            if (_enemyFlashX >= 0 && now < _enemyFlashUntil)
+            {
+                float alpha = Mathf.Clamp01((_enemyFlashUntil - now) / 0.18f) * 0.9f;
+                DrawBorder(CellRect(_enemyFlashX, _enemyFlashY), new Color(1f, 0.90f, 0.50f, alpha), 5f);
+            }
+
+            if (now < _hurtFlashUntil)
+            {
+                float alpha = Mathf.Clamp01((_hurtFlashUntil - now) / 0.25f) * 0.95f;
+                DrawBorder(CellRect(_run.Player.X, _run.Player.Y), new Color(1f, 0.28f, 0.24f, alpha), 6f);
+                DrawRect(new Rect(0f, 0f, VirtualWidth, VirtualHeight), new Color(0.85f, 0.06f, 0.05f, alpha * 0.08f));
+            }
+        }
+
+        private void DrawFloatTexts()
+        {
+            if (_floatTexts.Count == 0) return;
+            float now = Time.unscaledTime;
+            for (int i = 0; i < _floatTexts.Count; i++)
+            {
+                FloatText item = _floatTexts[i];
+                float t = Mathf.Clamp01((now - item.Start) / item.Duration);
+                float alpha = 1f - t * t;
+                float y = item.Position.y - 14f - t * 34f;
+                Color previous = GUI.color;
+                GUI.color = new Color(item.Color.r, item.Color.g, item.Color.b, alpha);
+                GUI.Label(new Rect(item.Position.x - 70f, y, 140f, 30f), item.Text, _floatStyle);
+                GUI.color = previous;
             }
         }
 
@@ -335,14 +574,14 @@ namespace GameHarness.Presentation
             Color hpColor = hpRatio > 0.5f ? new Color(0.20f, 0.72f, 0.42f) : hpRatio > 0.25f ? new Color(0.88f, 0.66f, 0.18f) : new Color(0.84f, 0.27f, 0.25f);
             DrawRect(new Rect(barX, barY, barW * hpRatio, 14f), hpColor);
 
-            // Enemy roster.
-            GUI.Label(new Rect(left + 22f, top + 108f, width - 44f, 24f), BuildEnemySummary(), _labelStyle);
+            // Enemy roster: give wrapped summaries enough room so they never collide with the log title.
+            GUI.Label(new Rect(left + 22f, top + 108f, width - 44f, 66f), BuildEnemySummary(), _rosterStyle);
 
             // Log.
-            GUI.Label(new Rect(left + 22f, top + 146f, width - 44f, 24f), "行动日志", _subtitleStyle);
+            GUI.Label(new Rect(left + 22f, top + 184f, width - 44f, 24f), "行动日志", _subtitleStyle);
             int count = _run.Log.Count;
             int start = Mathf.Max(0, count - 9);
-            float logY = top + 176f;
+            float logY = top + 214f;
             for (int i = start; i < count; i++)
             {
                 GUI.Label(new Rect(left + 22f, logY, width - 44f, 22f), _run.Log[i], _smallStyle);
@@ -412,6 +651,16 @@ namespace GameHarness.Presentation
                 $"到达第 {_run.Floor} 层 · 击杀 {_run.Kills} · 步数 {_run.Steps}", _hudStyle);
             GUI.Label(new Rect(card.x + 40f, card.y + 150f, card.width - 80f, 26f),
                 $"种子 #{_run.Seed}（同种子可复现同一局）", _subtitleStyle);
+            string bestLine = $"历史最佳：第 {_meta.BestFloor} 层 · 最高击杀 {_meta.BestKills}";
+            if (_meta.BestWinSteps > 0) bestLine += $" · 最少通关步数 {_meta.BestWinSteps}";
+            GUI.Label(new Rect(card.x + 40f, card.y + 186f, card.width - 80f, 24f), bestLine, _subtitleStyle);
+            if (_newBestFloor || _newBestKills || _newBestWinSteps)
+            {
+                Color previous = GUI.color;
+                GUI.color = new Color(1f, 0.86f, 0.45f, 1f);
+                GUI.Label(new Rect(card.x + 40f, card.y + 212f, card.width - 80f, 24f), "新纪录！已保存到本地。", _labelStyle);
+                GUI.color = previous;
+            }
             DrawActionButton(new Rect(card.x + 110f, card.y + 242f, 260f, 58f),
                 win ? "再来一局 (R)" : "重新挑战 (R)", new Color(0.20f, 0.44f, 0.78f), Restart);
         }
@@ -429,12 +678,12 @@ namespace GameHarness.Presentation
         private string BuildEnemySummary()
         {
             if (_run.Enemies.Count == 0) return "本层敌人：已清空，出口已开启";
-            var sb = new StringBuilder("本层敌人：");
+            var sb = new StringBuilder("本层敌人（").Append(_run.Enemies.Count).Append("）：\n");
             for (int i = 0; i < _run.Enemies.Count; i++)
             {
-                if (i > 0) sb.Append("  |  ");
+                if (i > 0) sb.Append("  ·  ");
                 EnemyState enemy = _run.Enemies[i];
-                sb.Append(enemy.Name).Append(' ').Append(enemy.Hp).Append("HP/").Append(enemy.Attack).Append("ATK");
+                sb.Append(enemy.Name).Append(' ').Append(enemy.Hp).Append('/').Append(enemy.Attack);
             }
             return sb.ToString();
         }

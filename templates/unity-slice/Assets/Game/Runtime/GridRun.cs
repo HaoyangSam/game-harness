@@ -75,8 +75,9 @@ namespace GameHarness.Game
         public int AttackBonus { get; }
         public int MaxHpBonus { get; }
         public int HealOnKillBonus { get; }
+        public int HealNowBonus { get; }
 
-        public UpgradeOption(string id, string name, string description, int attackBonus, int maxHpBonus, int healOnKillBonus)
+        public UpgradeOption(string id, string name, string description, int attackBonus, int maxHpBonus, int healOnKillBonus, int healNowBonus = 0)
         {
             Id = id;
             Name = name;
@@ -84,6 +85,7 @@ namespace GameHarness.Game
             AttackBonus = attackBonus;
             MaxHpBonus = maxHpBonus;
             HealOnKillBonus = healOnKillBonus;
+            HealNowBonus = healNowBonus;
         }
     }
 
@@ -97,10 +99,11 @@ namespace GameHarness.Game
     {
         public const int DefaultWidth = 6;
         public const int DefaultHeight = 6;
-        public const int DefaultMaxFloor = 5;
+        public const int DefaultMaxFloor = 10;
         public const int DefaultStartHp = 20;
         public const int DefaultStartAttack = 3;
-        public const int FloorClearHeal = 3;
+        public const int FloorClearHeal = 4;
+        private const int MinMaxHp = 8;
         private const int MaxLogEntries = 10;
 
         private readonly Random _rng;
@@ -249,8 +252,23 @@ namespace GameHarness.Game
 
             UpgradeOption chosen = _offered[index];
             Attack += chosen.AttackBonus;
-            MaxHp += chosen.MaxHpBonus;
-            Hp = Math.Min(MaxHp, Hp + chosen.MaxHpBonus);
+
+            int previousMaxHp = MaxHp;
+            MaxHp = Math.Max(MinMaxHp, MaxHp + chosen.MaxHpBonus);
+            int maxHpGain = MaxHp - previousMaxHp;
+            if (maxHpGain > 0)
+            {
+                Hp = Math.Min(MaxHp, Hp + maxHpGain);
+            }
+            else if (chosen.MaxHpBonus < 0)
+            {
+                // A tradeoff that lowers max HP also clamps current HP.
+                Hp = Math.Min(Hp, MaxHp);
+            }
+            if (chosen.HealNowBonus > 0)
+            {
+                Hp = Math.Min(MaxHp, Hp + chosen.HealNowBonus);
+            }
             HealOnKill += chosen.HealOnKillBonus;
             AddLog($"选择升级：{chosen.Name}（{chosen.Description}）。");
 
@@ -356,19 +374,57 @@ namespace GameHarness.Game
             return null;
         }
 
+        /// <summary>Number of slimes spawned on a floor. Exposed for tests and future data-driven tuning.</summary>
+        public static int SlimeCountForFloor(int floor)
+        {
+            switch (floor)
+            {
+                case 1: return 2;
+                case 2: return 2;
+                case 3: return 1;
+                case 4: return 1;
+                case 5: return 2;
+                case 6: return 1;
+                case 7: return 2;
+                case 8: return 1;
+                case 9: return 2;
+                default: return 2;
+            }
+        }
+
+        /// <summary>Number of brutes spawned on a floor. Exposed for tests and future data-driven tuning.</summary>
+        public static int BruteCountForFloor(int floor)
+        {
+            switch (floor)
+            {
+                case 1: return 0;
+                case 2: return 1;
+                case 3: return 2;
+                case 4: return 2;
+                case 5: return 2;
+                case 6: return 2;
+                case 7: return 2;
+                case 8: return 3;
+                case 9: return 2;
+                default: return 3;
+            }
+        }
+
+        public static int EnemyHpForFloor(bool brute, int floor)
+        {
+            return brute ? 4 + floor : 2 + floor;
+        }
+
+        public static int EnemyAttackForFloor(bool brute, int floor)
+        {
+            return brute ? 2 + floor / 4 : 1 + floor / 5;
+        }
+
         private void SpawnFloorEnemies()
         {
             _enemies.Clear();
-            int slimes;
-            int brutes;
-            switch (Floor)
-            {
-                case 1: slimes = 2; brutes = 0; break;
-                case 2: slimes = 2; brutes = 1; break;
-                case 3: slimes = 1; brutes = 2; break;
-                case 4: slimes = 1; brutes = 2; break;
-                default: slimes = 2; brutes = 2; break;
-            }
+            int slimes = SlimeCountForFloor(Floor);
+            int brutes = BruteCountForFloor(Floor);
 
             int total = slimes + brutes;
             var strict = new List<GridPos>();
@@ -391,8 +447,8 @@ namespace GameHarness.Game
             {
                 bool isBrute = i >= slimes;
                 string name = isBrute ? "重甲兽" : "史莱姆";
-                int hp = isBrute ? 4 + Floor : 2 + Floor;
-                int attack = isBrute ? 2 : 1;
+                int hp = EnemyHpForFloor(isBrute, Floor);
+                int attack = EnemyAttackForFloor(isBrute, Floor);
                 _enemies.Add(new EnemyState(new EnemySpec(name, pool[i].X, pool[i].Y, hp, attack)));
             }
         }
@@ -401,11 +457,11 @@ namespace GameHarness.Game
         {
             var pool = new List<UpgradeOption>
             {
-                new UpgradeOption("sharp-edge", "锋利边缘", "+1 攻击", 1, 0, 0),
-                new UpgradeOption("heavy-strike", "重击", "+2 攻击", 2, 0, 0),
-                new UpgradeOption("iron-skin", "铁皮身躯", "+4 最大生命并回复 4", 0, 4, 0),
-                new UpgradeOption("deep-breath", "深呼吸", "+6 最大生命并回复 6", 0, 6, 0),
-                new UpgradeOption("battle-rhythm", "战斗节奏", "+1 攻击，+2 最大生命", 1, 2, 0),
+                new UpgradeOption("sharp-edge", "锋利边缘", "+2 攻击", 2, 0, 0),
+                new UpgradeOption("heavy-strike", "重击", "+3 攻击，-3 最大生命", 3, -3, 0),
+                new UpgradeOption("iron-skin", "铁皮身躯", "+5 最大生命并回复 5", 0, 5, 0),
+                new UpgradeOption("deep-breath", "深呼吸", "立刻回复 12 点生命", 0, 0, 0, 12),
+                new UpgradeOption("battle-rhythm", "战斗节奏", "+1 攻击，+3 最大生命", 1, 3, 0),
                 new UpgradeOption("devour", "吞噬", "每次击杀回复 2 生命", 0, 0, 2),
             };
             Shuffle(pool);

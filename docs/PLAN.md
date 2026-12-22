@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.4 更新）
+# Game Harness 项目方案（V0.5 更新）
 
 > 目标：让个人开发者用 AI 在 Unity 里完成**可验证**的开发循环，先做出一款“美术轻、玩法重”的 10–15 分钟垂直切片，再决定是否扩展。对强 AI 不设能力上限：工具是可选的执行器与证据账本。
 
@@ -27,16 +27,22 @@
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
-  - `GridRun` 规则核心扩展为 6×6 × 5 层、两种敌人、撞敌攻击、敌人追击/攻击、清敌开出口、三选一升级、层间回复、胜负与确定性种子；
+  - `GridRun` 规则核心扩展为 6×6 × 5 层、两种敌人、撞敌攻击、敌人追击/攻击、清敌开出口、三选一升级、层间回复、胜负与确定性种子；V0.5 已扩为 10 层并重平衡；
   - 新增 `Game.Presentation` 占位 UI（IMGUI，1280×720 虚拟画布，网格/血条/敌人摘要/日志/升级与胜负遮罩/键盘鼠标输入/重开）；
   - 真实 `unity_editmode_tests` **11/11 通过**，Windows 构建通过；
   - 构建产物 `GameHarness.exe -batchmode -nographics -gh-smoke` 退出码 0，日志输出 `[GameHarness] smoke-ok`；窗口模式实机截图确认 UI 渲染正常；
   - `templates/unity-slice` 已同步 V0.3，新目录从零 `init → scaffold → unity_editmode_tests` 通过 11/11。
 - **试玩与多项目能力验证（2026-12-21）**：
-  - GridRun 实机通关种子 `#515902`（第 5 层胜利，HP 20/22，15 击杀，50 步，约 3–4 分钟），记录 fun 2/5；问题：右栏摘要换行压住日志标题、单局偏短、加攻升级最优、反馈偏平（待修）；
+  - GridRun V0.3 实机通关种子 `#515902`（第 5 层胜利，HP 20/22，15 击杀，50 步，约 3–4 分钟），记录 fun 2/5；V0.5 实机通关 `#17518`（10 层，HP 13/35，35 击杀，100 步，约 10–12 分钟），fun 3.5/5；
   - RollBall 3D 探针 `examples/probes/roll-ball`：EditMode 7/7、Windows 构建、`-rb-smoke`、窗口渲染/移动/失败遮罩验证；已抽象为 `templates/rollball-3d`，从零脚手架复验 7/7 + 构建 + smoke 通过；
   - REA 6.0.0 参考分析探针 `examples/probes/reference-js`：证据摘要 → `BEHAVIOR_SPEC.md` → 11 条验收用例全部通过；已整合 `lib/rea.mjs`、工具 `game_rea_analyze_reference` 与 CLI `rea-analyze`；
   - 跨项目验证结论与未完成项见 `docs/CAPABILITY_MATRIX.md`。
+- **V0.5 已验证部分（2026-12-22）**：
+  - GridRun 按试玩反馈修复：右栏敌人摘要固定多行区域（5 敌不重叠日志标题）、扩至 10 层/35 敌、重做升级取舍与敌人成长、层间回复 4 HP；
+  - 战斗反馈：伤害飘字、受击/击杀描边闪烁、轻微震屏、低血警示/陷阱、清场提示；结算显示历史最佳与本地新纪录；
+  - 新探针 `examples/probes/meta-save`：纯 C# `MetaProgress` 规则 + 原子文件存档 + 损坏降级，EditMode 10/10、Windows 构建、`-meta-smoke` 退出 0（`runs=2 wins=1 bestFloor=10 ...`）；已验证后整合进 GridRun 与 `templates/unity-slice`；
+  - GridRun EditMode **19/19**、Windows 构建、`-gh-smoke` 通过；实机通关种子 `#17518`（10 层，HP 13/35、35 击杀、100 步、约 10–12 分钟），写入第 2 条试玩记录 fun 3.5/5；并通过等待战败验证结算历史最佳 + `gridrun-meta.txt` 写入；
+  - 模板源码核对：`templates/unity-slice` 与 `examples/first-slice` 12 个源码文件 hash 一致。
 
 ## 4. 路线
 
@@ -54,7 +60,18 @@
 - [x] 关卡/内容数据化，EditMode 测试覆盖规则层（11/11）
 - [x] 产出 Windows 可执行构建并通过 `-gh-smoke` 冒烟测试
 - [x] 同步 `templates/unity-slice` 并从零目录验证
-- [ ] 至少 5 次真实试玩记录（`docs/qa/PLAYTESTS.md`），按反馈调整 10–15 分钟节奏与难度（当前 1/5；待修 UI 重叠、时长、升级平衡与反馈）
+- [ ] 至少 5 次真实试玩记录（`docs/qa/PLAYTESTS.md`），按反馈继续调整节奏、难度与表现（当前 2/5）
+
+### V0.5 — 试玩闭环调优与本地存档（已完成本轮）
+
+- [x] 修复敌人摘要/日志标题重叠，5 敌布局验证
+- [x] 10 层/35 敌节奏、升级取舍与敌人成长重平衡（含一次实机暴露的过陡初版回修）
+- [x] 伤害飘字、受击/击杀描边、震屏、低血警示、清场提示
+- [x] `meta-save` 独立探针（EditMode 10/10、`-meta-smoke`）→ 整合 `MetaProgress` 到 GridRun 结算与模板
+- [x] GridRun EditMode 19/19、构建、`-gh-smoke`、第 2 条实机试玩记录（fun 3.5/5）
+- [ ] 音效/动画与更醒目的命中反馈（待真人确认手感）
+- [ ] 层/敌人/升级内容数据化（当前仍在 GridRun.cs 中）
+- [ ] 把试玩记录补到 5 条并继续打磨 10–15 分钟体验
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 
@@ -62,7 +79,8 @@
 - [x] REA 6.0.0 参考 JS 分析适配器：授权确认、输出隔离、证据摘要、CLI/MCP/DSH 三入口共用
 - [x] REA 探针闭环：`BEHAVIOR_SPEC.md` + 11 条验收用例通过
 - [x] 跨项目能力验证矩阵 `docs/CAPABILITY_MATRIX.md`
-- [ ] 把试玩反馈修进 GridRun，并增加真实试玩记录
+- [x] 把第一轮试玩反馈修进 GridRun（UI/时长/升级取舍/反馈）并增加试玩记录（2/5）
+- [x] 新探针验证本地最佳记录/存档并整合进 GridRun 模板
 - [ ] 把 CLI/MCP 包成可双击/可安装的软件版（先做本地 Web 控制台或 Tauri 壳，核心不动）
 - [ ] 一键生成 DSH / Claude / Cursor / Codex 等客户端的 MCP 配置
 - [ ] 发布 npm 包与 GitHub Release

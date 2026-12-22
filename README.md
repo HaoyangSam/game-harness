@@ -10,7 +10,7 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.4 多模板 + REA 证据闭环（开发中）
+## 当前状态：V0.5 GridRun 调优 + 本地存档能力（2026-12-22）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
@@ -20,10 +20,11 @@
 | 软件版 CLI | 已完成：`doctor / init / status / scaffold / rea-analyze / tool / preset / wait / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成并测试：`initialize` / `tools/list` / `tools/call` |
 | DSH 插件 | 已完成；临时 DSH 0.3.0-rc.4 profile 启动 Web 无插件加载错误；注册 17 个 `game_*` 工具 |
-| GridRun 真实工程 | `examples/first-slice/UnityProject`：EditMode **11/11**、Windows 构建、`-gh-smoke` 通过 |
-| GridRun 真实试玩 | 已实机通关种子 `#515902`，记录 fun **2/5**；发现右栏摘要重叠、单局偏短、加攻升级过强、反馈偏平（详见 `PLAYTESTS.md`） |
+| GridRun 真实工程 | `examples/first-slice/UnityProject`：EditMode **19/19**、Windows 构建、`-gh-smoke` 通过 |
+| GridRun 真实试玩 | 2 条记录：V0.3 种子 `#515902` fun **2/5**；**V0.5 种子 `#17518` 10 层通关**（HP 13/35、35 击杀、100 步、约 10–12 分钟）fun **3.5/5**；见 `PLAYTESTS.md` |
 | RollBall 3D 探针 | `examples/probes/roll-ball`：EditMode **7/7**、Windows 构建、`-rb-smoke`、窗口渲染/移动/超时失败遮罩均验证；已同步为 `templates/rollball-3d` |
 | 3D 模板从零复验 | 新目录 `init → scaffold --template rollball → unity_editmode_tests` **7/7**、构建通过、`-rb-smoke` 退出 0（`moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`） |
+| Meta Save 探针 | `examples/probes/meta-save`：EditMode **10/10**（含自身 3 个存档测试）、Windows 构建、`-meta-smoke` 磁盘落盘冒烟退出 0；已整合进 `templates/unity-slice` 与 GridRun 结算界面 |
 | REA 参考分析闭环 | `rea-agents@6.0.0` 分析自建 `examples/probes/reference-js` 成功；据此写行为规格与验收用例，**11/11** 通过 |
 | 强代理模式 | `mode: "free"` 关闭证据/WIP/阶段门硬限制；`game_custom_run` 可跑任意命令 |
 | 跨项目验证矩阵 | 见 `docs/CAPABILITY_MATRIX.md` |
@@ -32,13 +33,14 @@
 
 `examples/first-slice/UnityProject`（以及同步后的 `templates/unity-slice`）是一套可直接玩的占位 UI 回合制格子肉鸽：
 
-- **规则**：6×6 网格、5 层；初始 HP 20 / 攻击 3；史莱姆（低血低攻）与重甲兽（高血高攻）按层数增强；
+- **规则**：6×6 网格、10 层（共 35 个敌人）；初始 HP 20 / 攻击 3、层间回复 4 HP；史莱姆与重甲兽按层数成长，最终层 5 个敌人；
 - **回合**：移动或等待后敌人行动；相邻敌人攻击，否则朝玩家靠近；撞向敌人即攻击并消耗回合；
-- **出口**：清空本层敌人后出口解锁；到达出口三选一升级（6 种升级中选 3），随后进入下一层并回复 3 HP；通过第 5 层出口获胜，HP 归零失败；
+- **出口**：清空本层敌人后出口解锁；到达出口三选一升级（6 种中随机 3 种：锋利边缘 +2 攻、重击 +3 攻 -3 生命上限、铁皮身躯 +5 生命上限并回复 5、深呼吸回复 12、战斗节奏 +1 攻 +3 生命上限、吞噬击杀回复 2），随后进入下一层；通过第 10 层出口获胜，HP 归零失败；
+- **V0.5 反馈修复**：右栏敌人摘要预留固定多行区域（5 个敌人也不再压住“行动日志”标题）；加入伤害飘字、受击/击杀描边闪烁、轻微震屏、低血警示与清场提示；结算界面显示历史最佳与本地新纪录（`Application.persistentDataPath/gridrun-meta.txt`）；
 - **操作**：方向键 / WASD 或点击相邻格移动，`Space` 等待，数字键 `1–3` 选升级，`R` 重开；
 - **入口**：`examples/first-slice/UnityProject/Builds/Windows/GameHarness.exe`（1280×720，`GameBootstrap` 自动启动）。
 
-规则核心在 `Assets/Game/Runtime/GridRun.cs`（纯 C#、`noEngineReferences`），占位 UI 在 `Assets/Game/Presentation/GridGameApp.cs`。真实试玩暴露的问题（右栏敌人摘要换行压住日志标题、50 步约 3–4 分钟过短、加攻升级最优、反馈偏平）已记录，尚未修复。
+规则核心在 `Assets/Game/Runtime/GridRun.cs`（纯 C#、`noEngineReferences`），本地记录在 `Assets/Game/Runtime/MetaProgress.cs`，占位 UI 在 `Assets/Game/Presentation/GridGameApp.cs`。V0.5 已按试玩反馈修复 UI 重叠、拉长到 10 层并重做升级取舍；当前仍有美术/音效占位、真人试玩记录 2/5 等未完成项。
 
 ## 3D 物理模板：RollBall（能力探针）
 
@@ -149,10 +151,11 @@ game-harness/
 │  ├─ jobs.mjs               ← 后台任务
 │  ├─ scaffold.mjs           ← 双模板复制与 manifest 合并
 │  └─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
-├─ templates/unity-slice/    ← GridRun 2D 模板（EditMode 11/11）
+├─ templates/unity-slice/    ← GridRun 2D 模板（EditMode 19/19，含 MetaProgress）
 ├─ templates/rollball-3d/    ← RollBall 3D 物理模板（EditMode 7/7）
-├─ examples/first-slice/     ← GridRun 示例项目 + 已构建工程 + 试玩记录
+├─ examples/first-slice/     ← GridRun V0.5 示例项目 + 已构建工程 + 试玩记录
 ├─ examples/probes/roll-ball/           ← RollBall 3D 物理探针
+├─ examples/probes/meta-save/           ← 本地最佳记录/存档探针（EditMode 10/10 + `-meta-smoke`）
 ├─ examples/probes/reference-js/        ← 自建授权 JS 参考样本
 ├─ examples/probes/reference-js-analysis/ ← REA 摘要 → 行为规格 → 11 条验收用例
 ├─ docs/PLAN.md              ← 路线与验收
