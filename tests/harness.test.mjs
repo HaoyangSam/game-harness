@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 
 const CLI_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'game-harness.mjs')
 
@@ -24,7 +24,8 @@ import { inspectUnityProject, formatInspection, ensureUnityBridge, buildRequestP
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { inspectArtAssets, formatArtInspection, imageDimensions } from '../lib/assets.mjs'
-import { startJob, waitForJob, readJob, readJobLog } from '../lib/jobs.mjs'
+import { startJob, cancelJob, waitForJob, readJob, readJobLog, listJobs } from '../lib/jobs.mjs'
+import { verifyEvidence } from '../lib/evidence.mjs'
 import { handleMcpMessage } from '../lib/mcp.mjs'
 import { scaffoldUnityProject } from '../lib/scaffold.mjs'
 import { analyzeJsReference, summarizeReaEvidence, REA_PACKAGE } from '../lib/rea.mjs'
@@ -42,6 +43,35 @@ function initDemo(ws) {
     core_loop: '走格子、选升级、打下一层',
     target_slice_minutes: 12,
   })
+}
+
+function sampleTestXml({ total = 7, passed = 7, failed = 0, skipped = 0, inconclusive = 0, result } = {}) {
+  const finalResult = result || (failed > 0 ? 'Failed' : 'Passed')
+  const failedCase = failed > 0
+    ? `<test-case name="Fails" fullname="Tests.Fails" result="Failed"><failure><message>boom</message><stack-trace>at Tests.Fails</stack-trace></failure></test-case>`
+    : ''
+  return `<test-run total="${total}" passed="${passed}" failed="${failed}" skipped="${skipped}" inconclusive="${inconclusive}" result="${finalResult}">${failedCase}</test-run>`
+}
+
+async function quickJob(ws, spec) {
+  const job = startJob(ws, spec)
+  return waitForJob(ws, job.id, { timeoutMs: 15000 })
+}
+
+async function passedJob(ws, { preset = 'unity_compile', log = 'job ok', xml = null } = {}) {
+  const xmlTemplate = xml ? path.join(ws, '.game-harness', 'test-results', 'editmode-{{jobId}}.xml') : ''
+  const script = xml
+    ? `const fs=require('fs'),path=require('path'); console.log(${JSON.stringify(log)}); const p=process.argv[1]; fs.mkdirSync(path.dirname(p),{recursive:true}); fs.writeFileSync(p, ${JSON.stringify(xml)});`
+    : `console.log(${JSON.stringify(log)})`
+  const job = await quickJob(ws, {
+    preset,
+    label: 'evidence job',
+    command: process.execPath,
+    args: ['-e', script, ...(xml ? [xmlTemplate] : [])],
+    ...(xml ? { test_results_path: xmlTemplate } : {}),
+  })
+  assert.equal(job.status, 'passed')
+  return job
 }
 
 test('initProject scaffolds workspace files and managed AGENTS block', () => {
@@ -62,7 +92,7 @@ test('initProject scaffolds workspace files and managed AGENTS block', () => {
   assert.throws(() => initDemo(ws), GameHarnessError)
 })
 
-test('task board enforces evidence for done, note for blocked, and P0 WIP limit', () => {
+test('task board enforces evidence for done, note for blocked, and P0 WIP limit', async () => {
   const ws = tempDir()
   initDemo(ws)
   const t1 = createTask(ws, { title: '网格移动', priority: 'P0', acceptance: '测试通过', area: 'code' })
@@ -73,23 +103,30 @@ test('task board enforces evidence for done, note for blocked, and P0 WIP limit'
   assert.throws(() => updateTask(ws, t2.id, { status: 'doing' }), err => err.code === 'WIP_LIMIT')
   assert.throws(() => updateTask(ws, t1.id, { status: 'done' }), err => err.code === 'EVIDENCE_REQUIRED')
   assert.throws(() => updateTask(ws, t1.id, { status: 'blocked' }), err => err.code === 'NOTE_REQUIRED')
+  assert.throws(() => updateTask(ws, t1.id, { evidence: 'job-test passed', status: 'done' }), err => err.code === 'EVIDENCE_JOB_REQUIRED')
+  assert.throws(() => updateTask(ws, t1.id, { evidence: '没有 job 的自由文本', status: 'done' }), err => err.code === 'EVIDENCE_JOB_REQUIRED')
   updateTask(ws, t1.id, { status: 'blocked', note: '等待 Unity 安装' })
-  const done = updateTask(ws, t1.id, { evidence: 'job-test passed', status: 'done' })
+  const job = await passedJob(ws)
+  const done = updateTask(ws, t1.id, { evidence: `${job.id} passed`, status: 'done' })
   assert.equal(done.status, 'done')
   assert.equal(done.evidence.length, 1)
+  assert.equal(done.evidence[0].verified.checks[0].exit_code, 0)
   assert.equal(listTasks(ws).length, 2)
   assert.equal(listTasks(ws, 'done').length, 1)
 })
 
-test('gates require evidence to pass and record updates', () => {
+test('gates require verified evidence to pass and record updates', async () => {
   const ws = tempDir()
   initDemo(ws)
   assert.throws(() => setGate(ws, 'G0', 'passed'), err => err.code === 'EVIDENCE_REQUIRED')
-  const project = setGate(ws, 'G0', 'passed', 'Unity 6000.0.30f1 detected')
+  assert.throws(() => setGate(ws, 'G0', 'passed', 'Unity 6000.0.30f1 detected'), err => err.code === 'EVIDENCE_JOB_REQUIRED')
+  const job = await passedJob(ws)
+  const project = setGate(ws, 'G0', 'passed', `${job.id} passed`)
   const g0 = project.gates.find(g => g.id === 'G0')
   assert.equal(g0.status, 'passed')
   assert.equal(g0.evidence.length, 1)
-  assert.throws(() => setGate(ws, 'G99', 'passed', 'x'), GameHarnessError)
+  assert.equal(g0.evidence[0].verified.checks[0].status, 'passed')
+  assert.throws(() => setGate(ws, 'G99', 'passed', `${job.id} passed`), GameHarnessError)
 })
 
 test('playtest records append markdown with score validation', () => {
@@ -102,7 +139,7 @@ test('playtest records append markdown with score validation', () => {
   assert.throws(() => addPlaytest(ws, { fun_score: 3 }), GameHarnessError)
 })
 
-test('detectEngines finds fake Unity and Unreal installs from custom roots', () => {
+test('detectEngines finds fake Unity installs from custom roots and has no Unreal surface', () => {
   const root = tempDir()
   const unityRoot = path.join(root, 'UnityHub', 'Editor')
   const oldEditor = path.join(unityRoot, '2022.3.20f1', 'Editor', 'Unity.exe')
@@ -113,10 +150,6 @@ test('detectEngines finds fake Unity and Unreal installs from custom roots', () 
   fs.writeFileSync(newEditor, '')
   const hub = path.join(root, 'Unity Hub.exe')
   fs.writeFileSync(hub, '')
-  const unrealRoot = path.join(root, 'Epic Games')
-  const ue = path.join(unrealRoot, 'UE_5.5', 'Engine', 'Binaries', 'Win64', 'UnrealEditor-Cmd.exe')
-  fs.mkdirSync(path.dirname(ue), { recursive: true })
-  fs.writeFileSync(ue, '')
 
   const detection = detectEngines({
     platform: 'win32',
@@ -124,12 +157,12 @@ test('detectEngines finds fake Unity and Unreal installs from custom roots', () 
     home: root,
     editorRoots: [unityRoot],
     hubPaths: [hub],
-    unrealRoots: [unrealRoot],
   })
   assert.equal(detection.unity.editors.length, 2)
   assert.equal(detection.unity.selected.version, '6000.0.30f1')
   assert.equal(detection.unity.hub, hub)
-  assert.equal(detection.unreal.selected.version, '5.5')
+  assert.equal(detection.unreal, undefined)
+  assert.doesNotMatch(formatEngineStatus(detection), /Unreal/)
   assert.match(formatEngineStatus(detection), /Unity：已找到 6000\.0\.30f1/)
 })
 
@@ -140,7 +173,7 @@ test('detectEngines scans standalone Unity install folders without Hub', () => {
   fs.mkdirSync(path.dirname(standalone), { recursive: true })
   fs.writeFileSync(standalone, '')
   const detection = detectEngines({
-    platform: 'win32', env: {}, home: root, editorRoots: [], hubPaths: [], unrealRoots: [],
+    platform: 'win32', env: {}, home: root, editorRoots: [], hubPaths: [],
     programRoots: [programRoot],
   })
   assert.equal(detection.unity.selected.path, standalone)
@@ -150,13 +183,14 @@ test('detectEngines scans standalone Unity install folders without Hub', () => {
 test('detectEngines returns clear missing status without installs', () => {
   const root = tempDir()
   const detection = detectEngines({
-    platform: 'win32', env: {}, home: root, editorRoots: [], hubPaths: [], unrealRoots: [], programRoots: [],
+    platform: 'win32', env: {}, home: root, editorRoots: [], hubPaths: [], programRoots: [],
   })
   assert.equal(detection.unity.selected, null)
-  assert.equal(detection.unreal.selected, null)
+  assert.equal(detection.unreal, undefined)
   const status = formatEngineStatus(detection)
   assert.match(status, /未找到可用编辑器/)
   assert.match(status, /安装 Unity Hub/)
+  assert.doesNotMatch(status, /Unreal/)
 })
 
 test('buildPresetCommand builds Unity compile/test/open commands and validates paths', () => {
@@ -178,13 +212,22 @@ test('buildPresetCommand builds Unity compile/test/open commands and validates p
   const tests = buildPresetCommand(current, ws, 'unity_editmode_tests')
   assert.ok(tests.args.includes('-runTests'))
   assert.ok(tests.args.includes('EditMode'))
-  assert.ok(tests.args.some(a => a.endsWith('editmode.xml')))
+  assert.ok(tests.args.some(a => a.endsWith('editmode-{{jobId}}.xml')))
+  assert.ok(tests.test_results_path.endsWith('editmode-{{jobId}}.xml'))
+  assert.ok(tests.lock.startsWith('unity:'))
+  assert.ok(tests.args.includes(tests.test_results_path))
   const open = buildPresetCommand(current, ws, 'unity_open')
   assert.equal(open.args.includes('-batchmode'), false)
+  assert.equal(open.timeout_ms, 0)
   const build = buildPresetCommand(current, ws, 'unity_build_windows')
   assert.ok(build.args.includes('-executeMethod'))
   assert.ok(build.args.includes('GameHarness.EditorTools.BuildGame.BuildWindows'))
+  assert.ok(build.lock.startsWith('unity:'))
   assert.throws(() => buildPresetCommand(current, ws, 'nope'), err => err.code === 'INVALID_PRESET')
+  assert.throws(
+    () => buildPresetCommand({ ...current, engine: 'unreal' }, ws, 'unity_compile'),
+    err => err.code === 'UNSUPPORTED_ENGINE',
+  )
 
   updateProject(ws, { editor_path: '' })
   assert.throws(
@@ -206,6 +249,8 @@ test('background jobs record passed/failed status and log output', async () => {
   const finished = await waitForJob(ws, ok.id, { timeoutMs: 10000 })
   assert.equal(finished.status, 'passed')
   assert.equal(finished.exit_code, 0)
+  assert.ok(Number.isInteger(finished.pid) && finished.pid > 0)
+  assert.equal(finished.timeout_ms, null)
   const log = readJobLog(ws, ok.id, 20)
   assert.match(log, /hello-game-job/)
   assert.match(log, /stderr-line/)
@@ -258,7 +303,7 @@ test('tools use session cwd as default workspace and return readable errors', as
   assert.match(engineRes.text, /Unity：/)
 })
 
-test('free mode removes evidence, WIP and gate hard limits for strong agents', () => {
+test('free mode removes WIP and gate hard limits, but mode is user-only and done still needs verified evidence', async () => {
   const ws = tempDir()
   initProject(ws, {
     name: '强代理项目', engine: 'unity', mode: 'free',
@@ -269,17 +314,25 @@ test('free mode removes evidence, WIP and gate hard limits for strong agents', (
   const t2 = createTask(ws, { title: 'B', priority: 'P0' })
   updateTask(ws, t1.id, { status: 'doing' })
   updateTask(ws, t2.id, { status: 'doing' })
-  const done = updateTask(ws, t1.id, { status: 'done' })
+  assert.throws(() => updateTask(ws, t1.id, { status: 'done' }), err => err.code === 'EVIDENCE_REQUIRED')
+  const job = await passedJob(ws)
+  const done = updateTask(ws, t1.id, { evidence: `${job.id} passed`, status: 'done' })
   assert.equal(done.status, 'done')
-  assert.equal(done.evidence.length, 0)
+  assert.equal(done.evidence[0].verified.checks[0].status, 'passed')
   const project = setGate(ws, 'G2', 'passed')
   assert.equal(project.gates.find(g => g.id === 'G2').status, 'passed')
   const agents = fs.readFileSync(path.join(ws, 'AGENTS.md'), 'utf8')
   assert.match(agents, /当前模式：free/)
   assert.match(agents, /不限制/)
 
-  const guided = updateProject(ws, { mode: 'guided' })
+  assert.throws(() => updateProject(ws, { mode: 'guided' }), err => err.code === 'MODE_USER_ONLY')
+  assert.throws(
+    () => updateTask(ws, t2.id, { evidence: '可切到 free 再说', status: 'done' }),
+    err => err.code === 'EVIDENCE_JOB_REQUIRED',
+  )
+  const guided = updateProject(ws, { mode: 'guided' }, { actor: 'user' })
   assert.equal(guided.mode, 'guided')
+  assert.equal(guided.mode_policy, 'user_only')
   const t3 = createTask(ws, { title: 'C', priority: 'P1' })
   assert.throws(() => updateTask(ws, t3.id, { status: 'done' }), err => err.code === 'EVIDENCE_REQUIRED')
 })
@@ -557,7 +610,7 @@ test('buildEditorBridgeCommand and request payload validate inputs and set defau
   assert.throws(() => buildRequestPayload('nope', {}), err => err.code === 'INVALID_ACTION')
 })
 
-test('diagnoseUnityJob returns structured compile errors and test failures', async () => {
+test('diagnoseUnityJob returns structured compile errors and per-job test failures', async () => {
   const ws = tempDir()
   initDemo(ws)
   const logJob = startJob(ws, {
@@ -569,29 +622,242 @@ test('diagnoseUnityJob returns structured compile errors and test failures', asy
   assert.equal(finished.status, 'failed')
   const diag = diagnoseUnityJob(ws, logJob.id)
   assert.equal(diag.ok, false)
+  assert.equal(diag.verified, false)
   assert.equal(diag.compileErrors.length, 1)
   assert.equal(diag.compileErrors[0].file, 'Assets/Game/Broken.cs')
   assert.match(formatDiagnosis(diag), /编译错误（1）/)
   assert.match(formatDiagnosis(diag), /Broken\.cs\(4,9\) \[CS1002\]/)
 
-  const testJob = startJob(ws, {
-    command: process.execPath,
-    args: ['-e', "console.log('test run done')"],
-    label: 'fake editmode',
-  })
-  const done = await waitForJob(ws, testJob.id, { timeoutMs: 10000 })
-  const jobFile = path.join(ws, '.game-harness', 'jobs', `${done.id}.json`)
-  const jobData = JSON.parse(fs.readFileSync(jobFile, 'utf8'))
-  jobData.preset = 'unity_editmode_tests'
-  fs.writeFileSync(jobFile, JSON.stringify(jobData, null, 2))
-  const resultsDir = path.join(ws, '.game-harness', 'test-results')
-  fs.mkdirSync(resultsDir, { recursive: true })
-  fs.writeFileSync(path.join(resultsDir, 'editmode.xml'), '<test-run total="2" passed="1" failed="1" result="Failed"><test-case name="A" fullname="Tests.A" result="Failed"><failure><message>boom</message><stack-trace>at Tests.A</stack-trace></failure></test-case></test-run>')
-  const testDiag = diagnoseUnityJob(ws, done.id)
+  const failingXml = sampleTestXml({ total: 2, passed: 1, failed: 1 })
+  const failingJob = await passedJob(ws, { preset: 'unity_editmode_tests', xml: failingXml })
+  const testDiag = diagnoseUnityJob(ws, failingJob.id)
   assert.equal(testDiag.ok, false)
   assert.equal(testDiag.tests.failed, 1)
-  assert.match(formatDiagnosis(testDiag), /EditMode 测试：1\/2 通过，1 失败/)
-  assert.match(formatDiagnosis(testDiag), /失败：Tests\.A — boom/)
+  assert.equal(testDiag.job.test_results_path, failingJob.test_results_path)
+  assert.match(formatDiagnosis(testDiag), /EditMode 测试：1\/2 未全部通过\/未验证，1 失败/)
+  assert.match(formatDiagnosis(testDiag), /失败：Tests\.Fails — boom/)
+})
+
+test('diagnoseUnityJob treats tests=null as unverified/failed and ignores shared legacy XML', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const resultsDir = path.join(ws, '.game-harness', 'test-results')
+  fs.mkdirSync(resultsDir, { recursive: true })
+  // A legacy shared XML must never be picked up for an unrelated job.
+  fs.writeFileSync(path.join(resultsDir, 'editmode.xml'), sampleTestXml({ total: 5, passed: 5 }))
+
+  const job = await quickJob(ws, {
+    preset: 'unity_editmode_tests',
+    command: process.execPath,
+    args: ['-e', "console.log('[GameHarness] test log with no per-job xml')"],
+  })
+  assert.equal(job.status, 'passed')
+  assert.equal(job.tests, null)
+  const diag = diagnoseUnityJob(ws, job.id)
+  assert.equal(diag.tests, null)
+  assert.equal(diag.ok, false)
+  assert.ok(diag.reasons.some(reason => /缺少本任务的测试结果 XML/.test(reason)))
+  const text = formatDiagnosis(diag)
+  assert.match(text, /未通过\/未验证/)
+  assert.match(text, /EditMode 测试：未验证（缺少或无法解析本任务的测试结果 XML）/)
+
+  // XML is isolated per job: another job's passing XML cannot validate this job.
+  const other = await passedJob(ws, { preset: 'unity_editmode_tests', xml: sampleTestXml({ total: 7, passed: 7 }) })
+  const otherDiag = diagnoseUnityJob(ws, other.id)
+  assert.equal(otherDiag.ok, true)
+  assert.equal(otherDiag.tests.passed, 7)
+  assert.equal(diagnoseUnityJob(ws, job.id).ok, false)
+})
+
+test('diagnoseUnityJob requires build success marker and checks skipped tests', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const buildNoMarker = await passedJob(ws, { preset: 'unity_build_windows', log: 'some log without marker' })
+  const diag = diagnoseUnityJob(ws, buildNoMarker.id)
+  assert.equal(diag.ok, false)
+  assert.ok(diag.reasons.some(reason => /构建成功标记/.test(reason)))
+
+  const skippedXml = sampleTestXml({ total: 7, passed: 6, failed: 0, skipped: 1, result: 'Passed' })
+  const skippedJob = await passedJob(ws, { preset: 'unity_editmode_tests', xml: skippedXml })
+  const skippedDiag = diagnoseUnityJob(ws, skippedJob.id)
+  assert.equal(skippedDiag.ok, false)
+  assert.ok(skippedDiag.reasons.some(reason => /跳过/.test(reason)))
+})
+
+test('jobs track pid, enforce startup lock, support cancel and timeout', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const longSpec = {
+    command: process.execPath,
+    args: ['-e', 'setInterval(() => {}, 1000)'],
+    label: 'long locked job',
+    lock: 'unity:test-project',
+    timeout_ms: 60000,
+  }
+  const job = startJob(ws, longSpec)
+  assert.ok(Number.isInteger(job.pid) && job.pid > 0)
+  assert.equal(job.lock_key, 'unity:test-project')
+  assert.equal(job.timeout_ms, 60000)
+  assert.throws(
+    () => startJob(ws, { ...longSpec, label: 'second locked job' }),
+    err => err.code === 'JOB_LOCKED' && /game_job_cancel/.test(err.message),
+  )
+  const cancelled = await cancelJob(ws, job.id)
+  assert.equal(cancelled.status, 'cancelled')
+  assert.equal(cancelled.error, 'cancelled by user')
+  assert.equal(cancelled.cancel_requested, true)
+  assert.ok(cancelled.pid > 0)
+
+  const afterCancel = await quickJob(ws, {
+    command: process.execPath,
+    args: ['-e', "console.log('lock released after cancel')"],
+    label: 'after cancel',
+    lock: 'unity:test-project',
+  })
+  assert.equal(afterCancel.status, 'passed')
+  assert.match(readJobLog(ws, afterCancel.id), /lock released after cancel/)
+
+  const timed = await quickJob(ws, {
+    command: process.execPath,
+    args: ['-e', 'setInterval(() => {}, 1000)'],
+    label: 'timeout job',
+    timeout_ms: 300,
+  })
+  assert.equal(timed.status, 'timed_out')
+  assert.match(timed.error, /timeout after 300 ms/)
+  assert.ok(timed.finished_at)
+  const jobs = listJobs(ws, 10)
+  assert.ok(jobs.some(item => item.id === timed.id && item.pid > 0))
+})
+
+test('evidence verification checks job id, status, exit code, log, per-job tests and numeric claims', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  assert.throws(() => verifyEvidence(ws, '自由文本没有 job id'), err => err.code === 'EVIDENCE_JOB_REQUIRED')
+  assert.throws(() => verifyEvidence(ws, 'job-test passed'), err => err.code === 'EVIDENCE_JOB_REQUIRED')
+  assert.throws(() => verifyEvidence(ws, 'job-zzzz-0000 passed'), err => err.code === 'EVIDENCE_JOB_NOT_FOUND')
+
+  const compileJob = await passedJob(ws, { log: 'compile ok' })
+  const compileVerified = verifyEvidence(ws, `${compileJob.id} passed, exit=0`)
+  assert.equal(compileVerified.checks[0].exit_code, 0)
+  assert.equal(compileVerified.checks[0].tests, null)
+
+  const failedRun = await quickJob(ws, {
+    command: process.execPath,
+    args: ['-e', "console.log('failed log'); process.exit(3)"],
+  })
+  assert.throws(() => verifyEvidence(ws, `${failedRun.id} passed`), err => err.code === 'EVIDENCE_JOB_NOT_PASSED')
+
+  const silentRun = await quickJob(ws, {
+    command: process.execPath,
+    args: ['-e', 'process.exit(0)'],
+  })
+  assert.equal(silentRun.status, 'passed')
+  assert.throws(() => verifyEvidence(ws, `${silentRun.id} passed`), err => err.code === 'EVIDENCE_LOG_EMPTY')
+
+  const testJob = await passedJob(ws, {
+    preset: 'unity_editmode_tests',
+    log: 'EditMode 7/7 passed',
+    xml: sampleTestXml({ total: 7, passed: 7 }),
+  })
+  assert.equal(testJob.tests.total, 7)
+  assert.equal(testJob.tests.passed, 7)
+  const testVerified = verifyEvidence(ws, `${testJob.id} passed；EditMode 7/7 通过，failed=0`)
+  assert.equal(testVerified.checks[0].tests.passed, 7)
+  assert.equal(testVerified.checks[0].tests.total, 7)
+
+  const t1 = createTask(ws, { title: '证据通过的实验' })
+  assert.throws(
+    () => updateTask(ws, t1.id, { evidence: `${testJob.id} passed；EditMode 6/6 通过`, status: 'done' }),
+    err => err.code === 'EVIDENCE_CLAIM_MISMATCH',
+  )
+  assert.throws(
+    () => updateTask(ws, t1.id, { evidence: `${testJob.id} passed；failed=1`, status: 'done' }),
+    err => err.code === 'EVIDENCE_CLAIM_MISMATCH',
+  )
+  assert.throws(
+    () => updateTask(ws, t1.id, { evidence: `${compileJob.id} passed；7/7 通过`, status: 'done' }),
+    err => err.code === 'EVIDENCE_CLAIM_NO_TESTS',
+  )
+  const done = updateTask(ws, t1.id, { evidence: `${testJob.id} passed；EditMode 7/7 通过`, status: 'done' })
+  assert.equal(done.status, 'done')
+  assert.equal(done.evidence[0].verified.checks[0].tests.passed, 7)
+
+  const noXmlJob = await quickJob(ws, {
+    preset: 'unity_editmode_tests',
+    command: process.execPath,
+    args: ['-e', "console.log('no xml produced')"],
+  })
+  assert.throws(() => verifyEvidence(ws, `${noXmlJob.id} passed`), err => err.code === 'EVIDENCE_TESTS_MISSING')
+
+  const skippedJob = await passedJob(ws, {
+    preset: 'unity_editmode_tests',
+    xml: sampleTestXml({ total: 7, passed: 6, skipped: 1, result: 'Passed' }),
+  })
+  assert.throws(() => verifyEvidence(ws, `${skippedJob.id} passed；6/7 通过`), err => err.code === 'EVIDENCE_TESTS_NOT_PASSED')
+
+  // Tampering jobs/*.json test counts so they no longer match the XML is rejected.
+  const jobFile = path.join(ws, '.game-harness', 'jobs', `${testJob.id}.json`)
+  const jobData = JSON.parse(fs.readFileSync(jobFile, 'utf8'))
+  jobData.tests.total = 8
+  jobData.tests.passed = 8
+  fs.writeFileSync(jobFile, JSON.stringify(jobData, null, 2))
+  assert.throws(() => verifyEvidence(ws, `${testJob.id} passed`), err => err.code === 'EVIDENCE_TESTS_MISMATCH')
+})
+
+test('CLI mode command is the user-only switch; tool call cannot change mode', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const toFree = spawnSync(process.execPath, [CLI_PATH, 'mode', 'free', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(toFree.status, 0)
+  assert.equal(readProject(ws).mode, 'free')
+  const agentTry = spawnSync(process.execPath, [
+    CLI_PATH, 'tool', 'game_project_update', '--workspace', ws, '--json', '{"mode":"guided"}',
+  ], { encoding: 'utf8' })
+  assert.notEqual(agentTry.status, 0)
+  assert.match(agentTry.stderr, /MODE_USER_ONLY/)
+  assert.equal(readProject(ws).mode, 'free')
+  const back = spawnSync(process.execPath, [CLI_PATH, 'mode', 'guided', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(back.status, 0)
+  assert.equal(readProject(ws).mode, 'guided')
+
+  const ws2 = tempDir()
+  const agentInit = spawnSync(process.execPath, [
+    CLI_PATH, 'tool', 'game_project_init', '--workspace', ws2, '--json',
+    '{"name":"代理建 free 项目","genre":"测试","core_loop":"测试循环","mode":"free"}',
+  ], { encoding: 'utf8' })
+  assert.notEqual(agentInit.status, 0)
+  assert.match(agentInit.stderr, /MODE_USER_ONLY/)
+  assert.throws(() => readProject(ws2), err => err.code === 'NOT_FOUND')
+  const userInit = spawnSync(process.execPath, [
+    CLI_PATH, 'init', '--workspace', ws2, '--name', '用户建 free 项目', '--genre', '测试', '--core-loop', '测试循环', '--mode', 'free',
+  ], { encoding: 'utf8' })
+  assert.equal(userInit.status, 0, userInit.stderr)
+  assert.equal(readProject(ws2).mode, 'free')
+})
+
+test('CLI background job returns before completion and detached supervisor still records status', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const started = Date.now()
+  const run = spawnSync(process.execPath, [
+    CLI_PATH, 'tool', 'game_custom_run', '--workspace', ws, '--json',
+    JSON.stringify({
+      command: process.execPath,
+      args: ['-e', 'setTimeout(() => console.log("cli background done"), 2500)'],
+      label: 'cli background',
+    }),
+  ], { encoding: 'utf8', timeout: 8000 })
+  const elapsed = Date.now() - started
+  assert.equal(run.status, 0, run.stderr)
+  assert.ok(elapsed < 1800, `CLI should return before job finishes, took ${elapsed} ms`)
+  const match = run.stdout.match(/job-[a-z0-9]+-[a-f0-9]+/)
+  assert.ok(match, run.stdout)
+  const job = await waitForJob(ws, match[0], { timeoutMs: 10000 })
+  assert.equal(job.status, 'passed')
+  assert.equal(job.exit_code, 0)
+  assert.ok(job.pid > 0)
+  assert.match(readJobLog(ws, job.id), /cli background done/)
 })
 
 test('MCP exposes resources/prompts and shares the workflow skill', async () => {

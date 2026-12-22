@@ -1,11 +1,21 @@
-# AI 开发工作流（V0.7）
+# AI 开发工作流（V0.7.1）
 
 ## 先看项目模式
 
 `game_project_get` 会显示 `guided` 或 `free`：
 
-- **guided（默认）**：按阶段门推进，一次只做一个 P0，没有 job 证据不标 done。
-- **free（强代理 / 想自由发挥）**：阶段门、范围卡、P0 上限只是可选账本，可并行任务、自由扩展、跳过流程。需要自由时调用 `game_project_update({ "mode": "free" })`。
+- **guided（默认）**：按阶段门推进，一次只做一个 P0，没有可回查的 job 证据不标 done。
+- **free（强代理 / 想自由发挥）**：阶段门、范围卡、P0 上限只是可选账本，可并行任务、自由扩展、跳过流程；但任务标 `done` 仍必须引用真实通过、可由工具回查的 job 证据。
+- **模式只能由用户切换**：初始化时由用户选择，之后只能在终端运行 `game-harness mode guided|free --workspace <dir>`。代理调用 `game_project_update` 改模式会被 `MODE_USER_ONLY` 拒绝，错误文案也不会教代理切 `free`。
+
+## 证据与后台任务纪律（V0.7.1）
+
+- `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）；工具回查 `jobs/<id>.json` 的 `status/exit_code`、日志非空、本任务测试 XML 与测试数，并核对 evidence 里的 `7/7 通过`、`passed=7`、`failed=1` 等数字，对不上就拒绝。
+- EditMode 测试结果按 job 隔离为 `.game-harness/test-results/editmode-<jobId>.xml`；缺本任务 XML、XML 无效、`tests === null`、有失败或跳过都判“未验证/失败”，不再读共享 `editmode.xml`。
+- 每个 job 由独立监管进程管理，记录 `pid`、`timeout_ms` 与测试快照；`game_job_cancel` / `game-harness cancel <jobId>` 会终止进程树并释放锁；超时任务标 `timed_out`，取消任务标 `cancelled`。
+- 同一 Unity 工程同时只允许一个引擎任务：`unity_compile / unity_editmode_tests / unity_build_windows / unity_open` 与编辑器桥使用同一把启动锁，冲突时返回 `JOB_LOCKED` 并提示正在运行的 job/pid；先等待或取消，再启动。
+- 默认超时：`game_preset_run` 批任务与 `game_custom_run` 为 30 分钟，可用 `timeout_ms` 覆盖；`unity_open` 默认不超时。CLI 启动任务后立即返回，后台继续执行。
+- 当前仅支持 Unity；Unreal 探测与预设已移除。
 
 ## Unity 工具层（先看工程，再操作，再看结构化诊断）
 
@@ -32,13 +42,14 @@ game_project_get
 → 实现代码（能用 game_unity_editor 的动作优先用）
 → game_preset_run(unity_compile / unity_editmode_tests / unity_build_windows) 或 game_custom_run
 → game_job_status / game_job_wait / game_job_log / game_unity_diagnose
-→ 成功：game_task_update(evidence="job-xxx passed ...", status=done)
+→ 需要中止：game_job_cancel(job_id)（终止进程树并释放启动锁）
+→ 成功：game_task_update(evidence="job-xxxx-xxxx passed，EditMode 7/7 通过", status=done)  ← 工具回查 job 与数字
 → 失败：按结构化错误继续修；修不了：status=blocked + note 写清需要人类做什么
 ```
 
 guided 规则：
 
-- 没有 job id 和日志结论，任务不能标 `done`；
+- 没有真实 job id、或 job 未通过/缺本任务 XML/数字对不上，任务不能标 `done`；
 - 同时最多一个 `doing` 的 P0 任务；
 - 当前 P0 没通过编译/测试前不新增机制；
 - 机制上限 3 个；G3 前默认只使用占位美术。
@@ -48,15 +59,18 @@ guided 规则：
 - 直接编辑文件、跑自己的 shell、调用 `game_custom_run` 都允许；`game_custom_run` 没有命令白名单，command + args 直接启动，需要 shell 时用 `cmd /c` 或 `powershell`。
 - `game_preset_run` 仍然可用：`unity_compile`、`unity_editmode_tests`、`unity_build_windows`、`unity_open`；需要更自由的操作直接写代码/Editor 脚本或 `game_custom_run`。
 - `game_unity_inspect` / `game_unity_editor` / `game_unity_diagnose` 也完全可用，属于可选的效率工具而非强制流程。
-- 阶段门/任务板/证据都是可选记录；`game_job_wait` 一次拿最终状态和日志尾部。
-- 不会限制功能数量、架构选择、引擎扩展或并行任务。
+- 阶段门和任务板可按节奏使用；`free` 不放宽任务 `done` 的真实性要求——仍必须提供可回查的通过 job 证据。
+- 模式本身不能由代理切换，只能由用户在终端运行 `game-harness mode free|guided`。
+- 不会限制功能数量、架构选择、引擎扩展（当前实际支持的引擎为 Unity）或并行任务。
 
 ## 阶段门（guided 参考）
 
 | 门 | 名称 | 通过条件示例 |
 | --- | --- | --- |
-| G0 | 环境就绪 | `game_engine_status` 找到 Unity；许可可用 |
-| G1 | 垂直切片定义 | GDD 写完：1 个核心循环、≤3 个机制、胜负条件 |
+| G0 | 环境就绪 | Unity 已找到且许可可用；guided 下 `passed` 需引用一个真实通过 job（例如用 `game_custom_run` 跑的探测命令），或由用户切到 free 后无证据通过 |
+| G1 | 垂直切片定义 | GDD 写完：1 个核心循环、≤3 个机制、胜负条件；guided 下仍需引用可回查 job 证据 |
+
+> 注意：`game_gate_set` 在 guided 模式下对所有阶段门（含 G0/G1 这类非执行门）都要求已验证 job 证据；如果只是记录人工确认，可由用户在终端切到 `free` 或先跑一个真实检查/测试 job 再引用。
 | G2 | 核心循环可玩 | 编译 + EditMode 测试 job 通过 |
 | G3 | 10 分钟切片 | 10–15 分钟可玩；`game_playtest_add` ≥ 5 次 |
 | G4 | 内容管线 | 数据驱动扩展后自动测试仍通过 |

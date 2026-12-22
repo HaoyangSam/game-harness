@@ -46,8 +46,9 @@ function fail(error) {
 const HELP = `Game Harness CLI（也是 MCP 服务器）
 
 用法：
-  game-harness doctor [--workspace <dir>]                 检查 Unity/Unreal 与项目环境
+  game-harness doctor [--workspace <dir>]                 检查 Unity 与项目环境
   game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--slice-minutes <5-30>] [--mode guided|free]
+  game-harness mode <guided|free> [--workspace <dir>]     仅用户：切换项目运行模式（代理无权切换）
   game-harness status [--workspace <dir>]                 查看项目状态
   game-harness scaffold [--template grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板
   game-harness inspect [--workspace <dir>]               只读检查 Unity 工程结构
@@ -59,6 +60,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness tool <工具名> [--json '<参数JSON>']        调用任意工具（也可从 stdin 读 JSON）
   game-harness preset <预设名>                            启动 unity_compile / unity_editmode_tests / unity_build_windows / unity_open
   game-harness wait <jobId> [--timeout-ms 120000]         等待后台任务结束并输出日志尾部
+  game-harness cancel <jobId>                             取消运行中的后台任务并释放启动锁
   game-harness jobs [--limit 20]                          列出最近后台任务
   game-harness mcp [--workspace <dir>]                    启动 MCP stdio 服务器（给任意 MCP 客户端）
   game-harness tools                                      列出全部工具名
@@ -103,7 +105,15 @@ export async function runCli(argv = process.argv.slice(2)) {
         mode: typeof flags.mode === 'string' ? flags.mode : undefined,
         target_slice_minutes: typeof flags['slice-minutes'] === 'string' ? Number(flags['slice-minutes']) : undefined,
       }
-      console.log(await callTool('game_project_init', payload, ctx))
+      console.log(await callTool('game_project_init', payload, { ...ctx, actor: 'user' }))
+      return
+    }
+    if (command === 'mode') {
+      const mode = positionals[1]
+      if (mode !== 'guided' && mode !== 'free') {
+        throw Object.assign(new Error('用法：game-harness mode <guided|free> [--workspace <dir>]（仅用户在终端手动执行）'), { code: 'INVALID_INPUT' })
+      }
+      console.log(await callTool('game_project_update', { workspace, mode }, { ...ctx, actor: 'user' }))
       return
     }
     if (command === 'status') {
@@ -185,8 +195,10 @@ export async function runCli(argv = process.argv.slice(2)) {
     }
     if (command === 'preset') {
       const preset = positionals[1]
-      if (!preset) throw Object.assign(new Error('用法：game-harness preset <预设名>'), { code: 'INVALID_INPUT' })
-      console.log(await callTool('game_preset_run', { workspace, preset }, ctx))
+      if (!preset) throw Object.assign(new Error('用法：game-harness preset <预设名> [--timeout-ms <毫秒>]'), { code: 'INVALID_INPUT' })
+      const payload = { workspace, preset }
+      if (typeof flags['timeout-ms'] === 'string') payload.timeout_ms = Number(flags['timeout-ms'])
+      console.log(await callTool('game_preset_run', payload, ctx))
       return
     }
     if (command === 'wait') {
@@ -194,6 +206,12 @@ export async function runCli(argv = process.argv.slice(2)) {
       if (!id) throw Object.assign(new Error('用法：game-harness wait <jobId> [--timeout-ms 120000]'), { code: 'INVALID_INPUT' })
       const timeout_ms = typeof flags['timeout-ms'] === 'string' ? Number(flags['timeout-ms']) : 120000
       console.log(await callTool('game_job_wait', { workspace, id, timeout_ms }, ctx))
+      return
+    }
+    if (command === 'cancel') {
+      const id = positionals[1]
+      if (!id) throw Object.assign(new Error('用法：game-harness cancel <jobId>'), { code: 'INVALID_INPUT' })
+      console.log(await callTool('game_job_cancel', { workspace, id }, ctx))
       return
     }
     if (command === 'jobs') {

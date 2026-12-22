@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7 更新）
+# Game Harness 项目方案（V0.7.1 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -10,20 +10,20 @@
 | DSH 插件 | `index.mjs`、`cordis.patch.yml` | 把同一批工具 + `game-harness` 技能注册进 DeepSeek Harness |
 | Unity 模板 | `templates/unity-slice/`、`templates/rollball-3d/` | 真实可编译、可测试、可构建的 2D 格子肉鸽与 3D 物理探针工程（脚手架时单选模板） |
 
-核心 `lib/tools.mjs` 是唯一工具定义（22 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
+核心 `lib/tools.mjs` 是唯一工具定义（23 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
 
 ## 2. 强 AI 不设上限的设计
 
-- **guided / free 双模式**：默认 `guided` 保留证据与 WIP 约束；`free` 模式下证据、P0 上限、阶段门证据要求都不再抛错，AGENTS.md 明确写明“不限制架构、功能范围与任务并行”。
-- **`game_custom_run` 逃生口**：不设命令白名单，可后台运行任何 command + args，仍保留 job 日志与状态。
-- **`game_job_wait`**：一次拿到最终状态与日志尾部，方便 MCP/CLI 客户端。
+- **guided / free 双模式**：默认 `guided` 保留证据与 WIP 约束；`free` 模式放宽 P0/`doing` 上限与阶段门无证据的硬报错，AGENTS.md 明确写明“不限制架构、功能范围与任务并行”。但 `free` 只放宽流程，任务标 `done` 仍必须引用可回查的通过 job 证据；模式只能由用户在终端通过 `game-harness mode guided|free` 切换，代理无权改。
+- **`game_custom_run` 逃生口**：不设命令白名单，可后台运行任何 command + args，仍保留 job 日志、pid、超时、取消与启动锁。
+- **`game_job_wait` / `game_job_cancel`**：等待并拿到最终状态与日志尾部，或取消运行中任务并释放启动锁。
 - **工具即原语**：阶段门/任务板是账本，不会拦截文件编辑、功能数量或架构选择；强 AI 可以只用引擎执行和日志能力。
 - **模板不锁死**：`game_unity_scaffold` 只创建缺失文件，不覆盖用户已有工程；可只借模板，也可完全自建。
 
 ## 3. 当前已验收（2026-12-21）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 30/30 通过（V0.7）；`npm run check` 通过。
+- 单元测试 36/36 通过（V0.7.1，连续 3 次稳定通过）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -36,7 +36,7 @@
   - GridRun V0.3 实机通关种子 `#515902`（第 5 层胜利，HP 20/22，15 击杀，50 步，约 3–4 分钟），记录 fun 2/5；V0.5 实机通关 `#17518`（10 层，HP 13/35，35 击杀，100 步，约 10–12 分钟），fun 3.5/5；
   - RollBall 3D 探针 `examples/probes/roll-ball`：EditMode 7/7、Windows 构建、`-rb-smoke`、窗口渲染/移动/失败遮罩验证；已抽象为 `templates/rollball-3d`，从零脚手架复验 7/7 + 构建 + smoke 通过；
   - REA 6.0.0 参考分析探针 `examples/probes/reference-js`：证据摘要 → `BEHAVIOR_SPEC.md` → 11 条验收用例全部通过；已整合 `lib/rea.mjs`、工具 `game_rea_analyze_reference` 与 CLI `rea-analyze`；
-  - 跨项目验证结论与未完成项见 `docs/CAPABILITY_MATRIX.md`。
+  - 自建样本验证与未完成项见 `docs/SELF_BUILT_VALIDATION.md`（未做陌生开源 Unity 工程与外部 Mono 构建验证，不称跨项目验证）。
 - **V0.5 已验证部分（2026-12-22）**：
   - GridRun 按试玩反馈修复：右栏敌人摘要固定多行区域（5 敌不重叠日志标题）、扩至 10 层/35 敌、重做升级取舍与敌人成长、层间回复 4 HP；
   - 战斗反馈：伤害飘字、受击/击杀描边闪烁、轻微震屏、低血警示/陷阱、清场提示；结算显示历史最佳与本地新纪录；
@@ -46,7 +46,7 @@
 - **V0.6 已验证部分（2026-12-22 · Unity 工具层）**：
   - 新增 `game_unity_inspect`：只读扫描 Unity 版本、包、场景/预制体/材质/脚本、asmdef 引用与构建场景；
   - 新增 `game_unity_editor` + `HarnessBridge.cs`：受控批处理桥，支持 `project_info / list_assets / get_hierarchy / create_scene / add_object / create_material / create_prefab / assign_material / set_build_scenes`，模板自带桥并自动补装到旧工程；
-  - 新增 `game_unity_diagnose`：把 job 日志与 `editmode.xml` 解析成编译错误文件/行号/错误码、失败测试与通过/失败统计；
+  - 新增 `game_unity_diagnose`：把 job 日志与 EditMode XML 解析成编译错误文件/行号/错误码、失败测试与通过/失败统计（V0.7.1 起 XML 按 job 隔离，缺 XML 判未验证/失败）；
   - CLI 增加 `inspect / editor / diagnose`；MCP 增加 `resources/list|read` 与 `prompts/list|get`，共享 `game-harness` skill 内容；
   - 独立探针 `examples/probes/tool-layer`：9 类编辑器动作共 12 次成功调用（另有 1 次漏传 `scene_path` 的错误路径验证），创建场景、材质、对象层级、预制体并读回层级；EditMode **7/7**、Windows 构建、`-rb-smoke` 通过；临时写入 `Broken.cs` 后诊断精确返回 `CS0103` 文件/行号，移除后编译恢复；
   - Node 单元测试 **26/26** 通过，`npm run check` 通过。
@@ -57,7 +57,15 @@
   - 新增 `lib/assets.mjs` 与 `game_art_inspect` / CLI `art-inspect`：模型/程序化网格/贴图尺寸/音频/材质统计、`ArtIncoming/` 导入检查、素材台账、四条美术路线（`docs/ART_PIPELINE.md`）；
   - `HarnessBridge.cs` 新增 `create_procedural_mesh`，支持 `ramp / stairs / arch / column / disc / rock` 六种低模（底面中心为原点、硬边、确定性 seed），`add_object` 支持 `mesh_path` + `add_collider`；同步 `templates/unity-slice` 与 `templates/rollball-3d`；
   - 独立探针 `examples/probes/art-pipeline`：6 种程序化网格真实验证；`Showcase.unity` 放 7 个网格对象（含 Column 父子层级）并读回 MeshFilter/MeshRenderer/MeshCollider；`art-inspect` 识别 6 个程序化网格；EditMode **7/7**、Windows 构建（约 28 秒）、`-rb-smoke` 退出 0（`rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`）；
-  - Node 单元测试 **30/30** 通过，`npm run check` 通过。
+  - Node 单元测试 **30/30** 通过（V0.7 当时的测试数），`npm run check` 通过。
+- **V0.7.1 已验证部分（2026-12-22 · 审计修复）**：
+  - 判定收紧：新增 `lib/unity-parsers.mjs`（`isPassingTestSummary`）与 `lib/evidence.mjs`（`verifyEvidence`）；`tests === null` 或缺本任务测试 XML 判未验证/失败，ok 需 job passed、exit=0、日志非空、无编译/通用错误、测试 XML 全通过（构建还需成功标记）；
+  - XML 按 job 隔离：EditMode 输出到 `.game-harness/test-results/editmode-<jobId>.xml`，不再读取共享 `editmode.xml`，也不用 mtime 兜底；
+  - 证据可核对：`evidence` 必须带真实 `job_id`，工具回查 `jobs/*.json` 的 status/exit_code、日志、测试 XML 与测试数；evidence 文本中的 `7/7`、`passed=7`、`failed=0` 等声明与 job 对不上就拒；`free` 模式下任务 `done` 仍要求已验证证据，错误文案不再教代理切 `free`；
+  - 模式用户开关：`project.json` 记录 `mode_policy: "user_only"`，`game_project_update` 移除 `mode`，`updateProject` 非用户调用抛 `MODE_USER_ONLY`；CLI 新增 `game-harness mode guided|free`（`ctx.actor='user'`）；`game_project_init` 由代理传 `mode:'free'` 也抛 `MODE_USER_ONLY`，仅用户终端 `init --mode free` 可通过（CLI init 传 `actor:'user'`）；
+  - 任务监管：`lib/jobs.mjs` + `lib/job-runner.mjs` 每个 job 由独立监管进程管理，记录 `pid`/`timeout_ms`/测试快照；支持 `cancelJob` 与 `game_job_cancel`/CLI `cancel`；超时标 `timed_out`、取消标 `cancelled` 并终止进程树；Unity 任务用启动锁互斥（`JOB_LOCKED`），CLI 启动后台任务立即返回；
+  - 宣称收回：删除全部 Unreal 探测/预设/工具字段（仅支持 Unity）；`docs/CAPABILITY_MATRIX.md` 改名为 `docs/SELF_BUILT_VALIDATION.md`，明确仅自建样本验证，四个 RollBall 变体合为同源组、不并列 N/N，未做陌生开源 Unity 工程与外部 Mono 构建验证；
+  - 23 个工具（新增 `game_job_cancel`），Node 单元测试 **36/36** 通过，`npm run check` 通过；真实 Unity 工程 `examples/probes/art-pipeline` 经 CLI 运行 `unity_editmode_tests`：job `job-mxy1sg8j-822e` passed/exit=0、7/7、生成隔离 XML `editmode-job-mxy1sg8j-822e.xml`；`verifyEvidence` 接受 `job-mxy1sg8j-822e passed；EditMode 7/7 通过，failed=0`，拒绝 `8/8`（`EVIDENCE_CLAIM_MISMATCH`）。
 
 ## 4. 路线
 
@@ -117,13 +125,14 @@
 - [x] 可选模板：`grid`（2D 格子肉鸽）与 `rollball`（3D 物理探针），已有工程不覆盖
 - [x] REA 6.0.0 参考 JS 分析适配器：授权确认、输出隔离、证据摘要、CLI/MCP/DSH 三入口共用
 - [x] REA 探针闭环：`BEHAVIOR_SPEC.md` + 11 条验收用例通过
-- [x] 跨项目能力验证矩阵 `docs/CAPABILITY_MATRIX.md`
+- [x] 自建样本验证与证据边界 `docs/SELF_BUILT_VALIDATION.md`（仅自建样本，含 RollBall 同源组说明；不称跨项目验证）
 - [x] 把第一轮试玩反馈修进 GridRun（UI/时长/升级取舍/反馈）并增加试玩记录（2/5）
 - [x] 新探针验证本地最佳记录/存档并整合进 GridRun 模板
 - [ ] 把 CLI/MCP 包成可双击/可安装的软件版（先做本地 Web 控制台或 Tauri 壳，核心不动）
 - [ ] 一键生成 DSH / Claude / Cursor / Codex 等客户端的 MCP 配置
 - [ ] 发布 npm 包与 GitHub Release
-- [ ] 可选：REA 更多输入形态（原生二进制/APK/ASAR）与 Unreal 预设（仅明确需要 3D 大场景时）
+- [ ] 跨项目验证：跑通一个陌生开源 Unity 工程与一个外部 Mono 构建后，再把 `docs/SELF_BUILT_VALIDATION.md` 升级为跨项目验证
+- [ ] 可选：REA 更多输入形态（原生二进制/APK/ASAR）；Unreal 已从当前范围移除，不做支持宣称
 
 ## 5. 风险与止损
 
@@ -131,7 +140,8 @@
 | --- | --- |
 | GT 730 性能有限 | 2D/轻量 3D、1280×720、关闭重后处理；先占位美术 |
 | AI 写散工程（弱模型） | guided 模式：一次一个 P0、证据闭环、阶段门 |
-| 强模型被规则束缚 | free 模式 + `game_custom_run` + 只用原语；规则仅写入 AGENTS.md 建议 |
+| 强模型被规则束缚 | free 模式（用户切换）+ `game_custom_run` + 只用原语；规则仅写入 AGENTS.md 建议；`done` 仍保留可回查证据，不放宽真实性 |
+| 代理伪造/夸大验证 | evidence 强制真实 job_id，工具回查 job 状态/退出码/日志/测试 XML 与数字声明，对不上就拒；无 XML 判未验证；模式只能用户切 |
 | Unity 版本/网络差异 | `scaffold` 动态读取内置 Test Framework 版本；构建预设用 `-executeMethod` |
 | 版权/许可 | 不复制参考游戏素材/代码；只用 CC0/许可清晰素材并记录；不做破解/绕过授权组件 |
 | REA 版本与 Windows 自检 | 本机锁定 `rea-agents@6.0.0`；6.5+/6.7+ 实测原生 DACL 自检失败，7.x 还要求更高 Node 小版本；通过 `GAME_HARNESS_REA_PACKAGE` 可覆盖并重跑探针 |
