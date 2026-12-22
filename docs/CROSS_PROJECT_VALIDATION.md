@@ -1,12 +1,13 @@
-# 跨项目验证与自建样本验证（2026-12-22，含外部构建/测试修复复验）
+# 跨项目验证与自建样本验证（2026-12-22，V0.7.3 含 RoboDash 外部验证）
 
 > **范围与证据边界**：本文件记录 V0.7.1 的自建样本验证，以及 2026-12-22 的外部验证与修复复验：
 >
 > 1. **陌生开源 Unity 源码工程 `Unity-Technologies/UnityPlayground`（MIT）**：跑通 `inspect`、`reference-study`、`unity_compile`、编辑器桥 `project_info` / `get_hierarchy`；`unity_editmode_tests` 因工程没有测试用例产出 0/0，被正确判为“未验证/失败”。修复后 `inspect` 能通过 `packages-lock.json` 识别内置 Test Framework（1.9.0，builtin）；`unity_build_windows` 自动补装通用 `BuildGame.cs` 后构建通过（`job-mxy3hygf-69c8`，exit=0）。
 > 2. **陌生开源 Unity 测试工程 `varadig/UnitySystemsShowcase`（MIT）**：工程自带真实 EditMode 测试；原样运行因 Unity Package Manager 拉取 GitHub git 依赖时连接被重置而失败（`job-mxy3nzoh-fe3b`，exit=1、无测试 XML，被诊断为未验证/失败）。在隔离副本中仅把 `VContainer 1.20.0` 的 git 依赖替换为同版本本地包后（测试与业务源码未改），EditMode 测试 **85/85 通过**（`job-mxy3pzqd-cca0`，exit=0），并通过 `game_gate_set` 证据回查。
 > 3. **外部 Mono 构建 `Interkarma/daggerfall-unity` `v1.1.1-cve-2025` 的 Windows 64 位 Release（MIT 代码）**：`reference-study --authorized` 对 6/6 个用户程序集分析成功。
+> 4. **awesome-unity 样本 `Unity-Technologies/2d-gamedemo-robodash`（MIT，commit `51793174…`，声明 Unity 2019.3.0f3）**：仓库外副本经 Unity 6000.7.1f1 打开后，跑通 `inspect`（含 V0.7.3 只读诊断）→ `reference-study` → `unity_compile` → `unity_editmode_tests`（验证副本新增 1 条最小夹具，**1/1 通过**）→ `unity_build_windows`（exit=0，产出 `GameHarness.exe` 139,380,561 bytes）。原工程无测试；旧 `TilemapCollider2D` 场景在 6000.7.1 的 `EditorSceneManager.OpenScene` 下会崩溃，详见第 4 节。
 >
-> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 5 节。对应代码：Game Harness V0.7.2（23 个工具，40 项 Node 单元测试；V0.7.1 跨工程验证时为 38 项）。
+> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 6 节。对应代码：Game Harness V0.7.3（23 个工具，41 项 Node 单元测试；V0.7.2 为 40 项，V0.7.1 跨工程验证时为 38 项）。
 
 ## 1. 外部验证 A：陌生开源 Unity 工程 UnityPlayground
 
@@ -132,23 +133,66 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - **证据规模**：仅 6 个程序集就生成约 197 MB 原始 JSON；后续需要按命名空间/域过滤与输出限量。
 - **静态证据不是行为规格**：类型/方法/字段/调用边只给出结构坐标，不证明运行时行为，也不替代自有行为规格与验收用例；仍不复制源码/素材、不破解、不脱壳。
 
-## 4. 跨项目与外部验证矩阵（严格按证据）
+## 4. 外部验证 D：RoboDash（awesome-unity 样本，V0.7.3 P1）
 
-| 能力 | 自建样本 | 陌生开源 Unity 工程（UnityPlayground） | 外部测试工程（UnitySystemsShowcase，依赖本地化） | 外部 Mono 构建（Daggerfall Unity） | 当前可宣称 |
-| --- | --- | --- | --- | --- | --- |
-| 只读工程检查 `inspect` | 通过 | 通过；修复后识别 `Test Framework 1.9.0（builtin）` | 通过（识别 10 个 asmdef 与测试程序集） | 不适用 | 已跨项目验证（含 packages-lock 回退识别） |
-| REA 源码参考拆解 | 通过（RollBall 源码、自建 JS 探针） | 通过（103 类、14 类设计信号） | 未运行 | 不适用 | 已跨项目验证（外部 JS 应用仍未验证） |
-| REA 托管构建参考拆解 | 通过（RollBall 构建 2/2，7 类型/57 方法/422 调用边） | 不适用 | 不适用 | 通过（6/6 分析成功；最多 6 个程序集、含过滤噪声） | 已跨项目验证，但受 6 个程序集上限与程序集过滤边界限制 |
-| 编辑器桥只读动作 | 通过（tool-layer 12 次成功调用） | 通过（`project_info`、`get_hierarchy` 50 对象） | 未运行 | 不适用 | 已跨项目验证（仅只读两动作；写动作未在外部工程验证） |
-| 批处理编译 `unity_compile` | 通过（含 `job-mxy3sjxo-2d76` 前编译） | 通过（`job-mxy2ifx9-061b`，exit=0，错误 0） | 未单列编译任务；测试任务编译错误 0 | 不适用 | 已跨项目验证 |
-| EditMode 测试判定 | 通过（自建 19/19、7/7 等；复验 `job-mxy3sjxo-2d76` 19/19） | 0/0 被正确拒判；工程无真实测试 | 通过（依赖本地化后 **85/85**，`job-mxy3pzqd-cca0`，证据回查接受） | 不适用 | 已跨项目验证；原样 manifest 受 git 网络失败阻断，非源码/测试问题 |
-| Windows 构建预设 | 通过（自建 `job-mxy3rbd8-b8d6`，19/19 测试 `job-mxy3sjxo-2d76`） | **通过**：自动补装 `BuildGame.cs` 后 `job-mxy3hygf-69c8`，exit=0，Mono 构建 | 未运行（不宣称） | 不适用 | 已跨项目验证；构建预设可自举 `BuildGame.cs`，但只验证 UnityPlayground 与自建模板 |
-| 证据回查 `verifyEvidence` | 通过（7/7 接受、8/8 拒绝、缺失 XML/0/0 拒绝） | 通过（编译 job 接受；0/0 job 以 `EVIDENCE_TESTS_NOT_PASSED` 拒绝） | 通过（`G0` 接受 `job-mxy3pzqd-cca0 passed；EditMode 85/85 通过`） | 不适用 | 已跨项目验证 |
-| 外部 JS/ASAR、IL2CPP、FBX/GLB | 仅自建 JS 探针；IL2CPP 仅清点；FBX/GLB 未实测 | 不适用 | 不适用 | 不适用 | 未验证，不宣称 |
+### 4.1 参考对象、隔离与版本漂移
 
-## 5. 自建样本验证（基线）
+- 仓库：`Unity-Technologies/2d-gamedemo-robodash`（<https://github.com/Unity-Technologies/2d-gamedemo-robodash>），根 `LICENSE.md` 为 MIT（Copyright (c) 2016 Unity Technologies）；基线 commit `517931743ef3da8440af44ff3f2efb415e9599bd`（2020-01-31，`2019.3/update (#5)`）。
+- 下载：`https://codeload.github.com/Unity-Technologies/2d-gamedemo-robodash/zip/refs/heads/master`（12.4 MB），解压到仓库外 `C:\Users\admin\Documents\game-harness-validation\robodash-workspace\UnityProject`；本仓库未复制其源码、场景或素材。
+- 工程声明 Unity `2019.3.0f3`。首次被 Unity `6000.7.1f1` 打开后（仓库外副本），`ProjectVersion.txt` 升级为 `6000.7.1f1`，包 39 → 49，Test Framework 1.1.3 → 1.9.0；这些自动改写只发生在仓库外验证副本。
+- 原工程**没有测试文件与 asmdef**；为验证真实 `unity_editmode_tests` 通过路径，仅在仓库外验证副本新增 `Assets/Validation/EditMode/RoboDash.Validation.EditModeTests.asmdef` 与 `BuildSceneValidationTests.cs` 两个夹具文件，未改 RoboDash 业务源码、场景或预制体。
 
-### 5.1 GridRun（2D 规则 + IMGUI + 真实试玩）
+### 4.2 工具层执行结果
+
+| 能力 | 命令 / 动作 | 真实结果（job / 输出） | 结论 / 边界 |
+| --- | --- | --- | --- |
+| 只读检查 + 静态诊断（导入前） | `inspect --workspace <ws>` | Unity `2019.3.0f3`、包 39、Test Framework 1.1.3、场景 1、预制体 28、材质 11、脚本 56、asmdef 0；构建场景 1/1 启用、磁盘场景 1、缺失 0；诊断 **错误 0 / 提醒 2**：缺失脚本 0、未解析脚本 GUID 1、未解析资源引用 11（尚未导入、无 `Library/PackageCache` 时包内引用会被提示），桥与 `BuildGame.cs` 未装；场景 `Assets/Scenes/main.unity` 结构化读出 **9 对象 / 9 Transform / 58 嵌套预制体 · 根对象 `Grid`**；预制体结构如 `Hero.prefab` 22 对象/1 嵌套预制体、`Hurt` 等；报告写入 `inspect-before-import.txt` | 诊断在真实 2D 示例工程可读；导入前未解析提示符合预期 |
+| 只读检查 + 静态诊断（导入后） | `inspect --workspace <ws>` | Unity `6000.7.1f1`、包 49、Test Framework 1.9.0；资源计数不变；诊断仍为 **错误 0 / 提醒 2**：未解析脚本 GUID 1、未解析资源引用 11（如 `Assets/Materials/bg.mat` 等引用 `4f94d1c0…`、`9237d782…`、`a7f4e931…`、`5834d9d9…`、`c981ca63…`，以及 `Assets/Prefabs/Canvas stack.prefab` 的旧 UGUI 脚本 GUID `f70555f1…`）；这些 GUID 确实不在 `Assets/Packages/Library/PackageCache` 的 `.meta` 索引中，属于 2019.3→6000.7.1 升级后遗留的旧内置/UGUI 引用，编译与构建均通过；`BuildGame.cs` 仍未装 | 提醒不是缺失脚本（错误 0），但需人工核对旧包引用；`inspect` 只做 GUID 级检查，不判断旧内置 GUID 的引擎兼容映射 |
+| REA 源码参考拆解 | `reference-study <ws>\UnityProject --authorized --output-dir <ws>\reference-study` | `kind=unity-project`；类 **68**（MonoBehaviour 26 / ScriptableObject 0）、脚本 56、场景 1、预制体 28、设计信号 15 类；输出 `REFERENCE_STUDY.md`、`study.json` 在 `<ws>\reference-study` | MIT 外部工程源码拆解通过；只证明静态拆解，不复制源码/素材 |
+| 批处理编译（导入前首跑） | `preset unity_compile --timeout-ms 900000` | `job-mxy4x9u6-4fea`：`passed` / exit=0，03:19:08.049Z → 03:20:08.428Z（约 60 秒，pid 19928）；Unity 6000.7.1f1 自动导入并编译成功 | 编译链路在 2019.3 老工程升级副本通过 |
+| 批处理编译（加夹具后复跑） | 同上 | `job-mxy55gmh-b67b`：`passed` / exit=0，约 11 秒 | 新增最小 EditMode 夹具可编译 |
+| EditMode 测试（原样/打开场景夹具，失败记录） | `preset unity_editmode_tests --timeout-ms 600000` | `job-mxy52tfq-fa42`、`job-mxy53k8b-8488`、`job-mxy54eu1-fd75`：均 `failed` / exit=`3221225477`（0xC0000005 access violation）；首跑用了会 `EditorSceneManager.OpenScene(scenes[0].path)` 的夹具，日志在 `Loaded scene 'Assets/Scenes/main.unity'` 后记录 `TilemapCollider2D object at version 1, below the supported minimum (2)` 并崩溃 | Unity 6000.7.1 在批处理 EditMode 中直接打开该 2019.3 旧场景会崩；不是工具判定问题；这 3 次失败不算通过 |
+| EditMode 测试（最小夹具，通过） | 同上（验证副本夹具改为只断言构建场景已注册、启用、`SceneAsset` 可加载、文件存在，不打开场景） | `job-mxy56exh-0cd4`：`passed` / exit=0，03:26:14.551Z → 03:26:26.712Z；测试 **1/1 通过**，`result=Passed`；XML `test-results/editmode-job-mxy56exh-0cd4.xml` | **验证副本新增的最小测试夹具通过 1/1**；不代表原工程自带测试通过（原工程 0 测试）；未验证旧场景在 EditMode 中打开/编辑 |
+| Windows 构建 | `preset unity_build_windows --timeout-ms 900000` | `job-mxy56sli-b125`：`passed` / exit=0，03:26:32.264Z → 03:27:15.550Z（约 43 秒）；自动补装 `UnityProject\Assets\GameHarness\Editor\BuildGame.cs`；日志 `Build Finished, Result: Success.` 与 `[GameHarness] Windows build succeeded: ...\UnityProject\Builds\Windows\GameHarness.exe (139380561 bytes)` | **跨项目构建通过**（2019.3 工程升级到 6000.7.1 的仓库外副本）；产物未做试玩/smoke 验证，不宣称可玩性 |
+
+原始产物（仓库外，保留在验证机）：
+
+- `C:\Users\admin\Documents\game-harness-validation\robodash-workspace\inspect-before-import.txt`、`inspect-after-import.txt`
+- `...\reference-study\REFERENCE_STUDY.md`、`study.json`
+- `...\.game-harness\jobs\job-mxy4x9u6-4fea.json` / `.log`（首跑编译）
+- `...\.game-harness\jobs\job-mxy55gmh-b67b.json` / `.log`（夹具编译）
+- `...\.game-harness\jobs\job-mxy52tfq-fa42.json`、`job-mxy53k8b-8488.json`、`job-mxy54eu1-fd75.json`（打开旧场景崩溃的失败记录）
+- `...\.game-harness\jobs\job-mxy56exh-0cd4.json` / `.log`、`test-results\editmode-job-mxy56exh-0cd4.xml`（1/1 通过）
+- `...\.game-harness\jobs\job-mxy56sli-b125.json` / `.log`（构建通过）
+- `...\UnityProject\Assets\Validation\EditMode\*`（仅验证副本的最小夹具）
+- `...\UnityProject\Assets\GameHarness\Editor\BuildGame.cs`（自动补装）
+- `...\UnityProject\Builds\Windows\GameHarness.exe`（139,380,561 bytes）及同目录数据文件
+
+### 4.3 边界与读数注意
+
+1. **原工程无自带测试**：1/1 通过的是验证副本新增的最小夹具，只证明 `unity_editmode_tests` 生成按 job 隔离 XML 并正确读取 NUnit 结果；不能当作 RoboDash 原业务规则的外部测试覆盖。真实外部自带测试仍只有 UnitySystemsShowcase 的 85/85。
+2. **旧场景兼容性边界**：RoboDash 的 `Assets/Scenes/main.unity` 含 2019.3 版 `TilemapCollider2D` v1（Unity 6000.7.1 日志提示最低支持 v2）。用 `EditorSceneManager.OpenScene` 打开会崩溃（exit `3221225477`）；从新场景重建或先在合适 Unity 版本重存场景未在本轮验证。`unity_build_windows` 构建该场景却能成功，不能反推“EditMode 打开场景已通过”。
+3. **未解析旧内置 GUID 提醒**：升级后仍有 1 个脚本 GUID + 11 个资源引用 GUID 不在 `.meta` 索引中，均源于旧 UGUI/资源引用，`错误 0` 且编译/构建通过。`game_unity_inspect` 只按 GUID 报告未解析，不替引擎判断旧版本内置兼容映射；不要直接把它全部当“坏资源”，但也不能忽略。
+4. **UDS 日志噪声**：本机 Unity 6000.7.1 批处理日志在项目加载阶段记录 `Failed to initialise UDS client ...` 与 `Aborting batchmode due to fatal error`，但进程 exit=0、编译/构建成功标记和 EditMode XML 均正常；工具判定以 job `status`/`exit_code`、测试 XML 与构建成功标记综合为准（`job-mxy56exh-0cd4` 的 `diagnose` 也判通过），不能只看单行日志。
+
+## 5. 跨项目与外部验证矩阵（严格按证据）
+
+| 能力 | 自建样本 | 陌生开源 Unity 工程（UnityPlayground） | 外部测试工程（UnitySystemsShowcase，依赖本地化） | 外部 Mono 构建（Daggerfall Unity） | awesome-unity 示例（RoboDash，验证副本加夹具） | 当前可宣称 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 只读工程检查 `inspect` | 通过 | 通过；修复后识别 `Test Framework 1.9.0（builtin）` | 通过（识别 10 个 asmdef 与测试程序集） | 不适用 | 通过（升级前 2019.3.0f3 / 升级后 6000.7.1f1；诊断错误 0、提醒 2） | 已跨项目验证（含 packages-lock 回退识别） |
+| 只读静态诊断（V0.7.3） | 通过（单测覆盖缺失脚本/未解析 GUID/asmdef/构建配置/结构/截断） | 未专项运行（不宣称） | 未运行（不宣称） | 不适用 | 通过：1 场景 9 对象/9 Transform/58 嵌套预制体、28 预制体结构、构建 1/1、不存在缺失脚本；旧 UGUI 遗留 GUID 提醒 2 类 | 已有合成单测与 1 个真实工程（RoboDash）验证；未在第二外部工程复验 |
+| REA 源码参考拆解 | 通过（RollBall 源码、自建 JS 探针） | 通过（103 类、14 类设计信号） | 未运行 | 不适用 | 通过（68 类、56 脚本、1 场景、28 预制体、15 类设计信号） | 已跨项目验证（外部 JS 应用仍未验证） |
+| REA 托管构建参考拆解 | 通过（RollBall 构建 2/2，7 类型/57 方法/422 调用边） | 不适用 | 不适用 | 通过（6/6 分析成功；最多 6 个程序集、含过滤噪声） | 不适用 | 已跨项目验证，但受 6 个程序集上限与程序集过滤边界限制 |
+| 编辑器桥只读动作 | 通过（tool-layer 12 次成功调用） | 通过（`project_info`、`get_hierarchy` 50 对象） | 未运行 | 不适用 | 未运行（不宣称） | 已跨项目验证（仅只读两动作；写动作未在外部工程验证） |
+| 批处理编译 `unity_compile` | 通过（含 `job-mxy3sjxo-2d76` 前编译） | 通过（`job-mxy2ifx9-061b`，exit=0，错误 0） | 未单列编译任务；测试任务编译错误 0 | 不适用 | 通过（`job-mxy4x9u6-4fea` exit=0；加夹具后 `job-mxy55gmh-b67b` exit=0） | 已跨项目验证 |
+| EditMode 测试判定 | 通过（自建 19/19、7/7 等；复验 `job-mxy3sjxo-2d76` 19/19） | 0/0 被正确拒判；工程无真实测试 | 通过（依赖本地化后 **85/85**，`job-mxy3pzqd-cca0`，证据回查接受） | 不适用 | 通过（验证副本新增夹具 **1/1**，`job-mxy56exh-0cd4`；原工程无测试；旧场景 `OpenScene` 崩溃 3 次记录） | 已跨项目验证；外部真实自带测试通过仍以 UnitySystemsShowcase 为主 |
+| Windows 构建预设 | 通过（自建 `job-mxy3rbd8-b8d6`，19/19 测试 `job-mxy3sjxo-2d76`） | **通过**：自动补装 `BuildGame.cs` 后 `job-mxy3hygf-69c8`，exit=0，Mono 构建 | 未运行（不宣称） | 不适用 | **通过**：自动补装 `BuildGame.cs` 后 `job-mxy56sli-b125`，exit=0，产出 `GameHarness.exe` 139,380,561 bytes | 已跨项目验证（UnityPlayground + RoboDash 两例）；未对 RoboDash 产物做 smoke/试玩 |
+| 证据回查 `verifyEvidence` | 通过（7/7 接受、8/8 拒绝、缺失 XML/0/0 拒绝） | 通过（编译 job 接受；0/0 job 以 `EVIDENCE_TESTS_NOT_PASSED` 拒绝） | 通过（`G0` 接受 `job-mxy3pzqd-cca0 passed；EditMode 85/85 通过`） | 不适用 | 未运行（不宣称） | 已跨项目验证（RoboDash 未单独复验证据回查） |
+| 外部 JS/ASAR、IL2CPP、FBX/GLB | 仅自建 JS 探针；IL2CPP 仅清点；FBX/GLB 未实测 | 不适用 | 不适用 | 不适用 | 不适用 | 未验证，不宣称 |
+
+## 6. 自建样本验证（基线）
+
+### 6.1 GridRun（2D 规则 + IMGUI + 真实试玩）
 
 样本：`examples/first-slice`，模板：`templates/unity-slice`。
 
@@ -158,7 +202,7 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - 2026-12-22 构建脚本改动后复验：`job-mxy3rbd8-b8d6`（`unity_build_windows`，passed / exit=0，约 12 秒），日志 `[GameHarness] Windows build scenes (1): Assets/Game/Scenes/Main.unity`、`[GameHarness] Windows build succeeded: ... (96065894 bytes)`；`job-mxy3sjxo-2d76`（`unity_editmode_tests`，passed / exit=0，19/19，result=Passed）。
 - 局限：仍为占位美术/无音效；真人试玩仅 2/5；内容仍主要在 C# 中，尚未数据化。
 
-### 5.2 REA JavaScript 参考样本
+### 6.2 REA JavaScript 参考样本
 
 样本：`examples/probes/reference-js`，分析结果：`examples/probes/reference-js-analysis`。
 
@@ -166,11 +210,11 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - 适配器 `game-harness rea-analyze ... --authorized` 生成证据与摘要约 8.3 秒；据此编写的 11 条行为验收用例全部通过。
 - 边界：自建授权样本，只证明“REA 证据 → 行为规格 → 验收用例”的流程；静态结果不等于运行证明，也未验证第三方 JS/ASAR 应用。
 
-### 5.3 RollBall 同源样本组
+### 6.3 RollBall 同源样本组
 
 基础样本：`examples/probes/roll-ball`，模板：`templates/rollball-3d`。其下探针共享同一套 RollBall 规则、模板与基础测试集，只是各自附加不同能力夹具。
 
-#### 5.3.1 基础样本：RollBall 3D 物理
+#### 6.3.1 基础样本：RollBall 3D 物理
 
 - 验证内容：3D 场景、Rigidbody 移动、触发器拾取、追猎者伤害、Resources 材质、失败/胜利遮罩。
 - 真实验证：独立工程 Windows 构建通过、`-rb-smoke` 退出 0、窗口渲染/移动/超时失败遮罩验证；从 `templates/rollball-3d` 新目录 `init → scaffold → unity_editmode_tests` 复验通过，`-rb-smoke` 日志 `moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`。
@@ -185,7 +229,7 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 | `examples/probes/art-pipeline`（3D 美术管线探针） | `create_procedural_mesh` 真实生成 6 种网格（Ramp 18 顶点/8 三角、Stairs 100/50、Arch 224/112、Column 80/32、Platform 240/96、Rock 240/80）；`Showcase.unity` 放入 7 个网格对象（含 Column 子对象）并读回 MeshFilter/MeshRenderer/MeshCollider；`art-inspect` 识别 6 个 `.asset` 程序化网格；Windows 构建 + `-rb-smoke` 通过 | 同一 RollBall 模板工程与基础测试集。已整合 `lib/assets.mjs`、`game_art_inspect`、`create_procedural_mesh` 与 `add_object(mesh_path)`。Blender 未安装；真实 FBX/GLB 导入未实测。 |
 | `examples/probes/reference-unity-study`（REA 参考拆解探针） | 对自建 RollBall Windows Mono 构建运行 `reference-study --authorized`：119 个 DLL 过滤出 2 个用户程序集（`RollBall.Core.dll`、`RollBall.Presentation.dll`），2/2 分析成功；用户类型 7、方法 57、调用边 422、覆盖率 complete；源码工程扫描 13 类、8 脚本、2 场景、1 预制体、14 类设计信号；报告含 9 条“怎么做成一款游戏”拆解清单 | 分析对象是本仓库自建 RollBall 构建/源码，不是第三方或陌生开源工程。已整合 `lib/reference.mjs`、`game_reference_study`、CLI `reference-study`。只分析有权分析的对象；不复制源码/素材；IL2CPP 只清点不脱壳；不提供破解/去 DRM/加密资源包解包。 |
 
-### 5.4 V0.7.1 真实 Unity 复核（自建 RollBall 同源工程）
+### 6.4 V0.7.1 真实 Unity 复核（自建 RollBall 同源工程）
 
 对 `examples/probes/art-pipeline`（RollBall 同源模板工程）用 CLI 运行 `preset unity_editmode_tests --timeout-ms 180000`：
 
@@ -197,7 +241,7 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 
 同源 RollBall 工程与 V0.7.1 复核仍作为能力基线，不用作陌生项目证据。
 
-## 6. 从验证得到的整合原则
+## 7. 从验证得到的整合原则
 
 1. **能力先独立探针验证，再回写核心**：只有真实跑通并留下日志/测试 XML/job 记录的能力才写进工具与模板；未运行的层不写成已通过。
 2. **同源样本不冒充跨项目证据**：RollBall 的基础与变体共享规则/模板，合并后的测试数不是独立项目数；跨项目结论必须写明参考对象来源、许可证、版本/commit、命令、job id 与失败边界。
@@ -213,7 +257,7 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 12. **外部依赖适配必须如实标注**：远程 git 包依赖可能因网络无法拉取而阻断 Package Manager；在验证副本中用同版本本地包替换依赖、且不改业务/测试源码时，可以作为环境绕过手段，但结论必须标注“依赖本地化”，不得说成原 manifest 原样通过。工具本身不自动 vendoring 第三方包。
 13. **辅助脚本可自举，但要显式报冲突**：`unity_build_windows` 在缺少 `BuildGame.cs` 时会自动补装通用构建脚本；若工程已有同名 `GameHarness.EditorTools.BuildGame` 但缺少 `BuildWindows`，必须报 `BUILD_HELPER_CONFLICT`，不能静默覆盖或继续执行。
 
-## 7. 尚未完成 / 明确风险
+## 8. 尚未完成 / 明确风险
 
 - **外部 git 包依赖未自动处理**：UnitySystemsShowcase 原样运行在拉取 `https://github.com/hadashiA/VContainer.git` 时 `Connection was reset` 失败（`job-mxy3nzoh-fe3b`）；需网络可访问或像本次验证一样手工准备同版本本地包并改 `manifest.json`。工具不会自动下载/替换第三方包依赖。
 - **Unity 版本漂移**：UnityPlayground 声明 `6000.0.66f2`，用 `6000.7.1f1` 打开后自动升级包并改写 9 个受控文件；UnitySystemsShowcase 声明 `6000.3.10f1`，用 `6000.7.1f1` 打开后自动把 test-framework 1.6.0 升到 1.9.0、ugui 2.0.0 升到 2.7.0 等。外部工程验证必须在干净副本或 VCS 上进行并检查改动。
@@ -222,13 +266,15 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - **外部真实 EditMode 通过只验证了一例**：UnitySystemsShowcase 在依赖本地化后 85/85 通过；该项目为 Unity 6 示例、1 个 EditMode 测试程序集，不代表所有外部工程测试都能直接通过。PlayMode 测试、测试过滤与覆盖率未验证。
 - **Unity 编辑器桥**只有 10 个固定动作（`project_info / list_assets / get_hierarchy / create_scene / add_object / create_material / create_prefab / assign_material / set_build_scenes / create_procedural_mesh`）；没有删除/移动对象、任意组件属性设置、批量预制体变体或 Play Mode 控制。复杂逻辑仍需写 C#/Editor 脚本或 `game_custom_run`。
 - **批处理每次都是新 Unity 进程**：`add_object/assign_material/create_prefab/get_hierarchy` 等必须显式传 `scene_path`，否则使用未保存空场景并报错。
-- **诊断覆盖范围**：已支持按 job 隔离的 EditMode NUnit XML、日志编译错误与 Windows 构建成功标记；PlayMode 测试 XML、构建报告 JSON 与更细的编辑器异常栈尚未解析。
+- **旧版 Unity 场景/资源兼容性（RoboDash 验证暴露）**：RoboDash 的 `Assets/Scenes/main.unity` 是 2019.3 格式，含 `TilemapCollider2D` v1（Unity 6000.7.1 日志提示最低支持 v2）。仓库外验证副本的 EditMode 夹具一旦 `EditorSceneManager.OpenScene` 该场景，Unity 以 `3221225477`（0xC0000005）崩溃（`job-mxy52tfq-fa42`、`job-mxy53k8b-8488`、`job-mxy54eu1-fd75`）；同一副本 `unity_build_windows` 构建成功（`job-mxy56sli-b125`）。因此不要假设老工程在新 Unity 下能在 EditMode 中直接打开/编辑旧场景；升级到合适 Unity 版本后人工重存或重建场景的路径未验证。RoboDash 升级后还存在 1 个旧脚本 GUID + 11 个旧资源引用 GUID 不在 `.meta` 索引中（`inspect` 报提醒 2、错误 0），compile/build 均通过，人工需核对旧 UGUI/内置包映射。
+- **`inspect` 静态诊断覆盖边界**：只解析 `Assets` 下 `.unity/.prefab/.asset/.mat/.controller` 的 YAML 结构与 GUID；缺失脚本只识别 `m_Script` 为 `fileID: 0` 或全 0 GUID；GUID 索引来自 `Assets`、`Packages`、`Library/PackageCache` 的 `.meta`（上限 80,000 个），跳过 `0{16}` 开头的内置 GUID；只读单文件 8 MB/总量 96 MB，超出会显示截断提醒。不解析 ScriptableObject 自定义字段、ShaderGraph、子资源 fileID 是否有效，也不做“未使用资源”检查；`inspect` 报出未解析 GUID 是待核对提醒（可能是未导入包/旧内置 GUID/已删资源），不等于 Unity 一定报错。
+- **诊断覆盖范围**：已支持按 job 隔离的 EditMode NUnit XML、日志编译错误与 Windows 构建成功标记；PlayMode 测试 XML、构建报告 JSON 与更细的编辑器异常栈尚未解析。本机 Unity 6000.7.1 日志在项目加载阶段可能打印 `Failed to initialise UDS client ...` 与 `Aborting batchmode due to fatal error`，但 job exit=0、测试 XML/构建标记正常；判定应结合 job 状态、exit、XML 与成功标记，不能只看单行日志。
 - **GridRun 体验**：真人试玩记录仍为 2/5；无音效、动画与内容数据化；`MetaProgress` 只记录历史最佳，不提供解锁奖励。
 - **RollBall 只是能力探针**：计时收集 6 光球，不是完整产品；尚未与更深玩法结合。
 - **REA 覆盖范围与规模**：已验证 JavaScript 应用、Unity 源码工程与 Unity Mono 托管构建（`rea-dotnet-static`）；Windows Unity IL2CPP 构建仅清点、不脱壳；Android `.apk` 在 V0.7.2 支持只读静态清点（容器/AndroidManifest/引擎指纹/Unity 版本与 metadata 版本/脚本程序集名称/资源体积），已用用户提供的 3 个 APK 样本验证（输出在仓库外），不反编译、不脱壳、不提取资源或代码；原生二进制/IL2CPP 方法体还原/资源包解密未验证且不在范围内。外部 Mono 构建只分析前 6 个用户程序集，且过滤会把 `mcs.dll` 等系统/第三方程序集计入用户类型；大构建原始证据近 200 MB（本次约 196.96 MB）。任何第三方参考程序都必须先确认授权；本仓库只包含自建样本。
 - **3D 美术**：程序化低模与检查工具已实测；Blender 未安装（脚本建模路线未实测）；`ArtIncoming/` 尚未放入真实 FBX/GLB 走完导入；角色/绑定/动画/复杂着色器仍依赖外部工具与用户素材。
 
-## 8. 复现外部验证摘要
+## 9. 复现外部验证摘要
 
 ```powershell
 # 外部工程 A：UnityPlayground（仓库外干净副本）
@@ -250,4 +296,14 @@ node bin\game-harness.mjs tool game_gate_set --json '{"workspace":"C:\\Users\\ad
 
 # 外部 Mono 构建 C：Daggerfall Unity
 node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-validation\external-mono-build\daggerfall-unity-v1.1.1 --authorized --output-dir C:\Users\admin\Documents\game-harness-validation\external-mono-build\reference-study
+
+# 外部工程 D：RoboDash（awesome-unity 样本，MIT；仓库外副本）
+# 需先把 master zip 解压为 C:\Users\admin\Documents\game-harness-validation\robodash-workspace\UnityProject
+node bin\game-harness.mjs init --workspace C:\Users\admin\Documents\game-harness-validation\robodash-workspace --name "RoboDash 外部开源工程验证" --genre "2D 平台跳跃示例" --core-loop "验证工具层在 MIT 开源 Unity 2D 示例上的检查、拆解、编译、EditMode 与构建" --slice-minutes 5
+node bin\game-harness.mjs inspect --workspace C:\Users\admin\Documents\game-harness-validation\robodash-workspace
+node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-validation\robodash-workspace\UnityProject --authorized --output-dir C:\Users\admin\Documents\game-harness-validation\robodash-workspace\reference-study
+node bin\game-harness.mjs preset unity_compile --workspace C:\Users\admin\Documents\game-harness-validation\robodash-workspace --timeout-ms 900000
+# 原工程无测试：先在仓库外验证副本添加 Assets/Validation/EditMode 下的最小 asmdef + 测试夹具（勿打开旧场景），再运行：
+node bin\game-harness.mjs preset unity_editmode_tests --workspace C:\Users\admin\Documents\game-harness-validation\robodash-workspace --timeout-ms 600000
+node bin\game-harness.mjs preset unity_build_windows --workspace C:\Users\admin\Documents\game-harness-validation\robodash-workspace --timeout-ms 900000
 ```

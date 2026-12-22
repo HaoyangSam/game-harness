@@ -1,4 +1,4 @@
-# 用 REA 学习一款游戏是怎么做出来的（V0.7.2 更新）
+# 用 REA 学习一款游戏是怎么做出来的（V0.7.3 更新）
 
 > 原则：**学结构、学设计、学验收，不抄代码和素材。** 只分析你拥有或获得合法授权的参考对象；不提供破解、去 DRM、绕过付费/会员/广告、规避授权验证、解密加密资源包或提取商业游戏资源的能力。
 
@@ -83,6 +83,12 @@ MCP/DSH 中对应工具：`game_reference_study({ reference, authorized: true, o
 单元测试新增 2 项（合成 ZIP + 二进制 AXML），覆盖 Unity IL2CPP 清点、Cocos2d-x 识别、损坏清单回退警告与非法 ZIP 报错；Node 单元测试 **40/40** 通过。
 
 补充：3 个 APK 样本只用于验证“读取容器和清单”的工程能力；报告中的程序集名、目录名只作为架构线索，并不代表可读代码，也不作为破解/绕过任何授权或广告/付费机制的依据。
+
+### V0.7.3：RoboDash 开源工程（awesome-unity 样本，MIT）
+
+- 对象：`Unity-Technologies/2d-gamedemo-robodash`（commit `51793174…`，根 `LICENSE.md` 为 MIT），仓库外验证副本，未复制源码/素材进本仓库。
+- `reference-study --authorized` 输出 `kind=unity-project`：类 68（MonoBehaviour 26 / ScriptableObject 0）、脚本 56、场景 1、预制体 28、设计信号 15 类；报告与 `study.json` 位于 `game-harness-validation/robodash-workspace/reference-study/`。
+- 同一验证副本还跑通 `inspect`（含 V0.7.3 只读诊断）、`unity_compile`、`unity_editmode_tests`（验证副本新增最小夹具 1/1）与 `unity_build_windows`；旧 2019.3 场景不能直接在 Unity 6000.7.1 的 EditMode 中打开（`TilemapCollider2D` v1 < 最低 v2，崩溃），详见 `docs/CROSS_PROJECT_VALIDATION.md` 第 4 节。
 
 ## 限制
 

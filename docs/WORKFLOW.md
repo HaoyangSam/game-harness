@@ -20,7 +20,7 @@
 ## Unity 工具层（先看工程，再操作，再看结构化诊断）
 
 ```text
-game_unity_inspect                         ← 看版本/包/场景/预制体/材质/asmdef/构建场景
+game_unity_inspect                         ← 看版本/包/场景/预制体/材质/asmdef/构建场景 + 静态诊断（缺失脚本/未解析 GUID/结构/构建配置）
 game_unity_editor(action=...)              ← 列资源、读层级、建场景/对象/材质/预制体、赋材质、设构建场景
 game_preset_run(unity_compile|unity_editmode_tests|unity_build_windows)
 → game_unity_diagnose(job_id)              ← 文件/行号/错误码、失败测试、统计

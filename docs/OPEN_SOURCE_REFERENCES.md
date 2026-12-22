@@ -20,7 +20,7 @@
 - 与 Game Harness 直接相关的观察：
   - **`Sample Project` 约 31 项**：`Unity-Technologies/2d-gamedemo-robodash`、`Unity-Technologies/2d-techdemos`、`RedRunner`、`TowerDefense`、`MatchThreeGame`、`UnityGameTemplate`、`unity-design-patterns` 等适合作为后续“陌生开源工程验证池”候选（需逐一检查许可证、Unity 版本、测试依赖与离线可用性）。
   - **`Test` 仅 1 项**（`dogu-team/gamium`）：脚本化模拟游戏用户行为。说明生态里“可执行的行为测试/试玩自动化”仍是稀缺能力——Game Harness 已有 EditMode/构建/smoke/试玩记录闭环，可以继续走“可重复的 headless 行为探针”路线。
-  - **`Static Code Analysis` 约 21 项**：`mooble`（场景/预制体静态分析）、`sanity-checker`（缺失引用）、`DTValidator`（对象校验）、`uni-common-test-runner`、`UnityResourceChecker`、`UnityAssetUsageDetector` 等。Game Harness 当前 `game_unity_inspect` 只做工程/资源/程序集计数，下一阶段可考虑增加**场景/预制体引用完整性、缺失脚本、未使用资源**的只读诊断动作（借鉴问题域，不抄实现）。
+  - **`Static Code Analysis` 约 21 项**：`mooble`（场景/预制体静态分析）、`sanity-checker`（缺失引用）、`DTValidator`（对象校验）、`uni-common-test-runner`、`UnityResourceChecker`、`UnityAssetUsageDetector` 等。Game Harness 已在 V0.7.3 为 `game_unity_inspect` 增加**场景/预制体结构、缺失脚本、未解析脚本/资源/预制体 GUID、asmdef GUID 引用与构建配置的只读诊断**（借鉴问题域，实现自研；未做“未使用资源”检测）。
   - **`Reverse Engineering` 4 项**（UABE、UtinyRipper、Il2CppDumper、AssetStudio）：说明行业存在资源提取/IL2CPP 脱壳工具，但本项目的边界是不引入脱壳/解密/资源提取；只学习“结构清点”思路。
 - **行动建议**：
   1. 从 Sample Project 分类里挑选 1–2 个许可证清晰（优先 MIT/Apache-2.0）且不依赖联网包拉取的小型工程，作为外部验证样本；只验证工具层，不复制素材或代码。
@@ -77,8 +77,8 @@
 | 优先级 | 事项 | 状态 |
 | --- | --- | --- |
 | P0 | `reference-study` 支持 `.apk` 只读静态清点（容器/清单/引擎/程序集名称/资源体积），带授权确认与仓库外输出 | **已完成（V0.7.2）** |
-| P1 | 从 awesome-unity 选择 MIT/Apache-2.0 小型示例工程，验证 `inspect → reference-study → compile → editmode → build` 的跨项目流程；记录许可证与边界 | 待做 |
-| P1 | 给 `game_unity_inspect` 增加只读诊断：缺失脚本/引用、场景与预制体结构、构建配置检查（借鉴 Static Code Analysis 分类，问题域自研） | 待做 |
+| P1 | 从 awesome-unity 选择 MIT/Apache-2.0 小型示例工程，验证 `inspect → reference-study → compile → editmode → build` 的跨项目流程；记录许可证与边界 | **已完成（V0.7.3）**：`Unity-Technologies/2d-gamedemo-robodash`（MIT，commit `51793174…`，声明 Unity 2019.3.0f3，仓库外副本用 6000.7.1f1 打开）；`inspect` 错误 0/提醒 2，REA 68 类/15 类设计信号，编译 `job-mxy4x9u6-4fea` exit=0，验证副本新增最小 EditMode 夹具 `job-mxy56exh-0cd4` **1/1 通过**，构建 `job-mxy56sli-b125` exit=0（`GameHarness.exe` 139,380,561 bytes）。边界：原工程无测试；旧场景在 6000.7.1 的 `EditorSceneManager.OpenScene` 下会崩（`TilemapCollider2D` v1 < 最低 v2），见 `docs/CROSS_PROJECT_VALIDATION.md` |
+| P1 | 给 `game_unity_inspect` 增加只读诊断：缺失脚本/引用、场景与预制体结构、构建配置检查（借鉴 Static Code Analysis 分类，问题域自研） | **已完成（V0.7.3）**：纯静态读取 `Assets` 场景/预制体/资源 YAML 与 `.meta` 索引，输出缺失脚本、未解析脚本/资源/预制体 GUID、asmdef GUID 引用、场景/预制体结构、构建配置问题；不启动/修改 Unity；新增 1 项 Node 单测（41/41 通过） |
 | P2 | 模板内容数据化 + schema 校验（关卡/敌人/升级表），让 AI 通过数据文件扩展内容而非改规则代码 | 待做 |
 | P2 | 可选上下文导出（紧凑工程地图/AI 上下文包）与内容 schema 导出，保持强 AI 不被限制 | 待做 |
 | P3 | 第三方许可/署名检查扩展到模板与依赖清单 | 待做 |
@@ -89,4 +89,5 @@
 - `jynew/jynew`：自定义限制性许可，**不复制**其任何代码、素材、文本、配置或文档；仅记录公开仓库体现的工作流思路。
 - `baba-s/awesome-unity-open-source-on-github`：仅作为列表索引；下载/使用任何列出的项目之前，逐个检查其 LICENSE 与素材授权。
 - 用户提供的 3 个 APK：仅用于只读静态清点验证，不反编译、不脱壳、不提取资源、不绕过广告/付费/授权；分析输出不进入本仓库。
+- `Unity-Technologies/2d-gamedemo-robodash`：仓库 `LICENSE.md` 为 MIT（Copyright (c) 2016 Unity Technologies）；只作为仓库外验证样本，未复制其源码/场景/素材进本仓库；验证副本新增的测试夹具与 Unity 升级改写只存在于仓库外工作区。
 - 本项目代码为 MIT；文档中的仓库链接与调研摘要不改变其各自许可。

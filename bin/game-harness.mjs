@@ -51,7 +51,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness mode <guided|free> [--workspace <dir>]     仅用户：切换项目运行模式（代理无权切换）
   game-harness status [--workspace <dir>]                 查看项目状态
   game-harness scaffold [--template grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板
-  game-harness inspect [--workspace <dir>]               只读检查 Unity 工程结构
+  game-harness inspect [--workspace <dir>]               只读检查 Unity 工程结构并做静态诊断
   game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
   game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
   game-harness art-inspect [--incoming-dir <dir>] [--workspace <dir>]  检查 3D/贴图/音频资产与导入队列

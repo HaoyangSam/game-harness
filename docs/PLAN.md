@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.2 更新）
+# Game Harness 项目方案（V0.7.3 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 40/40 通过（V0.7.2，含跨工程修复 2 项与 APK 清点 2 项）；`npm run check` 通过。
+- 单元测试 41/41 通过（V0.7.3，含跨工程修复 2 项、APK 清点 2 项与 inspect 静态诊断 1 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -83,6 +83,11 @@
   - 3 个用户提供的真实 APK 在仓库外 `game-harness-validation/apk-study/` 验证：1 个 Cocos2d-x C++（10,218 条目 / 144.2 MB）、2 个 Unity IL2CPP 2022.3.62（metadata v31；分别 164 与 235 个脚本程序集名，后者可见 `HybridCLR.Runtime.dll`/`*.Hotfix.dll` 命名线索）；不把分析产物提交进仓库；
   - 新增 `docs/OPEN_SOURCE_REFERENCES.md`：记录 awesome-unity（样本池/静态分析分类）、Mindustry（GPLv3：core/平台壳分离、内容驱动生成、headless 测试隔离）与 jynew（自定义限制性许可：不复制代码/素材；借鉴分层 AGENTS、上下文包、schema/补丁校验、无头测试与署名检查）的调研结论及 P0–P3 落地顺序；
   - 新增 APK 单测 2 项（合成 ZIP + 二进制 AXML），Node **40/40** 通过；`npm run check` 纳入 `lib/apk.mjs`。未打 release 包。
+- **V0.7.3 已验证部分（2026-12-22 · inspect 静态诊断与 RoboDash 外部验证）**：
+  - `game_unity_inspect` 增加只读静态诊断（不启动/修改 Unity）：场景/预制体对象与嵌套结构、`m_Script` 缺失脚本（`fileID: 0` 或全 0 GUID）、未解析脚本/资源/预制体 GUID、asmdef GUID 引用、构建配置（启用/缺失/重复场景、`BuildGame.cs` 是否存在并含 `BuildWindows`）、manifest/asmdef JSON 解析问题；读取 `.unity/.prefab/.asset/.mat/.controller`，单文件 8 MB、总量 96 MB、80,000 个 `.meta` 上限并显式提示截断；
+  - 新增 1 项合成 YAML 单测覆盖缺失脚本、未解析引用、场景/预制体结构、asmdef 引用与构建配置问题，Node **41/41** 通过；
+  - 完成 `docs/OPEN_SOURCE_REFERENCES.md` 的 P1 外部验证：从 awesome-unity 选择 MIT 工程 `Unity-Technologies/2d-gamedemo-robodash`（commit `51793174…`，声明 Unity 2019.3.0f3），仓库外副本用 Unity 6000.7.1f1 打开后跑通 `inspect`（错误 0/提醒 2，1 场景 9 对象/9 Transform/58 嵌套预制体、28 预制体、构建场景 1/1 启用）→ `reference-study`（68 类/56 脚本/1 场景/28 预制体/15 类设计信号）→ `unity_compile`（`job-mxy4x9u6-4fea` exit=0）→ `unity_editmode_tests`（验证副本新增最小夹具，`job-mxy56exh-0cd4` **1/1 通过**）→ `unity_build_windows`（`job-mxy56sli-b125` exit=0，自动补装 `BuildGame.cs`，`GameHarness.exe` 139,380,561 bytes）；
+  - 边界记录：原工程无测试；旧 `TilemapCollider2D` v1 场景在 6000.7.1 的 `EditorSceneManager.OpenScene` 下崩溃（3 次 exit `3221225477`），构建却成功；升级后仍有 1 个旧脚本 GUID + 11 个旧资源引用 GUID 未解析提醒（旧 UGUI/内置包映射，编译构建通过）；详见 `docs/CROSS_PROJECT_VALIDATION.md` 第 4 节。未打 release 包。
 
 ## 4. 路线
 
@@ -143,7 +148,16 @@
 - [x] `reference-study` / `game_reference_study` 支持 `.apk`
 - [x] 3 个用户提供 APK 样本仓库外验证（Cocos2d-x C++ ×1、Unity IL2CPP ×2）
 - [x] `docs/OPEN_SOURCE_REFERENCES.md`：三个开源参考源的许可边界、可借鉴经验与 P0–P3 路线
-- [ ] 下一阶段：从 awesome-unity 选择许可证清晰的陌生开源工程做跨项目验证（与 `docs/OPEN_SOURCE_REFERENCES.md` P1 对应）
+- [x] 从 awesome-unity 选择许可证清晰的陌生开源工程做跨项目验证（V0.7.3 完成：RoboDash，见下）
+
+### V0.7.3 — inspect 静态诊断与 P1 跨项目验证（已完成）
+
+- [x] `game_unity_inspect` 只读诊断：场景/预制体结构、缺失脚本、未解析 GUID、asmdef GUID 引用、构建配置、JSON 解析错误与截断提醒
+- [x] 新增 1 项合成 YAML 单测（Node 41/41）
+- [x] 完成 awesome-unity P1 样本 `Unity-Technologies/2d-gamedemo-robodash`（MIT）仓库外全流程验证与边界记录
+- [ ] 第二款外部工程用 `inspect` 静态诊断复验（当前仅 RoboDash 一例真实工程 + 合成单测）
+- [ ] `inspect` 后续可选：未使用资源检查、ScriptableObject 自定义字段引用、子资源 fileID 有效性
+- [x] 更新 `docs/OPEN_SOURCE_REFERENCES.md` P1 状态、`docs/CROSS_PROJECT_VALIDATION.md`、`README.md` 与 `lib/tools.mjs` 工具描述
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 
@@ -156,7 +170,7 @@
 - [ ] 把 CLI/MCP 包成可双击/可安装的软件版（先做本地 Web 控制台或 Tauri 壳，核心不动）
 - [ ] 一键生成 DSH / Claude / Cursor / Codex 等客户端的 MCP 配置
 - [ ] 发布 npm 包与 GitHub Release
-- [x] 跨项目验证：已跑通陌生开源工程 `UnityPlayground`（自动补装 `BuildGame.cs` 后构建通过）与外部 Mono 构建 `Daggerfall Unity`；外部测试工程 `UnitySystemsShowcase`（VContainer 改本地包，测试源码未改）真实 EditMode 85/85 通过；原样 git 依赖失败、版本漂移与构建脚本边界见 `docs/CROSS_PROJECT_VALIDATION.md`
+- [x] 跨项目验证：已跑通陌生开源工程 `UnityPlayground`（自动补装 `BuildGame.cs` 后构建通过）、`RoboDash`（`inspect` 诊断/REA/compile/最小夹具 EditMode 1/1/build，V0.7.3）与外部 Mono 构建 `Daggerfall Unity`；外部测试工程 `UnitySystemsShowcase`（VContainer 改本地包，测试源码未改）真实 EditMode 85/85 通过；原样 git 依赖失败、版本漂移、旧场景崩溃与构建脚本边界见 `docs/CROSS_PROJECT_VALIDATION.md`
 - [x] APK 只读静态清点（V0.7.2）；ASAR 已按 JS 应用识别
 - [ ] 可选：更多输入形态（原生二进制/其他平台构建）；IL2CPP 不脱壳/不反编译；Unreal 已从当前范围移除，不做支持宣称
 

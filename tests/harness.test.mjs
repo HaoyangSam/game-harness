@@ -607,6 +607,143 @@ test('inspectUnityProject reads Test Framework from packages-lock fallback', () 
   assert.ok(missing.warnings.some(w => /packages-lock\.json/.test(w)))
 })
 
+test('inspectUnityProject diagnostics finds missing scripts, unresolved refs, scene/prefab structure and build issues', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const projectRoot = path.join(ws, 'UnityProject')
+  for (const dir of ['ProjectSettings', 'Packages', 'Assets/Scripts', 'Assets/Scenes', 'Assets/Prefabs', 'Assets/GameHarness/Editor']) {
+    fs.mkdirSync(path.join(projectRoot, dir), { recursive: true })
+  }
+  fs.writeFileSync(path.join(projectRoot, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: 6000.7.1f1\n')
+  fs.writeFileSync(path.join(projectRoot, 'ProjectSettings', 'EditorBuildSettings.asset'), 'EditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Main.unity\n  - enabled: 0\n    path: Assets/Scenes/Missing.unity\n')
+  fs.writeFileSync(path.join(projectRoot, 'Packages', 'manifest.json'), JSON.stringify({ dependencies: { 'com.unity.test-framework': '1.9.0' } }))
+  fs.writeFileSync(path.join(projectRoot, 'Assets', 'Scripts', 'Player.cs'), 'public class Player {}')
+  const known = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  const missingAsset = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+  const missingPrefab = 'cccccccccccccccccccccccccccccccc'
+  const missingScript = 'dddddddddddddddddddddddddddddddd'
+  const builtin = '0000000000000000f000000000000000'
+  const zero = '00000000000000000000000000000000'
+  fs.writeFileSync(path.join(projectRoot, 'Assets', 'Scripts', 'Player.cs.meta'), `fileFormatVersion: 2\nguid: ${known}\n`)
+  fs.writeFileSync(path.join(projectRoot, 'Assets', 'Scenes', 'Main.unity'), `%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  m_Name: Player
+--- !u!4 &2
+Transform:
+  m_GameObject: {fileID: 1}
+  m_Father: {fileID: 0}
+--- !u!114 &3
+MonoBehaviour:
+  m_GameObject: {fileID: 1}
+  m_Script: {fileID: 11500000, guid: ${known}, type: 3}
+--- !u!1 &4
+GameObject:
+  m_Name: "Enemy"
+--- !u!4 &5
+Transform:
+  m_GameObject: {fileID: 4}
+  m_Father: {fileID: 0}
+--- !u!114 &6
+MonoBehaviour:
+  m_GameObject: {fileID: 4}
+  m_Script: {fileID: 0}
+--- !u!1 &8
+GameObject:
+  m_Name: Ghost
+--- !u!4 &9
+Transform:
+  m_GameObject: {fileID: 8}
+  m_Father: {fileID: 0}
+--- !u!114 &10
+MonoBehaviour:
+  m_GameObject: {fileID: 8}
+  m_Script: {fileID: 11500000, guid: ${missingScript}, type: 3}
+--- !u!23 &11
+MeshRenderer:
+  m_Materials:
+  - {fileID: 2100000, guid: ${missingAsset}, type: 2}
+  - {fileID: 10303, guid: ${builtin}, type: 0}
+--- !u!1001 &12
+PrefabInstance:
+  m_SourcePrefab: {fileID: 100100000, guid: ${missingPrefab}, type: 3}
+`)
+  fs.writeFileSync(path.join(projectRoot, 'Assets', 'Prefabs', 'Crate.prefab'), `%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &20
+GameObject:
+  m_Name: Crate
+--- !u!4 &21
+Transform:
+  m_GameObject: {fileID: 20}
+  m_Father: {fileID: 0}
+--- !u!114 &22
+MonoBehaviour:
+  m_GameObject: {fileID: 20}
+  m_Script: {fileID: 11500000, guid: ${known}, type: 3}
+--- !u!1 &23
+GameObject:
+  m_Name: Broken
+--- !u!4 &24
+Transform:
+  m_GameObject: {fileID: 23}
+  m_Father: {fileID: 0}
+--- !u!114 &25
+MonoBehaviour:
+  m_GameObject: {fileID: 23}
+  m_Script: {fileID: 11500000, guid: ${zero}, type: 3}
+`)
+  fs.writeFileSync(path.join(projectRoot, 'Assets', 'GameHarness', 'Editor', 'BuildGame.cs'), 'namespace GameHarness.EditorTools { public class BuildGame {} }\n')
+
+  const info = inspectUnityProject(readProject(ws), ws)
+  const d = info.diagnostics
+  const codes = new Set(d.issues.map(issue => issue.code))
+  assert.ok(codes.has('MISSING_SCRIPT'))
+  assert.ok(codes.has('UNRESOLVED_SCRIPT_GUID'))
+  assert.ok(codes.has('UNRESOLVED_ASSET_REFERENCE'))
+  assert.ok(codes.has('BUILD_SCENE_MISSING'))
+  assert.ok(codes.has('BUILD_SCRIPT_MISSING_METHOD'))
+  assert.equal(d.summary.errors, 2)
+  assert.equal(d.missing_scripts_count, 2)
+  assert.ok(d.missing_scripts.some(item => item.object_name === 'Enemy' && item.file === 'Assets/Scenes/Main.unity'))
+  assert.ok(d.missing_scripts.some(item => item.object_name === 'Broken' && item.file === 'Assets/Prefabs/Crate.prefab'))
+
+  const scene = d.scenes.find(item => item.path === 'Assets/Scenes/Main.unity')
+  assert.equal(scene.gameobjects, 3)
+  assert.equal(scene.transforms, 3)
+  assert.deepEqual([...scene.root_objects].sort(), ['Enemy', 'Ghost', 'Player'])
+  assert.equal(scene.prefab_instances, 1)
+  assert.equal(scene.missing_scripts_count, 1)
+  assert.equal(scene.unresolved_script_guids_count, 1)
+  assert.equal(scene.unresolved_reference_guids_count, 2)
+
+  const prefab = d.prefabs.find(item => item.path === 'Assets/Prefabs/Crate.prefab')
+  assert.equal(prefab.gameobjects, 2)
+  assert.deepEqual([...prefab.root_objects].sort(), ['Broken', 'Crate'])
+  assert.equal(prefab.missing_scripts_count, 1)
+
+  assert.ok(d.missing_references.some(row => row.guid === missingAsset && row.kind === 'asset'))
+  assert.ok(d.missing_references.some(row => row.guid === missingPrefab && row.kind === 'prefab'))
+  assert.ok(d.missing_references.some(row => row.guid === missingScript && row.kind === 'script'))
+  assert.equal(d.missing_references.some(row => row.guid === builtin), false)
+  assert.deepEqual(d.build_config.missing_scene_files, ['Assets/Scenes/Missing.unity'])
+  assert.equal(d.build_config.enabled_scenes, 1)
+  assert.equal(d.build_config.total_scenes, 2)
+  assert.equal(d.build_config.build_script_installed, true)
+  assert.equal(d.build_config.build_script_has_build_windows, false)
+
+  const text = formatInspection(info)
+  assert.match(text, /诊断：错误 2/)
+  assert.match(text, /场景结构：/)
+  assert.match(text, /根对象：Player, Enemy, Ghost/)
+  assert.match(text, /预制体结构：/)
+  assert.match(text, /缺失脚本明细：/)
+  assert.match(text, /GameObject Enemy/)
+  assert.match(text, /BUILD_SCRIPT_MISSING_METHOD/)
+  assert.match(text, /构建配置：启用场景 1\/2/)
+})
+
 test('ensureUnityBuildScript installs bundled BuildGame.cs once and respects existing helpers', () => {
   const ws = tempDir()
   initDemo(ws)
