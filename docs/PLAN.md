@@ -1,6 +1,6 @@
-# Game Harness 项目方案（V0.5 更新）
+# Game Harness 项目方案（V0.6 更新）
 
-> 目标：让个人开发者用 AI 在 Unity 里完成**可验证**的开发循环，先做出一款“美术轻、玩法重”的 10–15 分钟垂直切片，再决定是否扩展。对强 AI 不设能力上限：工具是可选的执行器与证据账本。
+> 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
 ## 1. 产品形态：一个核心，三种入口
 
@@ -10,7 +10,7 @@
 | DSH 插件 | `index.mjs`、`cordis.patch.yml` | 把同一批工具 + `game-harness` 技能注册进 DeepSeek Harness |
 | Unity 模板 | `templates/unity-slice/`、`templates/rollball-3d/` | 真实可编译、可测试、可构建的 2D 格子肉鸽与 3D 物理探针工程（脚手架时单选模板） |
 
-核心 `lib/tools.mjs` 是唯一工具定义（17 个工具），三个入口都只是薄适配器。这样“怎么让更多 AI 用上”可以先通过 **MCP** 解决，不用为每个客户端重写一套。
+核心 `lib/tools.mjs` 是唯一工具定义（20 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
 
 ## 2. 强 AI 不设上限的设计
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-21）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 20/20 通过；`npm run check` 通过。
+- 单元测试 20/20 通过（V0.4 时）；`npm run check` 通过（V0.6 更新为 26/26）。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -43,6 +43,13 @@
   - 新探针 `examples/probes/meta-save`：纯 C# `MetaProgress` 规则 + 原子文件存档 + 损坏降级，EditMode 10/10、Windows 构建、`-meta-smoke` 退出 0（`runs=2 wins=1 bestFloor=10 ...`）；已验证后整合进 GridRun 与 `templates/unity-slice`；
   - GridRun EditMode **19/19**、Windows 构建、`-gh-smoke` 通过；实机通关种子 `#17518`（10 层，HP 13/35、35 击杀、100 步、约 10–12 分钟），写入第 2 条试玩记录 fun 3.5/5；并通过等待战败验证结算历史最佳 + `gridrun-meta.txt` 写入；
   - 模板源码核对：`templates/unity-slice` 与 `examples/first-slice` 12 个源码文件 hash 一致。
+- **V0.6 已验证部分（2026-12-22 · Unity 工具层）**：
+  - 新增 `game_unity_inspect`：只读扫描 Unity 版本、包、场景/预制体/材质/脚本、asmdef 引用与构建场景；
+  - 新增 `game_unity_editor` + `HarnessBridge.cs`：受控批处理桥，支持 `project_info / list_assets / get_hierarchy / create_scene / add_object / create_material / create_prefab / assign_material / set_build_scenes`，模板自带桥并自动补装到旧工程；
+  - 新增 `game_unity_diagnose`：把 job 日志与 `editmode.xml` 解析成编译错误文件/行号/错误码、失败测试与通过/失败统计；
+  - CLI 增加 `inspect / editor / diagnose`；MCP 增加 `resources/list|read` 与 `prompts/list|get`，共享 `game-harness` skill 内容；
+  - 独立探针 `examples/probes/tool-layer`：9 类编辑器动作共 12 次成功调用（另有 1 次漏传 `scene_path` 的错误路径验证），创建场景、材质、对象层级、预制体并读回层级；EditMode **7/7**、Windows 构建、`-rb-smoke` 通过；临时写入 `Broken.cs` 后诊断精确返回 `CS0103` 文件/行号，移除后编译恢复；
+  - Node 单元测试 **26/26** 通过，`npm run check` 通过。
 
 ## 4. 路线
 
@@ -72,6 +79,17 @@
 - [ ] 音效/动画与更醒目的命中反馈（待真人确认手感）
 - [ ] 层/敌人/升级内容数据化（当前仍在 GridRun.cs 中）
 - [ ] 把试玩记录补到 5 条并继续打磨 10–15 分钟体验
+
+### V0.6 — Unity 工具层（已完成本轮）
+
+- [x] `game_unity_inspect` 工程结构与程序集扫描
+- [x] `game_unity_editor` 受控编辑器桥 + 模板内置 `HarnessBridge.cs`
+- [x] `game_unity_diagnose` 日志/测试 XML 结构化诊断
+- [x] MCP resources/prompts 让多客户端拿到完整工作流
+- [x] 独立 `tool-layer` 探针真实创建场景/对象/材质/预制体，7/7 测试 + 构建 + smoke，编译错误诊断验证
+- [ ] 扩展桥动作：删除/移动对象、设置组件属性（Transform 以外的字段）、批量场景/预制体变体
+- [ ] 更多通用能力包探针（输入映射、2D Tilemap、UI、音频、数据表）而不是继续打磨单一游戏
+- [ ] 打包桌面壳/一键 MCP 配置与发布
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

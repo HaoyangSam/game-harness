@@ -1,0 +1,16 @@
+{
+  "name": "RollBall.Presentation",
+  "rootNamespace": "GameHarness.RollBall",
+  "references": [
+    "RollBall.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

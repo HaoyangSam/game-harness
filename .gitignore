@@ -4,6 +4,7 @@ node_modules/
 **/.game-harness/jobs/
 **/.game-harness/test-results/
 **/.game-harness/rea/
+**/.game-harness/bridge/
 examples/probes/reference-js-analysis/generated/
 
 # Unity generated folders (keep Assets/, Packages/, ProjectSettings/)

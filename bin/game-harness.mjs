@@ -50,6 +50,9 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--slice-minutes <5-30>] [--mode guided|free]
   game-harness status [--workspace <dir>]                 查看项目状态
   game-harness scaffold [--template grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板
+  game-harness inspect [--workspace <dir>]               只读检查 Unity 工程结构
+  game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
+  game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
   game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]  用 REA 生成参考 JS 应用的证据摘要
   game-harness tool <工具名> [--json '<参数JSON>']        调用任意工具（也可从 stdin 读 JSON）
   game-harness preset <预设名>                            启动 unity_compile / unity_editmode_tests / unity_build_windows / unity_open
@@ -110,6 +113,28 @@ export async function runCli(argv = process.argv.slice(2)) {
       if (typeof flags['editor-path'] === 'string') payload.editor_path = flags['editor-path']
       if (typeof flags.template === 'string') payload.template = flags.template
       console.log(await callTool('game_unity_scaffold', payload, ctx))
+      return
+    }
+    if (command === 'inspect') {
+      console.log(await callTool('game_unity_inspect', { workspace }, ctx))
+      return
+    }
+    if (command === 'editor') {
+      const action = positionals[1]
+      if (!action) throw Object.assign(new Error('用法：game-harness editor <action> [--json <参数JSON>]'), { code: 'INVALID_INPUT' })
+      let extra = {}
+      if (typeof flags.json === 'string') {
+        try { extra = JSON.parse(flags.json) } catch (error) {
+          throw Object.assign(new Error(`--json 不是有效 JSON：${error.message}`), { code: 'INVALID_INPUT' })
+        }
+      } else if (typeof flags.json === 'object' && flags.json) {
+        extra = flags.json
+      }
+      console.log(await callTool('game_unity_editor', { ...extra, action, workspace }, ctx))
+      return
+    }
+    if (command === 'diagnose') {
+      console.log(await callTool('game_unity_diagnose', { workspace, job_id: positionals[1] }, ctx))
       return
     }
     if (command === 'rea-analyze') {

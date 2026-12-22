@@ -19,7 +19,9 @@ import {
   listTasks,
   addPlaytest,
 } from '../lib/harness.mjs'
-import { detectEngines, buildPresetCommand, formatEngineStatus } from '../lib/engines.mjs'
+import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, buildRequestPayload } from '../lib/unity.mjs'
+import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { startJob, waitForJob, readJob, readJobLog } from '../lib/jobs.mjs'
 import { handleMcpMessage } from '../lib/mcp.mjs'
 import { scaffoldUnityProject } from '../lib/scaffold.mjs'
@@ -227,7 +229,7 @@ test('plugin apply registers all catalog tools and a runtime skill', () => {
     },
   }
   apply(fake)
-  assert.ok(registeredTools.length >= 17)
+  assert.ok(registeredTools.length >= 20)
   assert.equal(registeredTools.length, tools.length)
   assert.equal(registeredSkills.length, 1)
   assert.equal(registeredSkills[0], skill)
@@ -441,6 +443,171 @@ test('analyzeJsReference surfaces REA provider failures without writing evidence
     err => err.code === 'REA_ANALYSIS_FAILED' && /Native self-test failed/.test(err.message),
   )
   assert.equal(fs.existsSync(path.join(ws, '.game-harness', 'rea', 'demo-app', 'evidence.json')), false)
+})
+
+test('parseUnityLog extracts compile errors, warnings and build failure signals', () => {
+  const log = [
+    'Assets/Game/Runtime/GridRun.cs(12,7): error CS1002: ; expected',
+    'Assets/Game/Runtime/GridRun.cs(12,7): error CS1002: ; expected',
+    'Assets/Game/Runtime/GridRun.cs(30,3): warning CS0162: Unreachable code detected',
+    'Scripts have compiler errors.',
+    '[GameHarness] Windows build failed: Failed, errors=0',
+    'Some unrelated info line',
+  ].join('\n')
+  const parsed = parseUnityLog(log)
+  assert.equal(parsed.hasCompilerErrors, true)
+  assert.equal(parsed.compileErrors.length, 1)
+  assert.deepEqual(parsed.compileErrors[0], {
+    file: 'Assets/Game/Runtime/GridRun.cs', line: 12, column: 7, code: 'CS1002', message: '; expected',
+  })
+  assert.equal(parsed.warnings.length, 1)
+  assert.equal(parsed.warnings[0].code, 'CS0162')
+  assert.ok(parsed.genericErrors.some(line => /Scripts have compiler errors/.test(line)))
+  assert.ok(parsed.genericErrors.some(line => /Windows build failed/.test(line)))
+})
+
+test('parseNUnitXml extracts summary and failed test messages', () => {
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" total="3" passed="2" failed="1" skipped="0" inconclusive="0" result="Failed" duration="1.25">
+  <test-suite type="TestFixture" name="GridRunTests">
+    <test-case name="Moves" fullname="Game.Tests.GridRunTests.Moves" result="Passed" />
+    <test-case name="Kills" fullname="Game.Tests.GridRunTests.Kills" result="Failed">
+      <failure>
+        <message><![CDATA[Expected: 2&#10;But was: 1]]></message>
+        <stack-trace>at Game.Tests.GridRunTests.Kills () [0x00001] in Assets/Game/Tests/EditMode/GridRunTests.cs:42</stack-trace>
+      </failure>
+    </test-case>
+  </test-suite>
+</test-run>`
+  const parsed = parseNUnitXml(xml)
+  assert.equal(parsed.total, 3)
+  assert.equal(parsed.passed, 2)
+  assert.equal(parsed.failed, 1)
+  assert.equal(parsed.result, 'Failed')
+  assert.equal(parsed.failures.length, 1)
+  assert.equal(parsed.failures[0].fullname, 'Game.Tests.GridRunTests.Kills')
+  assert.match(parsed.failures[0].message, /Expected: 2/)
+  assert.equal(parsed.failures[0].stackTop.length, 1)
+})
+
+test('inspectUnityProject reports structure and ensureUnityBridge installs the bridge', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const fakeEditor = path.join(ws, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(ws, { editor_path: fakeEditor })
+  const result = scaffoldUnityProject(ws, { template: 'rollball' })
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')))
+  fs.mkdirSync(path.join(result.unityProject, 'ProjectSettings'), { recursive: true })
+  fs.writeFileSync(
+    path.join(result.unityProject, 'ProjectSettings', 'ProjectVersion.txt'),
+    'm_EditorVersion: 6000.7.1f1\n',
+  )
+  fs.writeFileSync(
+    path.join(result.unityProject, 'ProjectSettings', 'EditorBuildSettings.asset'),
+    'EditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Game/Scenes/Main.unity\n',
+  )
+  const info = inspectUnityProject(readProject(ws), ws)
+  assert.equal(info.unityVersion, '6000.7.1f1')
+  assert.equal(info.testFrameworkVersion, '1.9.0')
+  assert.equal(info.bridgeInstalled, true)
+  assert.ok(info.scenes.includes('Assets/Game/Scenes/Main.unity'))
+  assert.equal(info.buildScenes.length, 1)
+  assert.ok(info.assemblies.some(asm => asm.name === 'RollBall.Core'))
+  assert.ok(info.assemblies.some(asm => asm.name === 'GameHarness.Bridge.Editor'))
+  assert.ok(info.counts.prefabs === 0)
+  const text = formatInspection(info)
+  assert.match(text, /Unity 工程：/)
+  assert.match(text, /RollBall\.Core/)
+  assert.match(text, /编辑器桥：已安装/)
+
+  fs.rmSync(path.join(result.unityProject, 'Assets', 'GameHarness'), { recursive: true, force: true })
+  const ensured = ensureUnityBridge(readProject(ws), ws)
+  assert.equal(ensured.installedNow, true)
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'GameHarness', 'Editor', 'GameHarness.Bridge.Editor.asmdef')))
+})
+
+test('buildEditorBridgeCommand and request payload validate inputs and set defaults', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const fakeEditor = path.join(ws, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(ws, { editor_path: fakeEditor })
+  fs.mkdirSync(path.join(ws, 'UnityProject'), { recursive: true })
+  const spec = buildEditorBridgeCommand(readProject(ws), ws, {
+    requestPath: path.join(ws, 'req.json'),
+    responsePath: path.join(ws, 'resp.json'),
+    action: 'add_object',
+  })
+  assert.equal(spec.preset, 'unity_bridge')
+  assert.ok(spec.args.includes('-executeMethod'))
+  assert.ok(spec.args.includes('GameHarness.Bridge.HarnessBridge.Run'))
+  assert.equal(spec.env.GAME_HARNESS_BRIDGE_REQUEST, path.join(ws, 'req.json'))
+  assert.equal(spec.env.GAME_HARNESS_BRIDGE_RESPONSE, path.join(ws, 'resp.json'))
+
+  const parsed = buildRequestPayload('list_assets', { filter: 'Cube' })
+  assert.deepEqual(parsed, { action: 'list_assets', asset_folder: 'Assets', asset_type: 'all', filter: 'Cube' })
+  const added = buildRequestPayload('add_object', { name: 'Hero', primitive: 'cube', position: [1, 2, 3], material_path: 'Assets/M.mat' })
+  assert.equal(added.save, true)
+  assert.deepEqual(added.position, [1, 2, 3])
+  assert.equal(buildRequestPayload('assign_material', { object_path: 'A', material_path: 'Assets/M.mat' }).save, true)
+  assert.throws(() => buildRequestPayload('nope', {}), err => err.code === 'INVALID_ACTION')
+})
+
+test('diagnoseUnityJob returns structured compile errors and test failures', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const logJob = startJob(ws, {
+    command: process.execPath,
+    args: ['-e', "console.log('Assets/Game/Broken.cs(4,9): error CS1002: ; expected'); console.log('Scripts have compiler errors.'); process.exit(1)"],
+    label: 'broken compile',
+  })
+  const finished = await waitForJob(ws, logJob.id, { timeoutMs: 10000 })
+  assert.equal(finished.status, 'failed')
+  const diag = diagnoseUnityJob(ws, logJob.id)
+  assert.equal(diag.ok, false)
+  assert.equal(diag.compileErrors.length, 1)
+  assert.equal(diag.compileErrors[0].file, 'Assets/Game/Broken.cs')
+  assert.match(formatDiagnosis(diag), /编译错误（1）/)
+  assert.match(formatDiagnosis(diag), /Broken\.cs\(4,9\) \[CS1002\]/)
+
+  const testJob = startJob(ws, {
+    command: process.execPath,
+    args: ['-e', "console.log('test run done')"],
+    label: 'fake editmode',
+  })
+  const done = await waitForJob(ws, testJob.id, { timeoutMs: 10000 })
+  const jobFile = path.join(ws, '.game-harness', 'jobs', `${done.id}.json`)
+  const jobData = JSON.parse(fs.readFileSync(jobFile, 'utf8'))
+  jobData.preset = 'unity_editmode_tests'
+  fs.writeFileSync(jobFile, JSON.stringify(jobData, null, 2))
+  const resultsDir = path.join(ws, '.game-harness', 'test-results')
+  fs.mkdirSync(resultsDir, { recursive: true })
+  fs.writeFileSync(path.join(resultsDir, 'editmode.xml'), '<test-run total="2" passed="1" failed="1" result="Failed"><test-case name="A" fullname="Tests.A" result="Failed"><failure><message>boom</message><stack-trace>at Tests.A</stack-trace></failure></test-case></test-run>')
+  const testDiag = diagnoseUnityJob(ws, done.id)
+  assert.equal(testDiag.ok, false)
+  assert.equal(testDiag.tests.failed, 1)
+  assert.match(formatDiagnosis(testDiag), /EditMode 测试：1\/2 通过，1 失败/)
+  assert.match(formatDiagnosis(testDiag), /失败：Tests\.A — boom/)
+})
+
+test('MCP exposes resources/prompts and shares the workflow skill', async () => {
+  const ctx = { defaultWorkspace: tempDir() }
+  const init = await handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, ctx)
+  assert.ok(init.result.capabilities.resources)
+  assert.ok(init.result.capabilities.prompts)
+  assert.match(init.result.instructions, /game_unity_editor/)
+  const resources = await handleMcpMessage({ jsonrpc: '2.0', id: 2, method: 'resources/list' }, ctx)
+  assert.equal(resources.result.resources[0].uri, 'game-harness://skill/game-harness')
+  const read = await handleMcpMessage({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: 'game-harness://skill/game-harness' } }, ctx)
+  assert.match(read.result.contents[0].text, /game_unity_inspect/)
+  const prompts = await handleMcpMessage({ jsonrpc: '2.0', id: 4, method: 'prompts/list' }, ctx)
+  assert.equal(prompts.result.prompts[0].name, 'game-harness-workflow')
+  const prompt = await handleMcpMessage({ jsonrpc: '2.0', id: 5, method: 'prompts/get', params: { name: 'game-harness-workflow', arguments: { goal: '做一个存档模块' } } }, ctx)
+  assert.match(prompt.result.messages[0].content.text, /当前用户目标：做一个存档模块/)
+  const missing = await handleMcpMessage({ jsonrpc: '2.0', id: 6, method: 'resources/read', params: { uri: 'game-harness://nope' } }, ctx)
+  assert.equal(missing.error.code, -32602)
 })
 
 test('MCP handler supports initialize, tools/list and tools/call', async () => {

@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.2）
+# AI 开发工作流（V0.6）
 
 ## 先看项目模式
 
@@ -7,19 +7,31 @@
 - **guided（默认）**：按阶段门推进，一次只做一个 P0，没有 job 证据不标 done。
 - **free（强代理 / 想自由发挥）**：阶段门、范围卡、P0 上限只是可选账本，可并行任务、自由扩展、跳过流程。需要自由时调用 `game_project_update({ "mode": "free" })`。
 
+## Unity 工具层（先看工程，再操作，再看结构化诊断）
+
+```text
+game_unity_inspect                         ← 看版本/包/场景/预制体/材质/asmdef/构建场景
+game_unity_editor(action=...)              ← 列资源、读层级、建场景/对象/材质/预制体、赋材质、设构建场景
+game_preset_run(unity_compile|unity_editmode_tests|unity_build_windows)
+→ game_unity_diagnose(job_id)              ← 文件/行号/错误码、失败测试、统计
+```
+
+批处理每次启动新 Unity 进程：`add_object` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。
+
 ## guided 模式下的一次闭环
 
 ```text
 game_project_get
 →（新项目）game_project_init → game_unity_scaffold
 → game_engine_status（G0）
+→ game_unity_inspect（修改前先看工程）
 → game_task_create（写清 acceptance）
 → game_task_update(status=doing)
-→ 实现代码
+→ 实现代码（能用 game_unity_editor 的动作优先用）
 → game_preset_run(unity_compile / unity_editmode_tests / unity_build_windows) 或 game_custom_run
-→ game_job_status / game_job_wait / game_job_log
+→ game_job_status / game_job_wait / game_job_log / game_unity_diagnose
 → 成功：game_task_update(evidence="job-xxx passed ...", status=done)
-→ 失败：继续修；修不了：status=blocked + note 写清需要人类做什么
+→ 失败：按结构化错误继续修；修不了：status=blocked + note 写清需要人类做什么
 ```
 
 guided 规则：
@@ -32,7 +44,8 @@ guided 规则：
 ## free 模式（强代理）
 
 - 直接编辑文件、跑自己的 shell、调用 `game_custom_run` 都允许；`game_custom_run` 没有命令白名单，command + args 直接启动，需要 shell 时用 `cmd /c` 或 `powershell`。
-- `game_preset_run` 仍然可用：`unity_compile`、`unity_editmode_tests`、`unity_build_windows`、`unity_open`。
+- `game_preset_run` 仍然可用：`unity_compile`、`unity_editmode_tests`、`unity_build_windows`、`unity_open`；需要更自由的操作直接写代码/Editor 脚本或 `game_custom_run`。
+- `game_unity_inspect` / `game_unity_editor` / `game_unity_diagnose` 也完全可用，属于可选的效率工具而非强制流程。
 - 阶段门/任务板/证据都是可选记录；`game_job_wait` 一次拿最终状态和日志尾部。
 - 不会限制功能数量、架构选择、引擎扩展或并行任务。
 
