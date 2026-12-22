@@ -1612,6 +1612,98 @@ test('buildRequestPayload validates add_objects batch payloads and formats creat
   assert.equal(editorTool.parameters.properties.objects.maxItems, 200)
 })
 
+test('buildRequestPayload validates set_object, delete_object and instantiate_prefab payloads', () => {
+  const edit = buildRequestPayload('set_object', {
+    scene_path: 'Assets/Game/EditLab.unity',
+    object_path: 'EditLab/Target',
+    new_name: 'Hero',
+    parent: '',
+    position: [1, 2, 3],
+    rotation: [0, 90, 0],
+    scale: [2, 2, 2],
+    active: false,
+  })
+  assert.equal(edit.action, 'set_object')
+  assert.equal(edit.save, true)
+  assert.equal(edit.new_name, 'Hero')
+  assert.equal(edit.parent, '')
+  assert.equal(edit.reparent, true)
+  assert.equal(edit.active, false)
+  assert.equal(edit.set_active, true)
+  assert.deepEqual(edit.position, [1, 2, 3])
+  assert.deepEqual(edit.rotation, [0, 90, 0])
+  assert.deepEqual(edit.scale, [2, 2, 2])
+
+  const renameOnly = buildRequestPayload('set_object', { scene_path: 'Assets/Game/EditLab.unity', object_path: 'Target', new_name: 'Hero' })
+  assert.equal('parent' in renameOnly, false)
+  assert.equal('reparent' in renameOnly, false)
+  assert.equal('set_active' in renameOnly, false)
+  assert.equal(renameOnly.save, true)
+  assert.equal(buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', parent: 'Group', active: true }).reparent, true)
+
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', new_name: 'Hero' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', new_name: '   ' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', new_name: 'Group/Hero' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', parent: 1 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', active: 'false' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', position: [1, 2] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', rotation: [0, NaN, 0] }), err => err.code === 'INVALID_INPUT')
+
+  const removed = buildRequestPayload('delete_object', { scene_path: 'Assets/Game/EditLab.unity', object_path: 'EditLab/Old' })
+  assert.equal(removed.action, 'delete_object')
+  assert.equal(removed.object_path, 'EditLab/Old')
+  assert.equal(removed.save, true)
+  assert.throws(() => buildRequestPayload('delete_object', { scene_path: 'Assets/Game/EditLab.unity' }), err => err.code === 'INVALID_INPUT')
+
+  const inst = buildRequestPayload('instantiate_prefab', {
+    scene_path: 'Assets/Game/EditLab.unity',
+    prefab_path: 'Assets/Game/EditLab/Marker.prefab',
+    name: 'Marker_A',
+    parent: 'EditLab',
+    position: [2, 0, 0],
+  })
+  assert.equal(inst.action, 'instantiate_prefab')
+  assert.equal(inst.prefab_path, 'Assets/Game/EditLab/Marker.prefab')
+  assert.equal(inst.name, 'Marker_A')
+  assert.equal(inst.parent, 'EditLab')
+  assert.deepEqual(inst.position, [2, 0, 0])
+  assert.equal(inst.save, true)
+  assert.throws(() => buildRequestPayload('instantiate_prefab', { scene_path: 'Assets/A.unity' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('instantiate_prefab', { scene_path: 'Assets/A.unity', prefab_path: 'Assets/A.mat' }), err => err.code === 'INVALID_INPUT')
+
+  const formatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-2', exit_code: 0 },
+    response: {
+      action: 'set_object',
+      scene_path: 'Assets/Game/EditLab.unity',
+      object_path: 'Group/Hero',
+      message: '已更新对象。',
+    },
+  })
+  assert.match(formatted, /set_object/)
+  assert.match(formatted, /场景：Assets\/Game\/EditLab\.unity/)
+  assert.match(formatted, /对象：Group\/Hero/)
+
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    for (const action of ['set_object', 'delete_object', 'instantiate_prefab']) {
+      assert.ok(editorTool.parameters.properties.action.enum.includes(action))
+      assert.match(bridge, new RegExp(`case "${action}"`))
+    }
+    assert.match(bridge, /private static void SetObject\(BridgeRequest request, BridgeResponse response\)/)
+    assert.match(bridge, /private static void DeleteObject\(BridgeRequest request, BridgeResponse response\)/)
+    assert.match(bridge, /private static void InstantiatePrefab\(BridgeRequest request, BridgeResponse response\)/)
+    assert.match(bridge, /public bool reparent;/)
+    assert.match(bridge, /public bool set_active;/)
+  }
+  assert.equal(typeof editorTool.parameters.properties.new_name, 'object')
+  assert.equal(typeof editorTool.parameters.properties.active, 'object')
+})
+
 test('grid-content schema and validator accept the shipped template content and reject cross-field errors', () => {
   const repoRoot = path.resolve(path.dirname(CLI_PATH), '..')
   const contentDir = path.join(repoRoot, 'templates', 'unity-slice', 'Assets', 'Game', 'Resources')

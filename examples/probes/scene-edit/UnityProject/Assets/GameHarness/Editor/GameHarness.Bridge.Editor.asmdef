@@ -1,0 +1,16 @@
+{
+  "name": "GameHarness.Bridge.Editor",
+  "rootNamespace": "GameHarness.Bridge",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

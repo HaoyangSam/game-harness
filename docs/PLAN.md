@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.7 更新）
+# Game Harness 项目方案（V0.7.8 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 49/49 通过（V0.7.7，在 V0.7.6 的 48 项上新增 `add_objects` 批量载荷校验/格式化/模板同步测试 1 项）；`npm run check` 通过。
+- 单元测试 50/50 通过（V0.7.8，在 V0.7.7 的 49 项上新增 `set_object` / `delete_object` / `instantiate_prefab` 载荷校验、格式化与模板同步测试 1 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -194,7 +194,17 @@
 - [x] `ScultaArena.unity` 设为唯一 Build Settings 场景；新增 EditMode `PlayableArenaSceneHasBatchAssembledPropsAndClearSmokePath`；`unity_editmode_tests` job `job-mxyuhssn-28c4` **10/10 通过**（exit=0，result=Passed）
 - [x] `unity_build_windows` job `job-mxyuij8p-e62b` passed/exit=0；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0，日志 `rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`；`inspect` 错误 0/提醒 0、构建场景 1/1
 - [x] Node 49/49 通过；更新 README、ART_PIPELINE、WORKFLOW、CROSS_PROJECT_VALIDATION、OPEN_SOURCE_REFERENCES、探针 README/ASSETS；版本号 0.7.7（未打 release 包）
-- [ ] 后续（未开始）：`add_objects` 的删除/移动/组件属性修改等编辑动作、更多外部工程或完整游戏验证、贴图/有机美术路线
+- [ ] 后续（当时）：~~`add_objects` 的删除/移动/组件属性修改等编辑动作~~（V0.7.8 已实现 `set_object` / `delete_object` / `instantiate_prefab`，组件属性修改仍未做）、更多外部工程或完整游戏验证、贴图/有机美术路线
+
+### V0.7.8 — 场景对象编辑闭环与预制体实例化（已完成）
+
+- [x] `game_unity_editor` 新增 `set_object` / `delete_object` / `instantiate_prefab`（工具总数仍 27，动作数 11 → 14）：`set_object` 只修改传入的 `new_name` / `parent` / `position` / `rotation` / `scale` / `active`（局部变换；空 `parent` 移到场景根；拒绝空/含 `/` 新名、重名目标、循环挂父）；`delete_object` 删除对象；`instantiate_prefab` 实例化已有 `.prefab`，支持名称/父级/局部变换并保留预制体链接，缺失预制体/重复目标路径拒绝
+- [x] Node 侧 `buildRequestPayload` 严格校验三类载荷（`INVALID_INPUT`），`templates/unity-slice` 与 `templates/rollball-3d` 的 `HarnessBridge.cs` 同步实现并一致；单测 49 → 50 项
+- [x] 独立探针 `examples/probes/scene-edit`（RollBall 自建夹具）：`add_objects` 建 6 个初始对象（`job-mxyv6wy4-ab55`），`set_object` 完成改名/变换/失活（`job-mxyv78b1-070c`，层级 `job-mxyv7fuq-4833` 读回 `Hero (inactive)` 与 `Hero/Child`）、重挂+改名（`job-mxyv8bxs-dbcb`）、激活恢复（`job-mxyv8k2r-2141`）、空 `parent` 移根（`job-mxyv9jj0-19da`）、Group 抬高（`job-mxyvcexv-9468`）；`create_prefab`（`job-mxyv8rmz-c0e2`）后 `instantiate_prefab` 建 `Marker_A`（`job-mxyv9403-815d`）与 `Marker_B`（`job-mxyv9bys-6792`）；`delete_object` 删除 `Template`（`job-mxyv9r29-f56c`）与 `DeleteMe`（`job-mxyv9yt3-d533`）
+- [x] 负向验证：循环挂父 `job-mxyv7sj2-6786`、缺失删除目标 `job-mxyv80oc-3dd3`、缺失预制体 `job-mxyvajhh-2227`、重复实例路径 `job-mxyvarf1-6508` 均被拒绝且未写入多余对象；最终 `get_hierarchy` job `job-mxyvg205-04e7` 读回 8 个对象（含 2 个 Connected 预制体实例）
+- [x] `SceneEditTests` 独立 EditMode 程序集断言层级、局部/世界变换、激活、删除、预制体实例链接、材质与 `BoxCollider`；`unity_editmode_tests` job `job-mxyvd9gq-959b` **8/8 通过**（7 RollBall + 1 SceneEdit）；`inspect` 错误 0/提醒 0；`set_build_scenes` job `job-mxyvbfaf-c32d` 将 `EditLab.unity` 设为唯一构建场景；`unity_build_windows` job `job-mxyvdkzc-8149` passed/exit=0（约 27.8 秒）；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0（`rollball-smoke-ok moved=4.19 collected=1`）
+- [x] Node 50/50 通过；更新 README、PLAN、WORKFLOW、CROSS_PROJECT_VALIDATION、OPEN_SOURCE_REFERENCES、探针 README；版本号 0.7.8（未打 release 包）
+- [ ] 后续（未开始）：组件/材质/网格属性修改与批量编辑事务、更多外部工程或完整游戏验证、贴图/有机美术路线、V0.4 软件化/MCP 配置生成/发布
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

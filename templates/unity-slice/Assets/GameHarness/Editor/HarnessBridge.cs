@@ -40,6 +40,10 @@ namespace GameHarness.Bridge
         public int seed;
         public bool add_collider;
         public BridgeObjectSpec[] objects;
+        public string new_name;
+        public bool active;
+        public bool set_active;
+        public bool reparent;
     }
 
     [Serializable]
@@ -175,6 +179,9 @@ namespace GameHarness.Bridge
                 case "create_scene": CreateScene(request, response); break;
                 case "add_object": AddObject(request, response); break;
             case "add_objects": AddObjects(request, response); break;
+                case "set_object": SetObject(request, response); break;
+                case "delete_object": DeleteObject(request, response); break;
+                case "instantiate_prefab": InstantiatePrefab(request, response); break;
                 case "create_material": CreateMaterial(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
@@ -411,6 +418,120 @@ namespace GameHarness.Bridge
             }
             string parentPath = string.IsNullOrEmpty(spec.parent) ? "" : spec.parent + "/";
             return parentPath + go.name;
+        }
+
+        private static void SetObject(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            if (string.IsNullOrEmpty(scene.path))
+                throw new Exception("active scene is untitled; create or open a saved scene first");
+            GameObject go = FindByPath(scene, request.object_path);
+            if (go == null) throw new Exception("object not found: " + request.object_path);
+
+            Transform targetParent = go.transform.parent;
+            if (request.reparent)
+            {
+                if (string.IsNullOrEmpty(request.parent))
+                {
+                    targetParent = null;
+                }
+                else
+                {
+                    GameObject parentObject = FindByPath(scene, request.parent);
+                    if (parentObject == null) throw new Exception("parent object not found: " + request.parent);
+                    for (Transform cursor = parentObject.transform; cursor != null; cursor = cursor.parent)
+                    {
+                        if (cursor == go.transform)
+                            throw new Exception("cannot parent an object to itself or its descendant");
+                    }
+                    targetParent = parentObject.transform;
+                }
+            }
+
+            string newName = go.name;
+            if (!string.IsNullOrEmpty(request.new_name))
+            {
+                string candidate = request.new_name.Trim();
+                if (candidate.Length == 0) throw new Exception("new_name must not be empty");
+                if (candidate.IndexOf('/') >= 0 || candidate == "." || candidate == "..")
+                    throw new Exception("new_name is invalid: " + request.new_name);
+                newName = candidate;
+            }
+            string parentPath = targetParent == null ? "" : PathOf(targetParent);
+            string targetPath = string.IsNullOrEmpty(parentPath) ? newName : parentPath + "/" + newName;
+            if (targetPath != PathOf(go.transform))
+            {
+                GameObject existing = FindByPath(scene, targetPath);
+                if (existing != null && existing != go)
+                    throw new Exception("target object path already exists: " + targetPath);
+            }
+
+            if (request.reparent) go.transform.SetParent(targetParent, false);
+            go.name = newName;
+            if (request.position != null) go.transform.localPosition = ToVector3(request.position, go.transform.localPosition);
+            if (request.rotation != null) go.transform.localEulerAngles = ToVector3(request.rotation, go.transform.localEulerAngles);
+            if (request.scale != null) go.transform.localScale = ToVector3(request.scale, go.transform.localScale);
+            if (request.set_active) go.SetActive(request.active);
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
+            response.scene_path = scene.path ?? "";
+            response.object_path = PathOf(go.transform);
+            response.message = "已更新对象。";
+        }
+
+        private static void DeleteObject(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            if (string.IsNullOrEmpty(scene.path))
+                throw new Exception("active scene is untitled; create or open a saved scene first");
+            GameObject go = FindByPath(scene, request.object_path);
+            if (go == null) throw new Exception("object not found: " + request.object_path);
+            string path = PathOf(go.transform);
+            UnityEngine.Object.DestroyImmediate(go);
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
+            response.scene_path = scene.path ?? "";
+            response.object_path = path;
+            response.message = "已删除对象。";
+        }
+
+        private static void InstantiatePrefab(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            if (string.IsNullOrEmpty(scene.path))
+                throw new Exception("active scene is untitled; create or open a saved scene first");
+            string prefabPath = NormalizeAssetPath(request.prefab_path);
+            if (!prefabPath.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("prefab_path must end with .prefab");
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null) throw new Exception("prefab asset not found: " + request.prefab_path);
+            Transform parent = null;
+            if (!string.IsNullOrEmpty(request.parent))
+            {
+                GameObject parentObject = FindByPath(scene, request.parent);
+                if (parentObject == null) throw new Exception("parent object not found: " + request.parent);
+                parent = parentObject.transform;
+            }
+            string name = (request.name ?? "").Trim();
+            if (string.IsNullOrEmpty(name)) name = prefab.name;
+            if (name.IndexOf('/') >= 0 || name == "." || name == "..")
+                throw new Exception("name is invalid: " + request.name);
+            string parentPath = parent == null ? "" : PathOf(parent);
+            string targetPath = string.IsNullOrEmpty(parentPath) ? name : parentPath + "/" + name;
+            if (FindByPath(scene, targetPath) != null)
+                throw new Exception("target object path already exists: " + targetPath);
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            instance.name = name;
+            if (parent != null) instance.transform.SetParent(parent, false);
+            instance.transform.localPosition = ToVector3(request.position, Vector3.zero);
+            instance.transform.localEulerAngles = ToVector3(request.rotation, Vector3.zero);
+            instance.transform.localScale = ToVector3(request.scale, Vector3.one);
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
+            response.scene_path = scene.path ?? "";
+            response.object_path = targetPath;
+            response.asset_path = prefabPath;
+            response.message = "已实例化预制体。";
         }
 
         private static void CreateMaterial(BridgeRequest request, BridgeResponse response)
@@ -824,6 +945,19 @@ namespace GameHarness.Bridge
             string path = string.IsNullOrEmpty(parentPath) ? transform.name : parentPath + "/" + transform.name;
             paths.Add(path);
             foreach (Transform child in transform) CollectObjectPaths(child, path, paths);
+        }
+
+        private static string PathOf(Transform transform)
+        {
+            var parts = new List<string>();
+            Transform current = transform;
+            while (current != null)
+            {
+                parts.Add(current.name);
+                current = current.parent;
+            }
+            parts.Reverse();
+            return string.Join("/", parts);
         }
 
         private static string NormalizeObjectPath(string raw)

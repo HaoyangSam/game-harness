@@ -1,4 +1,4 @@
-# 跨项目验证与自建样本验证（2026-12-22，V0.7.7 含 Sculta 批量搭建竞技场自建探针）
+# 跨项目验证与自建样本验证（2026-12-22，V0.7.8 含场景对象编辑自建探针）
 
 > **范围与证据边界**：本文件记录 V0.7.1 的自建样本验证，以及 2026-12-22 的外部验证与修复复验：
 >
@@ -7,7 +7,7 @@
 > 3. **外部 Mono 构建 `Interkarma/daggerfall-unity` `v1.1.1-cve-2025` 的 Windows 64 位 Release（MIT 代码）**：`reference-study --authorized` 对 6/6 个用户程序集分析成功。
 > 4. **awesome-unity 样本 `Unity-Technologies/2d-gamedemo-robodash`（MIT，commit `51793174…`，声明 Unity 2019.3.0f3）**：仓库外副本经 Unity 6000.7.1f1 打开后，跑通 `inspect`（含 V0.7.3 只读诊断）→ `reference-study` → `unity_compile` → `unity_editmode_tests`（验证副本新增 1 条最小夹具，**1/1 通过**）→ `unity_build_windows`（exit=0，产出 `GameHarness.exe` 139,380,561 bytes）。原工程无测试；旧 `TilemapCollider2D` 场景在 6000.7.1 的 `EditorSceneManager.OpenScene` 下会崩溃，详见第 4 节。
 >
-> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 6 节。对应代码：Game Harness V0.7.7（27 个工具，49 项 Node 单元测试；V0.7.6 为 48 项测试；V0.7.5 为 47 项测试；V0.7.4 为 25 个工具/44 项测试；V0.7.3 为 23 个工具/41 项测试；V0.7.2 为 40 项，V0.7.1 跨工程验证时为 38 项）。
+> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 6 节。对应代码：Game Harness V0.7.8（27 个工具，50 项 Node 单元测试；V0.7.7 为 49 项测试；V0.7.6 为 48 项测试；V0.7.5 为 47 项测试；V0.7.4 为 25 个工具/44 项测试；V0.7.3 为 23 个工具/41 项测试；V0.7.2 为 40 项，V0.7.1 跨工程验证时为 38 项）。
 
 ## 1. 外部验证 A：陌生开源 Unity 工程 UnityPlayground
 
@@ -264,6 +264,16 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - **静态检查**：`inspect` 错误 0/提醒 0（场景 3，构建场景 1/1 启用，场景文件 0 缺失；`ScultaArena.unity` 21 对象/21 Transform/0 嵌套预制体）。
 - **边界**：这是自建 RollBall 同源探针，验证的是批量搭建、存盘、EditMode 断言与 Windows 构建/启动闭环；不是完整游戏，也不是外部项目验证。`add_objects` 不提供删除/移动/组件属性修改，且只在成功后保存一次场景。
 
+### 6.7 V0.7.8 场景对象编辑与预制体实例化（自建样本）
+
+样本为独立建立的 `examples/probes/scene-edit`（RollBall 同源夹具，新增 `Assets/Game/EditLab.unity`、`Accent.mat`、`Marker.prefab` 与 `SceneEditTests.cs`），不把它算作独立外部项目。
+
+- **正向编辑链路**：`add_objects` 用 `scene-edit-kit.json` 一次创建 6 个初始对象（`job-mxyv6wy4-ab55`，exit=0）；`set_object` 将 `EditLab/Target` 改名 `Hero`、设局部变换 `position [1,2,3]` / `rotation [0,90,0]` / `scale [2,2,2]`、`active:false`（`job-mxyv78b1-070c`），随后 `get_hierarchy` job `job-mxyv7fuq-4833` 读回 8 个对象，`EditLab/Hero (inactive)` 且 `Child` 变成 `EditLab/Hero/Child`；`set_object` 把 `EditLab/Hero/Child` 重挂到 `EditLab/Group` 并改名 `MovedChild`（`job-mxyv8bxs-dbcb`）；`set_object` 设 `Hero active:true`（`job-mxyv8k2r-2141`）；`create_prefab` 从 `EditLab/Template` 生成 `Assets/Game/EditLab/Marker.prefab`（`job-mxyv8rmz-c0e2`）；`instantiate_prefab` 创建 `Marker_A`（Group 下，`job-mxyv9403-815d`）与 `Marker_B`（EditLab 下，`job-mxyv9bys-6792`）；`set_object` 用 `parent:""` 将 `Marker_B` 移到场景根（`job-mxyv9jj0-19da`）；`delete_object` 删除 `Template`（`job-mxyv9r29-f56c`）与 `DeleteMe`（`job-mxyv9yt3-d533`）；`set_object` 将 `Group` 抬到 y=2 保持 `-rb-smoke` +X 通道净空（`job-mxyvcexv-9468`）。最终 `get_hierarchy` job `job-mxyvg205-04e7` 读回 8 个对象与 2 个标注 `(prefab: Assets/Game/EditLab/Marker.prefab)` 的实例。
+- **负向与拒绝**：循环挂父（`Hero` 挂到 `Hero/Child`）`job-mxyv7sj2-6786`、删除缺失对象 `job-mxyv80oc-3dd3`（`object not found: EditLab/NoSuchObject`）、实例化缺失预制体 `job-mxyvajhh-2227`（`prefab asset not found`）、重复实例路径 `job-mxyvarf1-6508`（`target object path already exists: EditLab/Group/Marker_A`）均失败，且未写入多余对象（测试断言无 `Ghost`）。
+- **测试与静态检查**：`inspect` 错误 0/提醒 0（场景 2、预制体 1、材质 2、脚本 9、asmdef 6；`EditLab.unity` 构建场景 1/1）；`SceneEditTests` 通过独立 EditMode 程序集断言根对象数量、`Hero` 局部变换/激活、`MovedChild` 重挂与局部/世界变换、删除结果、`Marker_A`/`Marker_B` 的 `PrefabInstanceStatus.Connected`/变换/`Accent` 材质/`BoxCollider`、预制体资产组件与材质；最终 `unity_editmode_tests` job `job-mxyvd9gq-959b` **8/8 通过**（7 项 RollBall + 1 项 SceneEdit）。调整 Group 后首轮复跑 `job-mxyvcuci-6df1` 为 7/8，原因是新增测试把 `Marker_A` 世界 y 期望误写为 3（实际为 Group y=2 + local y=0 = 2），修正断言后 8/8 通过，非桥缺陷。
+- **真实构建与冒烟**：`set_build_scenes` job `job-mxyvbfaf-c32d` 把 `EditLab.unity` 设为唯一启用构建场景；`unity_build_windows` job `job-mxyvdkzc-8149` passed/exit=0（约 27.8 秒）；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0，日志 `game-harness-validation/scene-edit-smoke.log` 记录 `[GameHarness] rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`。
+- **边界**：这是自建 RollBall 同源探针，不是外部工程或完整游戏验证；`set_object` 只覆盖名称、局部变换、父级与激活状态，不添加/移除组件、不改材质/网格/组件字段，也不编辑 `.prefab` 资产内部；没有批量编辑或跨调用事务回滚；旧工作区中已有的旧版 `HarnessBridge.cs` 不会被自动覆盖，使用新动作前需手动更新。
+
 ## 7. 从验证得到的整合原则
 
 1. **能力先独立探针验证，再回写核心**：只有真实跑通并留下日志/测试 XML/job 记录的能力才写进工具与模板；未运行的层不写成已通过。
@@ -287,8 +297,8 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - **`BuildGame.cs` 自动补装与场景选择的边界**：只在 `Assets/GameHarness/Editor/BuildGame.cs` 缺失且 `Assets` 下没有同名 `GameHarness.EditorTools.BuildGame` 时补装模板脚本；已有同名类但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`。场景优先使用 `EditorBuildSettings` 中 enabled 且文件存在的场景；没有启用场景时发现 `Assets` 下全部场景并按路径排序；都没有时才创建占位场景 `Assets/Game/Scenes/Main.unity` 并覆盖 `EditorBuildSettings`。默认输出 `Builds/Windows/GameHarness.exe`（可用 `GAME_HARNESS_BUILD_DIR` 覆盖输出目录，但 exe 名固定）；未实现自定义 Build Profile、按名称筛选场景或 exe 重命名。
 - **`inspect` 的 Test Framework 判定边界**：优先级为 `manifest.json` 直接依赖 > `packages-lock.json` 的 `com.unity.test-framework`；两处都找不到才警告。工程尚未首次解析生成 lock 文件时仍可能提示未找到；`inspect` 只做元数据检查，不保证测试运行器实际可执行（仍以真实 `unity_editmode_tests` 与 XML 为准）。
 - **外部真实 EditMode 通过只验证了一例**：UnitySystemsShowcase 在依赖本地化后 85/85 通过；该项目为 Unity 6 示例、1 个 EditMode 测试程序集，不代表所有外部工程测试都能直接通过。PlayMode 测试、测试过滤与覆盖率未验证。
-- **Unity 编辑器桥**有 11 个固定动作（`project_info / list_assets / get_hierarchy / create_scene / add_object / add_objects / create_material / create_prefab / assign_material / set_build_scenes / create_procedural_mesh`）；`add_objects` 支持一次批量创建 1–200 个对象（按数组顺序解析父对象，整批预校验、失败不保存、成功只保存一次），但依然没有删除/移动对象、任意组件属性设置、批量预制体变体或 Play Mode 控制。复杂逻辑仍需写 C#/Editor 脚本或 `game_custom_run`。
-- **批处理每次都是新 Unity 进程**：`add_object/add_objects/assign_material/create_prefab/get_hierarchy` 等必须显式传 `scene_path`，否则使用未保存空场景并报错；`add_objects` 单批上限 200 项，不做跨调用事务，不能回滚同一次批量之外已发生的资产变更。
+- **Unity 编辑器桥**有 14 个固定动作（`project_info / list_assets / get_hierarchy / create_scene / add_object / add_objects / set_object / delete_object / instantiate_prefab / create_material / create_prefab / assign_material / set_build_scenes / create_procedural_mesh`）；`add_objects` 支持一次批量创建 1–200 个对象（按数组顺序解析父对象，整批预校验、失败不保存、成功只保存一次）；`set_object` 可改既有场景对象的名称、局部变换、父级与激活状态（空 `parent` 移到场景根；重名/循环挂父拒绝）；`delete_object` 删除场景对象；`instantiate_prefab` 实例化已有 `.prefab` 并保留链接（缺失/重复路径拒绝）。仍未支持任意组件/材质/网格字段修改、组件增删、批量编辑事务、预制体变体编辑或 Play Mode 控制；复杂逻辑仍需写 C#/Editor 脚本或 `game_custom_run`。
+- **批处理每次都是新 Unity 进程**：`add_object/add_objects/set_object/delete_object/instantiate_prefab/assign_material/create_prefab/get_hierarchy` 等必须显式传 `scene_path`，否则使用未保存空场景并报错；`add_objects` 单批上限 200 项，不做跨调用事务，不能回滚同一次批量之外已发生的资产变更。桥安装只在目标文件缺失时复制，已有旧版 `HarnessBridge.cs` 的工作区不会被自动升级，新动作前需先从模板更新该文件。
 - **旧版 Unity 场景/资源兼容性（RoboDash 验证暴露）**：RoboDash 的 `Assets/Scenes/main.unity` 是 2019.3 格式，含 `TilemapCollider2D` v1（Unity 6000.7.1 日志提示最低支持 v2）。仓库外验证副本的 EditMode 夹具一旦 `EditorSceneManager.OpenScene` 该场景，Unity 以 `3221225477`（0xC0000005）崩溃（`job-mxy52tfq-fa42`、`job-mxy53k8b-8488`、`job-mxy54eu1-fd75`）；同一副本 `unity_build_windows` 构建成功（`job-mxy56sli-b125`）。因此不要假设老工程在新 Unity 下能在 EditMode 中直接打开/编辑旧场景；升级到合适 Unity 版本后人工重存或重建场景的路径未验证。RoboDash 升级后还存在 1 个旧脚本 GUID + 11 个旧资源引用 GUID 不在 `.meta` 索引中（`inspect` 报提醒 2、错误 0），compile/build 均通过，人工需核对旧 UGUI/内置包映射。
 - **`inspect` 静态诊断覆盖边界**：只解析 `Assets` 下 `.unity/.prefab/.asset/.mat/.controller` 的 YAML 结构与 GUID；缺失脚本只识别 `m_Script` 为 `fileID: 0` 或全 0 GUID；GUID 索引来自 `Assets`、`Packages`、`Library/PackageCache` 的 `.meta`（上限 80,000 个），跳过 `0{16}` 开头的内置 GUID；只读单文件 8 MB/总量 96 MB，超出会显示截断提醒。不解析 ScriptableObject 自定义字段、ShaderGraph、子资源 fileID 是否有效，也不做“未使用资源”检查；`inspect` 报出未解析 GUID 是待核对提醒（可能是未导入包/旧内置 GUID/已删资源），不等于 Unity 一定报错。
 - **诊断覆盖范围**：已支持按 job 隔离的 EditMode NUnit XML、日志编译错误与 Windows 构建成功标记；PlayMode 测试 XML、构建报告 JSON 与更细的编辑器异常栈尚未解析。本机 Unity 6000.7.1 日志在项目加载阶段可能打印 `Failed to initialise UDS client ...` 与 `Aborting batchmode due to fatal error`，但 job exit=0、测试 XML/构建标记正常；判定应结合 job 状态、exit、XML 与成功标记，不能只看单行日志。

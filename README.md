@@ -10,16 +10,17 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.7.7 批量场景搭建与可玩 3D 竞技场验证（2026-12-22）
+## 当前状态：V0.7.8 场景对象编辑闭环与预制体实例化（2026-12-22）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试 | **49/49 通过**（`npm test`）；`npm run check` 通过（含 `lib/sculta.mjs` 与 `lib/unity.mjs`） |
+| 单元测试 | **50/50 通过**（`npm test`）；`npm run check` 通过（含 `lib/sculta.mjs` 与 `lib/unity.mjs`） |
 | 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
 | DSH 插件 | 已完成；注册 **27** 个 `game_*` 工具 |
+| V0.7.8 场景对象编辑与预制体实例化 | `game_unity_editor` 新增 `set_object` / `delete_object` / `instantiate_prefab`（动作数 14）：`set_object` 只修改传入的 `new_name` / `parent` / `position` / `rotation` / `scale` / `active` 字段（空 `parent` 移到场景根，存在重名或循环挂父拒绝）；`delete_object` 删除场景对象；`instantiate_prefab` 将现有 `.prefab` 实例化到场景并指定名称/父级/局部变换（缺失预制体或重复目标路径拒绝）。独立探针 `examples/probes/scene-edit`：初始 6 个对象 `job-mxyv6wy4-ab55` → 改名/变换/失活 `job-mxyv78b1-070c` → 重挂并改名 `job-mxyv8bxs-dbcb` → 创建并实例化 `Marker.prefab`（`job-mxyv8rmz-c0e2`、`job-mxyv9403-815d`、`job-mxyv9bys-6792`）→ `parent:""` 移到根 `job-mxyv9jj0-19da` → 删除 2 个对象（`job-mxyv9r29-f56c`、`job-mxyv9yt3-d533`）；最终 `get_hierarchy` 8 个对象（`job-mxyvg205-04e7`）、EditMode **8/8 通过**（`job-mxyvd9gq-959b`）、Windows 构建 passed（`job-mxyvdkzc-8149`）且 `-rb-smoke` 退出 0（`moved=4.19 collected=1`）；缺失/重复/循环负向请求均被拒 |
 | V0.7.5 Sculta 可选适配 | `game_sculta_status` / `game_sculta_generate` 与 CLI `sculta`：检测用户原生 `sculta` 或回退 `npx -y sculta-3d@0.4.7`（固定版本，独立进程）；不把 GPL-3.0-or-later 的 Sculta 源码/二进制加入本仓库或依赖。生成校验后的 OBJ/预览 PNG/源脚本/诊断 JSON 到 `SourceArt/Sculta/`，默认复制 OBJ 到 `UnityProject/Assets/Art/Sculta/`。真实探针：`Crate`（24 顶点/26 面/44 三角，水密），`art-inspect` 识别模型；Unity 6000.7.1f1 `add_object(rotation:[-90,0,0], add_collider:true)` 成功（`job-mxyt35q0-1058`），`get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`） |
 | V0.7.7 批量搭建与可玩 3D 验证 | `game_unity_editor` 新增 `add_objects`（1–200 个对象一次创建：按序解析父路径、预校验网格/材质/重复路径、失败不保存、成功只保存一次并返回 `object_paths`）；`templates/unity-slice` 与 `templates/rollball-3d` 的 `HarnessBridge.cs` 同步。真实探针 `examples/probes/sculta-props` 用 `sculta-arena-kit.json` 一次创建 19 个对象（`ScultaArena` + 18 个带碰撞/材质的道具网格，`job-mxyugiee-9e7f`）；`ScultaArena.unity` 加入 Build Settings，EditMode **10/10 通过**（`job-mxyuhssn-28c4`），`unity_build_windows` passed（`job-mxyuij8p-e62b`），`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0（`moved=4.19 collected=1`）；缺失网格的批量请求被预校验拒绝且场景未写入（`job-mxyuh4zm-feb3`） |
 | V0.7.6 Sculta 道具模板包与 3D 组装探针 | `templates/sculta-props/` 内置 8 个 MIT 模板脚本 + `recipes.json`：crate / barrel / platform / door / barrier / wall_module / pipe / gear；`game_sculta_generate` 支持 `recipe`（与 `script`/`script_path` 三选一，省略 `name` 默认取 recipe 名），CLI 支持 `sculta recipes` 与 `sculta [name] --recipe <name>`。真实探针 `examples/probes/sculta-props`：8 个 recipe 经 `npx sculta-3d@0.4.7 --strict` 全部水密生成并导入 Unity；`ScultaShowcase.unity` 组装 4 块平台 + 10 个道具/模块（`ScultaAssembly` 层级，14 个 `MeshCollider`，3 个纯色材质；`get_hierarchy` job `job-mxytxz7v-54b3`）；`unity_editmode_tests` **9/9 通过**（`job-mxytwjgq-b4b8`，含 8 个 OBJ 导入尺寸/三角数与场景组装断言）；`art-inspect` 识别 8 个模型，`inspect` 错误 0 提醒 0 |
@@ -46,7 +47,7 @@
 | 工具 | 作用 | 实现边界 |
 | --- | --- | --- |
 | `game_unity_inspect` | 只读扫描 Unity 版本、包/Test Framework、场景/预制体/材质/脚本数量、asmdef 程序集引用、构建场景与桥/构建脚本状态；静态诊断场景/预制体结构、缺失脚本、未解析脚本/资源/预制体 GUID、asmdef GUID 引用、构建配置与 JSON 解析问题 | 直接读 `ProjectSettings`、`manifest.json`、`packages-lock.json`（Test Framework 回退来源）、`Assets`、`.asmdef`、场景/预制体/资源 YAML 与 `.meta` 索引，不需要启动 Unity；只读不改工程；超限（单文件 8 MB/总量 96 MB/80,000 个 `.meta`）时提示截断 |
-| `game_unity_editor` | 受控的编辑器桥（11 动作）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`add_objects`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，通过 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；首次调用自动把 `HarnessBridge.cs` 补进工程；`add_objects` 按数组顺序批量创建 1–200 个对象，父对象须为已有对象或本批靠前对象，整批预校验名称/父路径/网格/材质/重复路径，失败不保存、成功只保存一次；不驱动 GUI、不手改场景 YAML |
+| `game_unity_editor` | 受控的编辑器桥（14 动作）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`add_objects`、`set_object`、`delete_object`、`instantiate_prefab`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，通过 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；首次调用自动把 `HarnessBridge.cs` 补进工程（已有旧文件不覆盖，使用新动作前需手动更新）。`add_objects` 按数组顺序批量创建 1–200 个对象，父对象须为已有对象或本批靠前对象，整批预校验名称/父路径/网格/材质/重复路径，失败不保存、成功只保存一次；`set_object` 只改传入的 `new_name`/`parent`/`position`/`rotation`/`scale`/`active`，空 `parent` 移到场景根，循环挂父/重名拒绝；`delete_object` 删除场景对象；`instantiate_prefab` 实例化已有 `.prefab` 并指定名称/父级/局部变换，缺失预制体或重复目标路径拒绝；不驱动 GUI、不手改场景 YAML |
 | `game_unity_diagnose` | 解析 job 日志与本任务隔离的 `test-results/editmode-<jobId>.xml`：编译错误文件/行号/错误码、失败测试消息与堆栈、通过/失败/跳过统计、构建失败与成功标记；缺 XML 或 `tests === null` 输出“未验证/失败”及原因 | 不再读取共享 `editmode.xml`，也不再用 mtime 兜底；`ok` 需要 job passed、exit=0、日志非空、无编译/通用错误，测试任务还需 XML 全部通过 |
 | `game_art_inspect` | 统计模型/程序化网格/贴图/材质/音频/动画，读取 PNG/JPEG 尺寸与部分 `.meta` 参数，检查 `ArtIncoming/` 导入队列与素材台账，给出五条美术路线（含可选 Sculta） | 只读；不修改工程；`.blend` 仅提醒导出 FBX/GLB |
 | `game_sculta_status` | 检查可选 Sculta 是否可用：原生 `sculta` 二进制（`SCULTA_BIN`/PATH）优先，否则提示使用 Node 自带 npx 按需运行固定版本 `sculta-3d@0.4.7`；可 `check_version`，并列出内置道具 recipe | 不自动安装、不捆绑、不复制 GPL-3.0-or-later 工具源码或二进制；仅说明推荐下载与许可边界 |
@@ -56,12 +57,21 @@
 说明与边界：
 
 - 目前是“窄而硬”的原语，不是通用 Unity C# 执行沙盒：桥支持固定动作集合，复杂逻辑仍走 `game_custom_run` 或直接写 C#/Editor 脚本；强模型上限不被限制。
-- 批处理每次都是新进程，`add_object` / `add_objects` / `assign_material` / `create_prefab` / `get_hierarchy` 等应显式传 `scene_path`；需要一次搭多件道具/关卡模块时用 `add_objects`，避免每个对象各启动一次 Unity。
+- 批处理每次都是新进程，`add_object` / `add_objects` / `set_object` / `delete_object` / `instantiate_prefab` / `assign_material` / `create_prefab` / `get_hierarchy` 等应显式传 `scene_path`；需要一次搭多件道具/关卡模块时用 `add_objects`，避免每个对象各启动一次 Unity；调整已有对象用 `set_object`，复制已有预制体用 `instantiate_prefab`，不要重建网格。
+- 桥文件自举只补缺失：V0.7.8 新增的三个动作需要新桥；旧工作区已有的 `Assets/GameHarness/Editor/HarnessBridge.cs` 不会被自动覆盖，请先从 `templates/rollball-3d/Assets/GameHarness/Editor/HarnessBridge.cs` 更新该文件再调用新动作。
 - 非 DSH 客户端除了 27 个工具，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）和 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
 - 证据纪律：`game_task_update` 与 `game_gate_set` 传入的 `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）；工具回查 `jobs/<id>.json` 的 `status/exit_code`、日志非空、本任务测试 XML 与测试数，并与 evidence 文本中的 `7/7 通过`、`passed=7`、`failed=0` 等声明比对，对不上就拒绝。
 - 运行模式策略：`project.json` 记录 `mode_policy: "user_only"`；`game_project_update` 不暴露 `mode`，代理调用会被 `MODE_USER_ONLY` 拒绝；只有用户终端 `game-harness mode guided|free` 能切换。
 - 后台任务：启动时先原子抢锁（Unity 锁键为 `unity:<abs project path>`），同一工程已有活跃任务时抛 `JOB_LOCKED`；每个 job 由独立监管进程写状态，含 `pid`/`timeout_ms`/`test_results_path`/`tests` 快照；超时标 `timed_out`，取消标 `cancelled`，都会终止进程树并释放锁。CLI 启动任务后立即返回，不会因后台子进程阻塞。
 - 构建脚本自举：`unity_build_windows` 缺少 `GameHarness.EditorTools.BuildGame.BuildWindows` 时，会自动安装通用 `Assets/GameHarness/Editor/BuildGame.cs`；已有同名类但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`。场景选择优先 `EditorBuildSettings` 中启用且存在的场景，否则按路径使用 `Assets` 下全部场景，都没有才创建占位场景；默认输出 `Builds/Windows/GameHarness.exe`（`GAME_HARNESS_BUILD_DIR` 可覆盖目录）。
+
+## V0.7.8：场景对象编辑闭环与预制体实例化
+
+- **动作扩展**：`game_unity_editor` 新增 `set_object`、`delete_object`、`instantiate_prefab`，工具总数仍 27，动作数 11 → 14。`set_object` 按 `object_path` 定位场景对象，只对传入字段生效：`new_name`、`parent`（空字符串移到场景根）、`position`/`rotation`/`scale`（局部值）、`active`；拒绝空/含 `/` 的新名称、重名目标、循环挂父（自身或后代）；不传 `material_path` 等未支持字段。`delete_object` 删除指定对象并保存场景。`instantiate_prefab` 接受 `prefab_path`、可选 `name`/`parent`/`position`/`rotation`/`scale`，校验 `.prefab` 存在、父路径存在和目标路径不重复后实例化并保存，保留预制体链接。
+- **校验与模板**：Node 侧 `buildRequestPayload` 严格校验三类载荷（缺目标、空/非法新名、非法 `parent`/`active`/变换数组、缺失或非 `.prefab` 扩展名均抛 `INVALID_INPUT`）；`templates/unity-slice` 与 `templates/rollball-3d` 的 `HarnessBridge.cs` 同步实现并保持哈希一致；`tests/harness.test.mjs` 新增 1 项综合测试（当前 50/50）。
+- **真实探针**：新建独立 `examples/probes/scene-edit`（基于 RollBall 夹具）。`scene-edit-kit.json` 用 `add_objects` 创建 6 个初始对象；随后真实调用 `set_object` 完成改名/变换/失活、重挂改名、重新激活、空 `parent` 移根与 Group 抬高；`create_prefab` 生成 `Marker.prefab` 后由 `instantiate_prefab` 创建 `Marker_A`/`Marker_B`；`delete_object` 删除 `Template`/`DeleteMe`。负向覆盖循环挂父、缺失删除对象、缺失预制体、重复实例路径，均拒绝且未写入多余对象；最终 `get_hierarchy` job `job-mxyvg205-04e7` 读回 8 个对象（2 个 Connected 预制体实例）。
+- **测试与构建**：`SceneEditTests`（独立 EditMode 程序集）断言最终场景的层级、局部/世界变换、激活状态、删除结果、预制体实例链接、材质与 `BoxCollider`；最终 EditMode job `job-mxyvd9gq-959b` **8/8 通过**；`inspect` 错误 0、提醒 0；`EditLab.unity` 设为唯一构建场景，`unity_build_windows` job `job-mxyvdkzc-8149` passed/exit=0，`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0（`moved=4.19 collected=1`）。首轮修正了一次测试断言（误写 `Marker_A` 世界 y），详情见探针 README。
+- **边界**：`scene-edit` 仍是自建 RollBall 同源探针，不是外部第三方工程或完整游戏验证；`set_object` 只覆盖名称、局部变换、父级与激活，不添加/移除组件，不改材质/网格/组件字段，也不编辑 `.prefab` 资产内部；尚无批量编辑或跨调用事务回滚。旧工作区自带旧版 `HarnessBridge.cs` 不会被覆盖，使用新动作前需手动更新。
 
 ## V0.7.7：批量场景搭建与可玩 3D 竞技场验证
 
@@ -245,7 +255,7 @@ npx -y @deepseek-ai/dsh web
 | `game_engine_status` | 探测 Unity Hub / Unity Editor（当前不支持 Unreal） |
 | `game_unity_scaffold` | 套用已验证的 Unity 模板：`grid` 或 `rollball`（含编辑器桥，不覆盖已有文件） |
 | `game_unity_inspect` | 只读检查 Unity 版本、包、场景/预制体/材质/脚本、asmdef 与构建场景，并给出场景/预制体结构、缺失脚本、未解析 GUID 与构建配置静态诊断 |
-| `game_unity_editor` | 受控 Editor 桥（11 动作）：列资源、读层级、创建场景/对象/批量对象（`add_objects`）/材质/预制体/程序化网格、赋材质、设置构建场景 |
+| `game_unity_editor` | 受控 Editor 桥（14 动作）：列资源、读层级、创建场景/对象/批量对象（`add_objects`）、编辑/删除对象（`set_object` / `delete_object`）、实例化预制体（`instantiate_prefab`）、材质/预制体/程序化网格、赋材质、设置构建场景 |
 | `game_unity_diagnose` | 把 job 日志与本任务隔离的 EditMode XML 解析为编译错误/失败测试/统计；缺 XML 或 `tests === null` 判未验证/失败 |
 | `game_art_inspect` | 美术资产与导入队列检查：模型/程序化网格/贴图尺寸/音频/材质/台账/路线建议 |
 | `game_content_validate` | 校验 `grid-content.json`（字段/范围/引用/楼层覆盖/容量/升级池），与 schema、C# 解析及 Node 校验同源（第 24 个工具） |
@@ -266,7 +276,7 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 49 个单元测试
+npm test                 # 50 个单元测试
 npm run check            # 语法检查
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
@@ -304,7 +314,8 @@ game-harness/
 ├─ examples/probes/meta-save/           ← 存档探针（相对基础样本新增 3 条存档测试 + `-meta-smoke`；复用 RollBall 模板）
 ├─ examples/probes/tool-layer/          ← 工具层探针（inspect/editor/diagnose + 构建 + smoke；复用 RollBall 模板）
 ├─ examples/probes/art-pipeline/        ← 美术管线探针（6 程序化网格、Showcase 场景；复用 RollBall 模板）
-├─ examples/probes/sculta-props/        ← Sculta 道具模板探针（8 个 recipe 生成/导入/尺寸/碰撞/组装；EditMode 9/9；复用 RollBall 模板）
+├─ examples/probes/sculta-props/        ← Sculta 道具模板与批量搭建探针（8 个 recipe；V0.7.7 批量竞技场构建/冒烟；复用 RollBall 模板）
+├─ examples/probes/scene-edit/          ← 场景对象编辑探针（set_object/delete_object/instantiate_prefab；EditMode 8/8 + 构建/冒烟；复用 RollBall 模板）
 ├─ examples/probes/reference-unity-study/ ← REA 参考拆解报告与证据（自建 RollBall 构建/源码）
 ├─ examples/probes/reference-js/        ← 自建授权 JS 参考样本
 ├─ examples/probes/reference-js-analysis/ ← REA 摘要 → 行为规格 → 11 条验收用例
@@ -315,7 +326,7 @@ game-harness/
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流、证据与任务纪律
-└─ tests/harness.test.mjs    ← 49 个单元测试
+└─ tests/harness.test.mjs    ← 50 个单元测试
 ```
 
 ## 许可与边界

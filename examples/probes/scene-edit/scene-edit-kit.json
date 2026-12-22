@@ -1,0 +1,12 @@
+{
+  "action": "add_objects",
+  "scene_path": "Assets/Game/EditLab.unity",
+  "objects": [
+    { "name": "EditLab", "primitive": "empty" },
+    { "name": "Target", "primitive": "cube", "parent": "EditLab", "position": [0, 0, 0], "scale": [1, 1, 1], "material_path": "Assets/Game/EditLab/Accent.mat" },
+    { "name": "Child", "primitive": "cube", "parent": "EditLab/Target", "position": [0, 1, 0], "scale": [0.5, 0.5, 0.5], "material_path": "Assets/Game/EditLab/Accent.mat" },
+    { "name": "Group", "primitive": "empty", "parent": "EditLab" },
+    { "name": "DeleteMe", "primitive": "sphere", "parent": "EditLab", "position": [3, 1, 0], "scale": [0.5, 0.5, 0.5], "material_path": "Assets/Game/EditLab/Accent.mat" },
+    { "name": "Template", "primitive": "cube", "parent": "EditLab", "position": [0, 0, 3], "scale": [0.6, 0.6, 0.6], "material_path": "Assets/Game/EditLab/Accent.mat" }
+  ]
+}
