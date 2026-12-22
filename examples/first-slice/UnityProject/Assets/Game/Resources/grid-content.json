@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "id": "gridrun-default",
+  "title": "格子肉鸽默认内容",
+  "board": {
+    "width": 6,
+    "height": 6
+  },
+  "run": {
+    "maxFloor": 10,
+    "startHp": 20,
+    "startAttack": 3,
+    "floorClearHeal": 4,
+    "minMaxHp": 8,
+    "upgradeChoices": 3
+  },
+  "enemies": [
+    {
+      "id": "slime",
+      "name": "史莱姆",
+      "hpBase": 2,
+      "hpPerFloor": 1,
+      "attackBase": 1,
+      "attackPerFloorDivisor": 5
+    },
+    {
+      "id": "brute",
+      "name": "重甲兽",
+      "hpBase": 4,
+      "hpPerFloor": 1,
+      "attackBase": 2,
+      "attackPerFloorDivisor": 4
+    }
+  ],
+  "floors": [
+    { "floor": 1, "spawns": [{ "enemyId": "slime", "count": 2 }] },
+    { "floor": 2, "spawns": [{ "enemyId": "slime", "count": 2 }, { "enemyId": "brute", "count": 1 }] },
+    { "floor": 3, "spawns": [{ "enemyId": "slime", "count": 1 }, { "enemyId": "brute", "count": 2 }] },
+    { "floor": 4, "spawns": [{ "enemyId": "slime", "count": 1 }, { "enemyId": "brute", "count": 2 }] },
+    { "floor": 5, "spawns": [{ "enemyId": "slime", "count": 2 }, { "enemyId": "brute", "count": 2 }] },
+    { "floor": 6, "spawns": [{ "enemyId": "slime", "count": 1 }, { "enemyId": "brute", "count": 2 }] },
+    { "floor": 7, "spawns": [{ "enemyId": "slime", "count": 2 }, { "enemyId": "brute", "count": 2 }] },
+    { "floor": 8, "spawns": [{ "enemyId": "slime", "count": 1 }, { "enemyId": "brute", "count": 3 }] },
+    { "floor": 9, "spawns": [{ "enemyId": "slime", "count": 2 }, { "enemyId": "brute", "count": 2 }] },
+    { "floor": 10, "spawns": [{ "enemyId": "slime", "count": 2 }, { "enemyId": "brute", "count": 3 }] }
+  ],
+  "upgrades": [
+    {
+      "id": "sharp-edge",
+      "name": "锋利边缘",
+      "description": "+2 攻击",
+      "attackBonus": 2,
+      "maxHpBonus": 0,
+      "healOnKillBonus": 0,
+      "healNowBonus": 0
+    },
+    {
+      "id": "heavy-strike",
+      "name": "重击",
+      "description": "+3 攻击，-3 最大生命",
+      "attackBonus": 3,
+      "maxHpBonus": -3,
+      "healOnKillBonus": 0,
+      "healNowBonus": 0
+    },
+    {
+      "id": "iron-skin",
+      "name": "铁皮身躯",
+      "description": "+5 最大生命并回复 5",
+      "attackBonus": 0,
+      "maxHpBonus": 5,
+      "healOnKillBonus": 0,
+      "healNowBonus": 0
+    },
+    {
+      "id": "deep-breath",
+      "name": "深呼吸",
+      "description": "立刻回复 12 点生命",
+      "attackBonus": 0,
+      "maxHpBonus": 0,
+      "healOnKillBonus": 0,
+      "healNowBonus": 12
+    },
+    {
+      "id": "battle-rhythm",
+      "name": "战斗节奏",
+      "description": "+1 攻击，+3 最大生命",
+      "attackBonus": 1,
+      "maxHpBonus": 3,
+      "healOnKillBonus": 0,
+      "healNowBonus": 0
+    },
+    {
+      "id": "devour",
+      "name": "吞噬",
+      "description": "每次击杀回复 2 生命",
+      "attackBonus": 0,
+      "maxHpBonus": 0,
+      "healOnKillBonus": 2,
+      "healNowBonus": 0
+    }
+  ]
+}

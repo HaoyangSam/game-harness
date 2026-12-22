@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.7.1）
+# AI 开发工作流（V0.7.4）
 
 ## 先看项目模式
 
@@ -27,6 +27,11 @@ game_preset_run(unity_compile|unity_editmode_tests|unity_build_windows)
 ```
 
 批处理每次启动新 Unity 进程：`add_object` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。
+
+## 数据内容与可选上下文（V0.7.4）
+
+- 网格肉鸽模板的内容在 `UnityProject/Assets/Game/Resources/grid-content.json`（同目录 schema）：棋盘、规则数值、敌人缩放、楼层生成表与升级池。扩展这些内容优先改 JSON，再运行 `game_content_validate` 或 `game-harness content-validate --workspace <dir>`；校验失败 CLI 退出 1。新规则机制仍写 C# 并用 EditMode 测试。
+- 需要快速了解工程现状时，可调用 `game_context_export`（或 `game-harness context-export --workspace <dir> [--stdout]`）生成 `.game-harness/context/project-context.json/.md` 紧凑快照；它只是可选只读辅助，强 AI 可直接读工程、跑命令，不受快照限制。
 
 ## guided 模式下的一次闭环
 

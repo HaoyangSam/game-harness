@@ -1,6 +1,6 @@
 {
   "name": "dsh-game-harness",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Game Harness: Unity game development execution loop for AI agents. Ships as a standalone CLI + MCP stdio server (software edition) and a DeepSeek Harness plugin adapter over one shared core.",
   "type": "module",
   "main": "./index.mjs",
@@ -40,7 +40,7 @@
   },
   "scripts": {
     "test": "node --test ./tests/harness.test.mjs",
-    "check": "node --check index.mjs && node --check lib/harness.mjs && node --check lib/engines.mjs && node --check lib/jobs.mjs && node --check lib/job-runner.mjs && node --check lib/evidence.mjs && node --check lib/unity-parsers.mjs && node --check lib/scaffold.mjs && node --check lib/rea.mjs && node --check lib/reference.mjs && node --check lib/apk.mjs && node --check lib/assets.mjs && node --check lib/unity.mjs && node --check lib/unity-diagnostics.mjs && node --check lib/tools.mjs && node --check lib/mcp.mjs && node --check bin/game-harness.mjs",
+    "check": "node --check index.mjs && node --check lib/harness.mjs && node --check lib/engines.mjs && node --check lib/jobs.mjs && node --check lib/job-runner.mjs && node --check lib/evidence.mjs && node --check lib/unity-parsers.mjs && node --check lib/scaffold.mjs && node --check lib/rea.mjs && node --check lib/reference.mjs && node --check lib/apk.mjs && node --check lib/assets.mjs && node --check lib/unity.mjs && node --check lib/unity-diagnostics.mjs && node --check lib/content.mjs && node --check lib/context.mjs && node --check lib/tools.mjs && node --check lib/mcp.mjs && node --check bin/game-harness.mjs",
     "cli": "node ./bin/game-harness.mjs"
   },
   "dsh": {

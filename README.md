@@ -10,16 +10,18 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.7.3 只读静态诊断与 RoboDash 外部验证（2026-12-22）
+## 当前状态：V0.7.4 数据驱动内容与可选项目上下文导出（2026-12-22）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试 | **41/41 通过**（`npm test`）；`npm run check` 通过（含 `lib/apk.mjs`） |
-| 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
+| 单元测试 | **44/44 通过**（`npm test`）；`npm run check` 通过（含 `lib/apk.mjs`） |
+| 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
-| DSH 插件 | 已完成；注册 **23** 个 `game_*` 工具 |
+| DSH 插件 | 已完成；注册 **25** 个 `game_*` 工具 |
+| V0.7.4 内容数据化与 schema | GridRun 模板/示例新增 `Assets/Game/Resources/grid-content.json` + `grid-content.schema.json` 与纯 C# `GridContent`（无 UnityEngine 依赖）：棋盘、规则、敌人、楼层生成表、升级池均可改数据，`GridRun` 新增 `GridContent` 构造重载并保留原默认构造；`GridGameApp` 通过 `Resources.Load<TextAsset>("grid-content")` 读取，缺失/无效时回退内置默认内容并日志提示；`game_content_validate` / `content-validate` 校验字段、范围、敌人引用、1..maxFloor 楼层覆盖、每层容量与升级数量（校验失败 CLI 退出 1） |
+| V0.7.4 可选上下文导出 | `game_context_export` / `context-export` 生成 `.game-harness/context/project-context.json` 与 `.md`（项目/阶段门/任务、Unity inspect 摘要、grid-content 摘要、最近 job、文档与下一步建议）；`write=false` / `--stdout` 只输出 Markdown；只读采集，不限制强 AI 直接读写工程 |
 | V0.7.2 APK 参考清点 | `lib/apk.mjs` 零依赖只读读取 APK：AndroidManifest 包名/版本/SDK/权限/启动 Activity、引擎指纹（Unity IL2CPP/Mono、Cocos2d-x、Flutter、React Native、Unreal、Godot）、Unity 版本与 `global-metadata.dat` 元数据版本、`ScriptingAssemblies.json` 程序集名称、ABI/原生库/资源体积；3 个用户提供的真实 APK 在仓库外验证（1 个 Cocos2d-x C++、2 个 Unity IL2CPP 2022.3.62 + metadata v31），不反编译、不脱壳、不提取资源/代码 |
 | V0.7.2 开源参考调研 | `docs/OPEN_SOURCE_REFERENCES.md`：整理 awesome-unity 导航、Mindustry（GPLv3）与 jynew（自定义限制性许可，不复制代码/素材）的工程结构与 AI 工作流经验，并列出下一阶段落地顺序 |
 | V0.7.3 inspect 只读诊断 | `game_unity_inspect` 新增纯静态诊断（不启动 Unity）：场景/预制体对象与嵌套结构、`m_Script` 缺失脚本、未解析脚本/资源/预制体 GUID、asmdef GUID 引用、构建配置（启用/缺失/重复场景、`BuildGame.cs` 状态）、manifest/asmdef JSON 解析问题；单文件 8 MB、总量 96 MB、`.meta` 索引 80,000 个上限并显式提示截断 |
@@ -27,7 +29,7 @@
 | V0.7.1 判定与证据 | `tests === null` 或缺本任务测试 XML 一律判未验证/失败；EditMode XML 按 job 隔离为 `test-results/editmode-<jobId>.xml`；`evidence` 必须带真实 `job_id`，由工具回查 `jobs/*.json` 的 status/exit_code、日志与测试数，对不上就拒；运行模式只能由用户通过 `game-harness mode` 切换，`free` 也不能免 `done` 证据 |
 | V0.7.1 后台任务 | 每个 job 由独立监管进程记录 `pid`、执行超时、支持 `cancel` 终止进程树并释放启动锁；同一 Unity 工程同时只允许一个引擎任务；Unreal 探测与预设已移除，当前只支持 Unity |
 | 跨工程修复 | `inspect` 读取 `manifest.json` 直接依赖，缺失时回退 `packages-lock.json` 识别内置/传递 Test Framework；`unity_build_windows` 在缺少 `BuildGame.cs` 时自动补装通用 `Assets/GameHarness/Editor/BuildGame.cs`（不覆盖已有实现，冲突抛 `BUILD_HELPER_CONFLICT`） |
-| GridRun 真实工程 | `examples/first-slice/UnityProject`：EditMode **19/19**、Windows 构建、`-gh-smoke` 通过 |
+| GridRun 真实工程 | `examples/first-slice/UnityProject`：EditMode **23/23**、Windows 构建通过；临时把 `grid-content.json` 改为 5×5/起始生命 17 后构建并 `-gh-smoke` 读回 `hp=17/17 exit=(4,4)`（`job-mxyaeqm0-76c1` 构建 passed，smoke exit=0），证明运行时确实读取数据文件而不只是硬编码默认值 |
 | GridRun 真实试玩 | 2 条记录：V0.3 种子 `#515902` fun **2/5**；**V0.5 种子 `#17518` 10 层通关**（HP 13/35、35 击杀、100 步、约 10–12 分钟）fun **3.5/5**；见 `PLAYTESTS.md` |
 | RollBall 同源样本组 | 基础 `examples/probes/roll-ball`：3D 物理、Windows 构建、`-rb-smoke`、窗口渲染/移动/超时失败遮罩验证；同步为 `templates/rollball-3d` 后从新目录 `init → scaffold → unity_editmode_tests` 复验 + 构建 + smoke 通过（`moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`）。四个同源变体各只新增一项能力证据，**不再并列展示 N/N**：`meta-save` 新增 3 条 `MetaProgress` 测试与 `-meta-smoke` 磁盘落盘；`tool-layer` 完成 9 类 Editor 桥动作 12 次成功调用（另有 1 次漏传 `scene_path` 错误路径）并验证 `Broken.cs` 诊断返回 `CS0103` 文件/行号；`art-pipeline` 生成 6 种程序化低模（7 个网格对象放进 `Showcase.unity` 读回组件）并完成构建 + smoke；`reference-unity-study` 用 REA 分析自建 RollBall Windows Mono 构建（119 个 DLL 过滤出 2 个用户程序集，2/2 分析成功；用户类型 7/方法 57/调用边 422）与源码工程（13 类/14 类设计信号） |
 | REA JS 参考闭环 | `rea-agents@6.0.0` 分析自建 `examples/probes/reference-js` 成功；据此写行为规格与验收用例，**11/11** 通过 |
@@ -50,11 +52,18 @@
 
 - 目前是“窄而硬”的原语，不是通用 Unity C# 执行沙盒：桥支持固定动作集合，复杂逻辑仍走 `game_custom_run` 或直接写 C#/Editor 脚本；强模型上限不被限制。
 - 批处理每次都是新进程，`add_object` / `assign_material` / `create_prefab` / `get_hierarchy` 等应显式传 `scene_path`。
-- 非 DSH 客户端除了 23 个工具，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）和 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
+- 非 DSH 客户端除了 25 个工具，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）和 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
 - 证据纪律：`game_task_update` 与 `game_gate_set` 传入的 `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）；工具回查 `jobs/<id>.json` 的 `status/exit_code`、日志非空、本任务测试 XML 与测试数，并与 evidence 文本中的 `7/7 通过`、`passed=7`、`failed=0` 等声明比对，对不上就拒绝。
 - 运行模式策略：`project.json` 记录 `mode_policy: "user_only"`；`game_project_update` 不暴露 `mode`，代理调用会被 `MODE_USER_ONLY` 拒绝；只有用户终端 `game-harness mode guided|free` 能切换。
 - 后台任务：启动时先原子抢锁（Unity 锁键为 `unity:<abs project path>`），同一工程已有活跃任务时抛 `JOB_LOCKED`；每个 job 由独立监管进程写状态，含 `pid`/`timeout_ms`/`test_results_path`/`tests` 快照；超时标 `timed_out`，取消标 `cancelled`，都会终止进程树并释放锁。CLI 启动任务后立即返回，不会因后台子进程阻塞。
 - 构建脚本自举：`unity_build_windows` 缺少 `GameHarness.EditorTools.BuildGame.BuildWindows` 时，会自动安装通用 `Assets/GameHarness/Editor/BuildGame.cs`；已有同名类但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`。场景选择优先 `EditorBuildSettings` 中启用且存在的场景，否则按路径使用 `Assets` 下全部场景，都没有才创建占位场景；默认输出 `Builds/Windows/GameHarness.exe`（`GAME_HARNESS_BUILD_DIR` 可覆盖目录）。
+
+## V0.7.4：数据驱动内容与可选上下文导出
+
+- **网格肉鸽内容数据化**：`templates/unity-slice` 与 `examples/first-slice` 新增 `Assets/Game/Resources/grid-content.json` 及同目录 `grid-content.schema.json`。`GridContent.cs`（`Game.Runtime`，`noEngineReferences: true`）用轻量内置 JSON 解析器读取并校验；`GridRun` 保留原构造签名与静态默认辅助方法，新增 `GridRun(seed, GridContent, ...)` 重载；`GridGameApp` 从 `Resources` 加载，缺失或解析失败回退内置默认内容并日志提示。扩展关卡/敌人/升级时改 JSON 即可，不必先改规则代码。
+- **校验入口**：`node bin/game-harness.mjs content-validate [--file <path>] [--workspace <dir>]` 或 `game_content_validate` 工具；检查必填字段/未知字段/类型/范围、敌人引用、楼层恰好覆盖 `1..maxFloor`、重复楼层/重复 id、每层敌人数量不超过 `width*height-2`、升级数量不少于 `upgradeChoices`。C# 运行时与 Node 校验使用同一组约束；内容无效时 CLI 退出码为 1。
+- **可选上下文包**：`node bin/game-harness.mjs context-export [--max-items 20] [--stdout] [--workspace <dir>]` 或 `game_context_export` 工具，写出 `.game-harness/context/project-context.json` / `.md`（默认 `write: true`；`--stdout` 不落盘）。它只是只读快照，强 AI 仍可直接读任意文件或调用其他工具，不构成上限。
+- **验证**：Node 44/44（新增内容校验、CLI/tool、上下文导出 3 项）；`examples/first-slice` 真实 Unity EditMode **23/23**（`job-mxyae2or-b3da`，含 `Resources.Load<TextAsset>("grid-content")` 解析测试）；临时修改示例内容为 5×5、`startHp=17` 后 `content-validate` 通过，构建 `job-mxyaeqm0-76c1` passed/exit=0，`GameHarness.exe -batchmode -nographics -gh-smoke` 退出 0 并输出 `[GameHarness] smoke-ok ... hp=17/17 enemies=2 exit=(4,4)`。验证后已恢复模板与示例的默认内容（两者 `Assets/Game` 哈希一致）。
 
 ## V0.7：REA 参考拆解与 3D 美术管线
 
@@ -168,7 +177,7 @@ npx -y @deepseek-ai/dsh plugin --profile web add "C:\Users\admin\Documents\game-
 npx -y @deepseek-ai/dsh web
 ```
 
-启动后会话中有 23 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
+启动后会话中有 25 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
 
 ## 两种运行模式：不限制强 AI 的上限
 
@@ -184,7 +193,7 @@ npx -y @deepseek-ai/dsh web
 - `game_job_wait` 让 MCP/CLI 一次拿到最终状态与日志尾部；
 - 核心逻辑不依赖 DSH，MCP 让更多 AI 客户端可接入；后续可再加 GUI 安装包或桌面壳，而不动核心。
 
-## 工具（23 个，DSH / MCP / CLI 共用）
+## 工具（25 个，DSH / MCP / CLI 共用）
 
 | 工具 | 作用 |
 | --- | --- |
@@ -197,6 +206,8 @@ npx -y @deepseek-ai/dsh web
 | `game_unity_editor` | 受控 Editor 桥（10 动作）：列资源、读层级、创建场景/对象/材质/预制体/程序化网格、赋材质、设置构建场景 |
 | `game_unity_diagnose` | 把 job 日志与本任务隔离的 EditMode XML 解析为编译错误/失败测试/统计；缺 XML 或 `tests === null` 判未验证/失败 |
 | `game_art_inspect` | 美术资产与导入队列检查：模型/程序化网格/贴图尺寸/音频/材质/台账/路线建议 |
+| `game_content_validate` | 校验 `grid-content.json`（字段/范围/引用/楼层覆盖/容量/升级池），与 schema、C# 解析及 Node 校验同源（第 24 个工具） |
+| `game_context_export` | 可选导出 `.game-harness/context/project-context.json/.md` 紧凑项目上下文包；`write: false` 只返回 Markdown（第 25 个工具） |
 | `game_reference_study` | REA 参考拆解：Unity 源码工程 / Unity Mono 构建 / JS 应用，输出报告与证据（需 `authorized: true`） |
 | `game_rea_analyze_reference` | 对有权分析的本地 JS 应用生成 REA 证据摘要（`evidence.json` / `rea-summary.md`） |
 | `game_task_create` / `game_task_update` / `game_task_list` | 任务板；`done` 的 evidence 必须带真实 job id 并通过回查，free 模式同样要求 |
@@ -204,14 +215,14 @@ npx -y @deepseek-ai/dsh web
 | `game_preset_run` | `unity_compile` / `unity_editmode_tests` / `unity_build_windows` / `unity_open`；支持 `timeout_ms`，带 Unity 启动锁与按 job 隔离的测试 XML |
 | `game_custom_run` | 任意命令后台任务（强代理逃生口），支持 `timeout_ms`（默认 30 分钟） |
 | `game_job_status` / `game_job_wait` / `game_job_log` / `game_jobs_list` | 后台任务查询（含 pid/超时/退出码/测试快照） |
-| `game_job_cancel` | 取消运行中的 job，终止进程树、释放启动锁（第 23 个工具） |
+| `game_job_cancel` | 取消运行中的 job，终止进程树、释放启动锁 |
 | `game_playtest_add` | 追加试玩记录到 `docs/qa/PLAYTESTS.md` |
 
 ## 开发者命令
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 41 个单元测试
+npm test                 # 44 个单元测试
 npm run check            # 语法检查
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
@@ -224,7 +235,7 @@ game-harness/
 ├─ index.mjs                 ← DSH 插件薄适配器
 ├─ bin/game-harness.mjs      ← 软件版 CLI + MCP 入口
 ├─ lib/
-│  ├─ tools.mjs              ← 23 个工具的唯一定义（DSH/MCP/CLI 共用）
+│  ├─ tools.mjs              ← 25 个工具的唯一定义（DSH/MCP/CLI 共用）
 │  ├─ mcp.mjs                ← 零依赖 MCP stdio 服务器（tools + resources + prompts）
 │  ├─ harness.mjs            ← 项目/任务/阶段门/模式/试玩账本与证据准入
 │  ├─ evidence.mjs           ← evidence 回查 jobs/*.json、日志与测试数声明比对
@@ -237,8 +248,10 @@ game-harness/
 │  ├─ unity-diagnostics.mjs  ← 按 job 隔离的 Unity 诊断与 ok/未验证判定
 │  ├─ assets.mjs             ← 美术资产检查（模型/贴图/程序化网格/导入队列/路线建议）
 │  ├─ reference.mjs          ← REA 参考拆解（Unity 源码/构建、JS 应用、报告渲染）
-│  └─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
-├─ templates/unity-slice/    ← GridRun 2D 模板（EditMode 19/19，含 MetaProgress + HarnessBridge）
+│  ├─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
+│  ├─ content.mjs            ← grid-content.json schema 约束校验（镜像 C# GridContent.Parse）
+│  └─ context.mjs            ← 可选项目上下文快照（.game-harness/context/）
+├─ templates/unity-slice/    ← GridRun 2D 模板（EditMode 23/23，含 MetaProgress、HarnessBridge 与 grid-content 数据/schema）
 ├─ templates/rollball-3d/    ← RollBall 3D 物理模板（EditMode 7/7，含 HarnessBridge）
 ├─ examples/first-slice/     ← GridRun V0.5 示例项目 + 已构建工程 + 试玩记录
 ├─ examples/probes/roll-ball/           ← RollBall 3D 物理基础探针
@@ -255,7 +268,7 @@ game-harness/
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流、证据与任务纪律
-└─ tests/harness.test.mjs    ← 41 个单元测试
+└─ tests/harness.test.mjs    ← 44 个单元测试
 ```
 
 ## 许可与边界

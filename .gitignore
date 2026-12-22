@@ -20,3 +20,5 @@ examples/probes/reference-js-analysis/generated/
 **/[Uu]nity[Pp]roject/*.csproj
 **/[Uu]nity[Pp]roject/*.sln
 **/[Uu]nity[Pp]roject/*.slnx
+# Generated optional project context snapshots
+**/.game-harness/context/

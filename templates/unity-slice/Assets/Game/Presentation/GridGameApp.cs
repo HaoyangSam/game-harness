@@ -22,6 +22,7 @@ namespace GameHarness.Presentation
         private const float GridTop = 108f;
 
         private GridRun _run;
+        private GridContent _content;
         private readonly System.Random _seedSource = new System.Random();
         private string _toast = "";
         private float _toastUntil;
@@ -74,7 +75,27 @@ namespace GameHarness.Presentation
             _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 18);
             _metaPath = MetaProgressStore.DefaultPath(Application.persistentDataPath, "gridrun-meta.txt");
             _meta = MetaProgressStore.LoadOrCreate(_metaPath);
+            _content = LoadContent();
             Restart();
+        }
+
+        private static GridContent LoadContent()
+        {
+            try
+            {
+                TextAsset asset = Resources.Load<TextAsset>("grid-content");
+                if (asset == null)
+                {
+                    Debug.Log("[GameHarness] 未找到 Resources/grid-content.json，使用内置默认内容。");
+                    return GridContent.CreateDefault();
+                }
+                return GridContent.Parse(asset.text);
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning($"[GameHarness] grid-content.json 无效，回退内置默认内容：{error.Message}");
+                return GridContent.CreateDefault();
+            }
         }
 
         private void Start()
@@ -100,7 +121,7 @@ namespace GameHarness.Presentation
         private void Restart()
         {
             int seed = _seedSource.Next(1, 999999);
-            _run = new GridRun(seed);
+            _run = new GridRun(seed, _content ?? GridContent.CreateDefault());
             _toast = "";
             _toastUntil = 0f;
             _floatTexts.Clear();

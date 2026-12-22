@@ -30,6 +30,9 @@ import { verifyEvidence } from '../lib/evidence.mjs'
 import { handleMcpMessage } from '../lib/mcp.mjs'
 import { scaffoldUnityProject } from '../lib/scaffold.mjs'
 import { analyzeJsReference, summarizeReaEvidence, REA_PACKAGE } from '../lib/rea.mjs'
+import { parseGridContent, validateGridContent, validateGridContentFile } from '../lib/content.mjs'
+import { buildProjectContext, exportProjectContext, CONTEXT_JSON_FILE, CONTEXT_MD_FILE } from '../lib/context.mjs'
+import { callTool } from '../lib/tools.mjs'
 import { apply, tools, skill } from '../index.mjs'
 
 function tempDir(prefix = 'game-harness-test-') {
@@ -1536,4 +1539,126 @@ test('buildRequestPayload validates procedural mesh actions and mesh_path add_ob
   assert.equal(obj.mesh_path, 'Assets/Art/Rock.asset')
   assert.equal(obj.add_collider, true)
   assert.deepEqual(obj.position, [1, 0, 2])
+})
+
+test('grid-content schema and validator accept the shipped template content and reject cross-field errors', () => {
+  const repoRoot = path.resolve(path.dirname(CLI_PATH), '..')
+  const contentDir = path.join(repoRoot, 'templates', 'unity-slice', 'Assets', 'Game', 'Resources')
+  const contentFile = path.join(contentDir, 'grid-content.json')
+  const schemaFile = path.join(contentDir, 'grid-content.schema.json')
+  const schema = JSON.parse(fs.readFileSync(schemaFile, 'utf8'))
+  assert.equal(schema.title, 'Game Harness GridRun Content')
+  assert.deepEqual(schema.required, ['schemaVersion', 'id', 'title', 'board', 'run', 'enemies', 'floors', 'upgrades'])
+
+  const result = validateGridContentFile(contentFile)
+  assert.equal(result.valid, true, JSON.stringify(result.errors))
+  assert.equal(result.errors.length, 0)
+  assert.equal(result.summary.id, 'gridrun-default')
+  assert.equal(result.summary.floorCount, 10)
+  assert.equal(result.summary.enemyCount, 2)
+  assert.equal(result.summary.upgradeCount, 6)
+  assert.equal(result.summary.totalSpawns, 35)
+  assert.equal(result.summary.maxSpawnsPerFloor, 5)
+
+  const data = JSON.parse(fs.readFileSync(contentFile, 'utf8'))
+  data.floors[0].spawns[0].enemyId = 'ghost'
+  data.floors.pop()
+  data.upgrades[0].extra = true
+  data.enemies[0].attackPerFloorDivisor = 0
+  const bad = validateGridContent(data)
+  assert.equal(bad.valid, false)
+  assert.ok(bad.errors.some(e => e.path === '$.floors[0].spawns[0].enemyId' && /未定义的敌人/.test(e.message)))
+  assert.ok(bad.errors.some(e => e.path === '$.floors' && /1\.\.10/.test(e.message)))
+  assert.ok(bad.errors.some(e => e.path === '$.upgrades[0].extra' && /未知字段/.test(e.message)))
+  assert.ok(bad.errors.some(e => e.path === '$.enemies[0].attackPerFloorDivisor' && /1\.\.99/.test(e.message)))
+
+  const tooMany = JSON.parse(fs.readFileSync(contentFile, 'utf8'))
+  tooMany.board.width = 2
+  tooMany.board.height = 2
+  const capacity = validateGridContent(tooMany)
+  assert.equal(capacity.valid, false)
+  assert.ok(capacity.errors.some(e => /可容纳上限 2/.test(e.message)))
+
+  const brokenJson = parseGridContent('{"schemaVersion":1,}')
+  assert.equal(brokenJson.valid, false)
+  assert.match(brokenJson.errors[0].message, /JSON 语法错误/)
+  assert.throws(() => validateGridContentFile(path.join(contentDir, 'missing.json')), err => err.code === 'CONTENT_FILE_MISSING')
+})
+
+test('content validation tool and CLI validate workspace grid-content.json', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const result = scaffoldUnityProject(ws)
+  const contentFile = path.join(result.unityProject, 'Assets', 'Game', 'Resources', 'grid-content.json')
+  assert.ok(fs.existsSync(contentFile))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Resources', 'grid-content.schema.json')))
+
+  const okText = await callTool('game_content_validate', { workspace: ws }, { defaultWorkspace: ws })
+  assert.match(okText, /内容校验：通过/)
+  assert.match(okText, /id=gridrun-default/)
+  assert.match(okText, /grid-content\.schema\.json/)
+
+  const cliOk = spawnSync(process.execPath, [CLI_PATH, 'content-validate', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(cliOk.status, 0, cliOk.stderr)
+  assert.match(cliOk.stdout, /内容校验：通过/)
+
+  const data = JSON.parse(fs.readFileSync(contentFile, 'utf8'))
+  data.floors[0].spawns[0].enemyId = 'unknown-enemy'
+  fs.writeFileSync(contentFile, JSON.stringify(data, null, 2))
+  const badText = await callTool('game_content_validate', { workspace: ws }, { defaultWorkspace: ws })
+  assert.match(badText, /内容校验：未通过/)
+  assert.match(badText, /未定义的敌人：unknown-enemy/)
+  const cliBad = spawnSync(process.execPath, [CLI_PATH, 'content-validate', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(cliBad.status, 1)
+  assert.match(cliBad.stdout, /内容校验：未通过/)
+})
+
+test('context export writes compact project map and stays optional', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  scaffoldUnityProject(ws)
+  createTask(ws, { title: '实现数据驱动关卡内容', area: 'content', priority: 'P0', acceptance: '校验通过并跑通 EditMode' })
+
+  const snapshotOnly = exportProjectContext(ws, { write: false })
+  assert.equal(snapshotOnly.written, false)
+  assert.equal(snapshotOnly.paths, null)
+  assert.ok(!fs.existsSync(path.join(ws, '.game-harness', 'context')))
+  assert.match(snapshotOnly.markdown, /# Game Harness 项目上下文/)
+  assert.match(snapshotOnly.markdown, /实现数据驱动关卡内容/)
+
+  const exported = exportProjectContext(ws)
+  assert.equal(exported.written, true)
+  assert.ok(fs.existsSync(path.join(ws, '.game-harness', 'context', CONTEXT_JSON_FILE)))
+  assert.ok(fs.existsSync(path.join(ws, '.game-harness', 'context', CONTEXT_MD_FILE)))
+  const saved = JSON.parse(fs.readFileSync(exported.paths.json, 'utf8'))
+  assert.equal(saved.schemaVersion, 1)
+  assert.equal(saved.project.mode, 'guided')
+  assert.equal(saved.unity.available, true)
+  assert.equal(saved.unity.counts.assemblies >= 3, true)
+  assert.equal(saved.unity.diagnostics.summary.errors, 0)
+  assert.equal(saved.content.exists, true)
+  assert.equal(saved.content.valid, true)
+  assert.equal(saved.content.summary.id, 'gridrun-default')
+  assert.equal(saved.tasks.open.length, 1)
+  assert.equal(saved.tasks.open[0].title, '实现数据驱动关卡内容')
+  assert.ok(Array.isArray(saved.suggestions) && saved.suggestions.length > 0)
+  const markdown = fs.readFileSync(exported.paths.markdown, 'utf8')
+  assert.match(markdown, /Unity 工程/)
+  assert.match(markdown, /grid-content\.json/)
+  assert.match(markdown, /校验：通过/)
+
+  const toolText = await callTool('game_context_export', { workspace: ws, max_items: 5 }, { defaultWorkspace: ws })
+  assert.match(toolText, /已导出项目上下文/)
+  assert.match(toolText, /project-context\.md/)
+  assert.match(toolText, /不限制强 AI/)
+  const stdoutText = await callTool('game_context_export', { workspace: ws, write: false }, { defaultWorkspace: ws })
+  assert.match(stdoutText, /^# Game Harness 项目上下文/)
+  const cli = spawnSync(process.execPath, [CLI_PATH, 'context-export', '--workspace', ws, '--max-items', '3'], { encoding: 'utf8' })
+  assert.equal(cli.status, 0, cli.stderr)
+  assert.match(cli.stdout, /已导出项目上下文/)
+
+  const quick = buildProjectContext(ws, { max_items: 1 })
+  assert.ok(quick.tasks.open.length <= 1)
+  assert.ok(quick.unity.scenes.length <= 1)
+  assert.ok(quick.unity.prefabs.length <= 1)
 })

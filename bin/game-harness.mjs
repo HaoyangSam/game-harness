@@ -55,6 +55,8 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
   game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
   game-harness art-inspect [--incoming-dir <dir>] [--workspace <dir>]  检查 3D/贴图/音频资产与导入队列
+  game-harness content-validate [--file <path>] [--workspace <dir>]  校验 grid-content.json 字段与跨字段约束
+  game-harness context-export [--max-items 20] [--stdout] [--workspace <dir>]  导出可选项目上下文包
   game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  用 REA/静态扫描拆解 Unity 工程、Unity Mono 构建、JS 应用或 APK（APK 仅只读清点）
   game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]  用 REA 生成参考 JS 应用的证据摘要
   game-harness tool <工具名> [--json '<参数JSON>']        调用任意工具（也可从 stdin 读 JSON）
@@ -153,6 +155,21 @@ export async function runCli(argv = process.argv.slice(2)) {
       const payload = { workspace }
       if (typeof flags['incoming-dir'] === 'string') payload.incoming_dir = flags['incoming-dir']
       console.log(await callTool('game_art_inspect', payload, ctx))
+      return
+    }
+    if (command === 'content-validate') {
+      const payload = { workspace }
+      if (typeof flags.file === 'string') payload.path = flags.file
+      const report = await callTool('game_content_validate', payload, ctx)
+      console.log(report)
+      if (report.startsWith('内容校验：未通过')) process.exitCode = 1
+      return
+    }
+    if (command === 'context-export') {
+      const payload = { workspace }
+      if (flags.stdout === true || flags['no-write'] === true) payload.write = false
+      if (typeof flags['max-items'] === 'string') payload.max_items = Number(flags['max-items'])
+      console.log(await callTool('game_context_export', payload, ctx))
       return
     }
     if (command === 'reference-study') {

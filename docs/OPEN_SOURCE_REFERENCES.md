@@ -79,8 +79,8 @@
 | P0 | `reference-study` 支持 `.apk` 只读静态清点（容器/清单/引擎/程序集名称/资源体积），带授权确认与仓库外输出 | **已完成（V0.7.2）** |
 | P1 | 从 awesome-unity 选择 MIT/Apache-2.0 小型示例工程，验证 `inspect → reference-study → compile → editmode → build` 的跨项目流程；记录许可证与边界 | **已完成（V0.7.3）**：`Unity-Technologies/2d-gamedemo-robodash`（MIT，commit `51793174…`，声明 Unity 2019.3.0f3，仓库外副本用 6000.7.1f1 打开）；`inspect` 错误 0/提醒 2，REA 68 类/15 类设计信号，编译 `job-mxy4x9u6-4fea` exit=0，验证副本新增最小 EditMode 夹具 `job-mxy56exh-0cd4` **1/1 通过**，构建 `job-mxy56sli-b125` exit=0（`GameHarness.exe` 139,380,561 bytes）。边界：原工程无测试；旧场景在 6000.7.1 的 `EditorSceneManager.OpenScene` 下会崩（`TilemapCollider2D` v1 < 最低 v2），见 `docs/CROSS_PROJECT_VALIDATION.md` |
 | P1 | 给 `game_unity_inspect` 增加只读诊断：缺失脚本/引用、场景与预制体结构、构建配置检查（借鉴 Static Code Analysis 分类，问题域自研） | **已完成（V0.7.3）**：纯静态读取 `Assets` 场景/预制体/资源 YAML 与 `.meta` 索引，输出缺失脚本、未解析脚本/资源/预制体 GUID、asmdef GUID 引用、场景/预制体结构、构建配置问题；不启动/修改 Unity；新增 1 项 Node 单测（41/41 通过） |
-| P2 | 模板内容数据化 + schema 校验（关卡/敌人/升级表），让 AI 通过数据文件扩展内容而非改规则代码 | 待做 |
-| P2 | 可选上下文导出（紧凑工程地图/AI 上下文包）与内容 schema 导出，保持强 AI 不被限制 | 待做 |
+| P2 | 模板内容数据化 + schema 校验（关卡/敌人/升级表），让 AI 通过数据文件扩展内容而非改规则代码 | **已完成（V0.7.4）**：`templates/unity-slice` / `examples/first-slice` 新增 `Assets/Game/Resources/grid-content.json` + `grid-content.schema.json`；纯 C# `GridContent` 解析/校验并接入 `GridRun`、`GridGameApp`（`Resources.Load`，无效回退默认）；`game_content_validate` / CLI `content-validate` 校验字段、引用、楼层覆盖、容量与升级池。真实 Unity EditMode 23/23；临时改 5×5/`startHp=17` 后构建并 `-gh-smoke` 读回 `hp=17/17 exit=(4,4)`，随后恢复默认内容 |
+| P2 | 可选上下文导出（紧凑工程地图/AI 上下文包）与内容 schema 导出，保持强 AI 不被限制 | **已完成（V0.7.4）**：`game_context_export` / CLI `context-export` 输出 `.game-harness/context/project-context.json/.md`（项目/阶段门/任务、Unity inspect 摘要、grid-content 摘要、最近 job、文档与建议）；`write=false` / `--stdout` 只返回 Markdown；只读辅助、不限制强 AI 直接读写工程。内容 schema 以 `grid-content.schema.json` 随模板/示例交付，校验规则由 C#/Node 同源实现 |
 | P3 | 第三方许可/署名检查扩展到模板与依赖清单 | 待做 |
 
 ## 5. 许可与合规清单

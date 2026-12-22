@@ -1,4 +1,4 @@
-# 跨项目验证与自建样本验证（2026-12-22，V0.7.3 含 RoboDash 外部验证）
+# 跨项目验证与自建样本验证（2026-12-22，V0.7.4 含内容数据化验证）
 
 > **范围与证据边界**：本文件记录 V0.7.1 的自建样本验证，以及 2026-12-22 的外部验证与修复复验：
 >
@@ -7,7 +7,7 @@
 > 3. **外部 Mono 构建 `Interkarma/daggerfall-unity` `v1.1.1-cve-2025` 的 Windows 64 位 Release（MIT 代码）**：`reference-study --authorized` 对 6/6 个用户程序集分析成功。
 > 4. **awesome-unity 样本 `Unity-Technologies/2d-gamedemo-robodash`（MIT，commit `51793174…`，声明 Unity 2019.3.0f3）**：仓库外副本经 Unity 6000.7.1f1 打开后，跑通 `inspect`（含 V0.7.3 只读诊断）→ `reference-study` → `unity_compile` → `unity_editmode_tests`（验证副本新增 1 条最小夹具，**1/1 通过**）→ `unity_build_windows`（exit=0，产出 `GameHarness.exe` 139,380,561 bytes）。原工程无测试；旧 `TilemapCollider2D` 场景在 6000.7.1 的 `EditorSceneManager.OpenScene` 下会崩溃，详见第 4 节。
 >
-> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 6 节。对应代码：Game Harness V0.7.3（23 个工具，41 项 Node 单元测试；V0.7.2 为 40 项，V0.7.1 跨工程验证时为 38 项）。
+> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 6 节。对应代码：Game Harness V0.7.4（25 个工具，44 项 Node 单元测试；V0.7.3 为 23 个工具/41 项测试；V0.7.2 为 40 项，V0.7.1 跨工程验证时为 38 项）。
 
 ## 1. 外部验证 A：陌生开源 Unity 工程 UnityPlayground
 
@@ -185,7 +185,7 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 | REA 托管构建参考拆解 | 通过（RollBall 构建 2/2，7 类型/57 方法/422 调用边） | 不适用 | 不适用 | 通过（6/6 分析成功；最多 6 个程序集、含过滤噪声） | 不适用 | 已跨项目验证，但受 6 个程序集上限与程序集过滤边界限制 |
 | 编辑器桥只读动作 | 通过（tool-layer 12 次成功调用） | 通过（`project_info`、`get_hierarchy` 50 对象） | 未运行 | 不适用 | 未运行（不宣称） | 已跨项目验证（仅只读两动作；写动作未在外部工程验证） |
 | 批处理编译 `unity_compile` | 通过（含 `job-mxy3sjxo-2d76` 前编译） | 通过（`job-mxy2ifx9-061b`，exit=0，错误 0） | 未单列编译任务；测试任务编译错误 0 | 不适用 | 通过（`job-mxy4x9u6-4fea` exit=0；加夹具后 `job-mxy55gmh-b67b` exit=0） | 已跨项目验证 |
-| EditMode 测试判定 | 通过（自建 19/19、7/7 等；复验 `job-mxy3sjxo-2d76` 19/19） | 0/0 被正确拒判；工程无真实测试 | 通过（依赖本地化后 **85/85**，`job-mxy3pzqd-cca0`，证据回查接受） | 不适用 | 通过（验证副本新增夹具 **1/1**，`job-mxy56exh-0cd4`；原工程无测试；旧场景 `OpenScene` 崩溃 3 次记录） | 已跨项目验证；外部真实自带测试通过仍以 UnitySystemsShowcase 为主 |
+| EditMode 测试判定 | 通过（自建 V0.7.4 **23/23**，`job-mxyae2or-b3da`；V0.7.3 为 19/19） | 0/0 被正确拒判；工程无真实测试 | 通过（依赖本地化后 **85/85**，`job-mxy3pzqd-cca0`，证据回查接受） | 不适用 | 通过（验证副本新增夹具 **1/1**，`job-mxy56exh-0cd4`；原工程无测试；旧场景 `OpenScene` 崩溃 3 次记录） | 已跨项目验证；外部真实自带测试通过仍以 UnitySystemsShowcase 为主 |
 | Windows 构建预设 | 通过（自建 `job-mxy3rbd8-b8d6`，19/19 测试 `job-mxy3sjxo-2d76`） | **通过**：自动补装 `BuildGame.cs` 后 `job-mxy3hygf-69c8`，exit=0，Mono 构建 | 未运行（不宣称） | 不适用 | **通过**：自动补装 `BuildGame.cs` 后 `job-mxy56sli-b125`，exit=0，产出 `GameHarness.exe` 139,380,561 bytes | 已跨项目验证（UnityPlayground + RoboDash 两例）；未对 RoboDash 产物做 smoke/试玩 |
 | 证据回查 `verifyEvidence` | 通过（7/7 接受、8/8 拒绝、缺失 XML/0/0 拒绝） | 通过（编译 job 接受；0/0 job 以 `EVIDENCE_TESTS_NOT_PASSED` 拒绝） | 通过（`G0` 接受 `job-mxy3pzqd-cca0 passed；EditMode 85/85 通过`） | 不适用 | 未运行（不宣称） | 已跨项目验证（RoboDash 未单独复验证据回查） |
 | 外部 JS/ASAR、IL2CPP、FBX/GLB | 仅自建 JS 探针；IL2CPP 仅清点；FBX/GLB 未实测 | 不适用 | 不适用 | 不适用 | 不适用 | 未验证，不宣称 |
@@ -196,11 +196,12 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 
 样本：`examples/first-slice`，模板：`templates/unity-slice`。
 
-- 规则核心：6×6 网格、10 层、35 个敌人、三选一升级、层间回复、确定性种子；规则层不依赖 Unity 引擎，可跑 EditMode 测试。
+- 规则核心：6×6 网格、10 层、35 个敌人、三选一升级、层间回复、确定性种子；规则层不依赖 Unity 引擎，可跑 EditMode 测试。V0.7.4 起棋盘/规则数值/敌人/楼层生成表/升级池移入 `Assets/Game/Resources/grid-content.json` + `grid-content.schema.json`，由纯 C# `GridContent` 解析校验，`GridGameApp` 通过 `Resources.Load<TextAsset>("grid-content")` 读取并在缺失/无效时回退内置默认内容。
 - V0.5 真实验证：EditMode 通过、Windows 构建通过、`-gh-smoke` 退出 0；实机试玩 2 条（V0.3 种子 `#515902` fun 2/5；V0.5 种子 `#17518` 10 层通关、HP 13/35、35 击杀、100 步、约 10–12 分钟，fun 3.5/5）。
+- V0.7.4 内容数据化验证：`examples/first-slice` EditMode **23/23** 通过（`job-mxyae2or-b3da`，含 `ResourcesGridContent_LoadsAndParsesTemplateJson`）；临时把示例 `grid-content.json` 改为棋盘 5×5、`startHp=17`，`content-validate` 通过，构建 `job-mxyaeqm0-76c1` passed/exit=0，产物 `GameHarness.exe -batchmode -nographics -gh-smoke` 退出 0 并输出 `[GameHarness] smoke-ok ... hp=17/17 enemies=2 exit=(4,4)`，证明构建运行时确实加载了修改后的数据；随后恢复默认内容，模板与示例 `Assets/Game` 哈希一致。
 - 整合内容：`MetaProgress.cs` 本地最佳记录与结算展示；模板与示例源码 hash 一致。
 - 2026-12-22 构建脚本改动后复验：`job-mxy3rbd8-b8d6`（`unity_build_windows`，passed / exit=0，约 12 秒），日志 `[GameHarness] Windows build scenes (1): Assets/Game/Scenes/Main.unity`、`[GameHarness] Windows build succeeded: ... (96065894 bytes)`；`job-mxy3sjxo-2d76`（`unity_editmode_tests`，passed / exit=0，19/19，result=Passed）。
-- 局限：仍为占位美术/无音效；真人试玩仅 2/5；内容仍主要在 C# 中，尚未数据化。
+- 局限：规则逻辑仍在 C#（数据覆盖棋盘/规则数值/敌人/楼层/升级表，新机制仍需改代码）；仍为占位美术/无音效；真人试玩仅 2/5。
 
 ### 6.2 REA JavaScript 参考样本
 

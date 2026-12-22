@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.3 更新）
+# Game Harness 项目方案（V0.7.4 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -10,7 +10,7 @@
 | DSH 插件 | `index.mjs`、`cordis.patch.yml` | 把同一批工具 + `game-harness` 技能注册进 DeepSeek Harness |
 | Unity 模板 | `templates/unity-slice/`、`templates/rollball-3d/` | 真实可编译、可测试、可构建的 2D 格子肉鸽与 3D 物理探针工程（脚手架时单选模板） |
 
-核心 `lib/tools.mjs` 是唯一工具定义（23 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
+核心 `lib/tools.mjs` 是唯一工具定义（25 个工具），三个入口都只是薄适配器。MCP 除工具外还提供 `resources/read`（工作流 skill）与 `prompts/get`（`game-harness-workflow`），让非 DSH 客户端也能拿到同一套操作规范。
 
 ## 2. 强 AI 不设上限的设计
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 41/41 通过（V0.7.3，含跨工程修复 2 项、APK 清点 2 项与 inspect 静态诊断 1 项）；`npm run check` 通过。
+- 单元测试 44/44 通过（V0.7.4，在 V0.7.3 的 41 项上新增内容校验、内容校验工具/CLI、上下文导出 3 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -41,7 +41,7 @@
   - GridRun 按试玩反馈修复：右栏敌人摘要固定多行区域（5 敌不重叠日志标题）、扩至 10 层/35 敌、重做升级取舍与敌人成长、层间回复 4 HP；
   - 战斗反馈：伤害飘字、受击/击杀描边闪烁、轻微震屏、低血警示/陷阱、清场提示；结算显示历史最佳与本地新纪录；
   - 新探针 `examples/probes/meta-save`：纯 C# `MetaProgress` 规则 + 原子文件存档 + 损坏降级，EditMode 10/10、Windows 构建、`-meta-smoke` 退出 0（`runs=2 wins=1 bestFloor=10 ...`）；已验证后整合进 GridRun 与 `templates/unity-slice`；
-  - GridRun EditMode **19/19**、Windows 构建、`-gh-smoke` 通过；实机通关种子 `#17518`（10 层，HP 13/35、35 击杀、100 步、约 10–12 分钟），写入第 2 条试玩记录 fun 3.5/5；并通过等待战败验证结算历史最佳 + `gridrun-meta.txt` 写入；
+  - GridRun EditMode **23/23**、Windows 构建、`-gh-smoke` 通过；实机通关种子 `#17518`（10 层，HP 13/35、35 击杀、100 步、约 10–12 分钟），写入第 2 条试玩记录 fun 3.5/5；并通过等待战败验证结算历史最佳 + `gridrun-meta.txt` 写入；
   - 模板源码核对：`templates/unity-slice` 与 `examples/first-slice` 12 个源码文件 hash 一致。
 - **V0.6 已验证部分（2026-12-22 · Unity 工具层）**：
   - 新增 `game_unity_inspect`：只读扫描 Unity 版本、包、场景/预制体/材质/脚本、asmdef 引用与构建场景；
@@ -158,6 +158,16 @@
 - [ ] 第二款外部工程用 `inspect` 静态诊断复验（当前仅 RoboDash 一例真实工程 + 合成单测）
 - [ ] `inspect` 后续可选：未使用资源检查、ScriptableObject 自定义字段引用、子资源 fileID 有效性
 - [x] 更新 `docs/OPEN_SOURCE_REFERENCES.md` P1 状态、`docs/CROSS_PROJECT_VALIDATION.md`、`README.md` 与 `lib/tools.mjs` 工具描述
+
+### V0.7.4 — 数据驱动内容与可选项目上下文导出（已完成）
+
+- [x] `templates/unity-slice` / `examples/first-slice` 新增 `Assets/Game/Resources/grid-content.json` + `grid-content.schema.json`（棋盘、规则、敌人缩放、10 层生成表、6 个升级）
+- [x] `GridContent.cs` 纯 C# JSON 解析 + 约束校验；`GridRun` 新增 `GridContent` 构造重载并保留默认构造/静态辅助方法；`GridGameApp` 从 `Resources` 加载并在缺失/无效时回退内置默认内容
+- [x] `lib/content.mjs`、`game_content_validate` 工具与 CLI `content-validate` 校验同一组字段/范围/引用/楼层覆盖/容量/升级池约束
+- [x] `lib/context.mjs`、`game_context_export` 工具与 CLI `context-export` 导出 `.game-harness/context/project-context.json/.md`（可选 `write=false` / `--stdout`）
+- [x] Node 44/44 通过；真实 Unity EditMode **23/23**（`job-mxyae2or-b3da`，含 `Resources.Load<TextAsset>("grid-content")` 测试）；临时把内容改为 5×5 / `startHp=17` 后构建 `job-mxyaeqm0-76c1` passed，`GameHarness.exe -batchmode -nographics -gh-smoke` 退出 0 并输出 `hp=17/17 exit=(4,4)`；验证后恢复默认内容且模板/示例 `Assets/Game` 哈希一致
+- [x] 更新 README、OPEN_SOURCE_REFERENCES P2、CROSS_PROJECT_VALIDATION、MCP_SETUP、WORKFLOW 与版本号 0.7.4（未打 release 包）
+- [ ] P3 第三方许可/署名检查扩展到模板与依赖清单（后续）
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

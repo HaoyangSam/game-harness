@@ -103,18 +103,23 @@ namespace GameHarness.Game
         public const int DefaultStartHp = 20;
         public const int DefaultStartAttack = 3;
         public const int FloorClearHeal = 4;
-        private const int MinMaxHp = 8;
         private const int MaxLogEntries = 10;
 
         private readonly Random _rng;
         private readonly List<EnemyState> _enemies = new List<EnemyState>();
         private readonly List<string> _log = new List<string>();
+        private readonly List<UpgradeOption> _upgradePool;
+        private readonly GridContent _content;
+        private readonly int _minMaxHp;
+        private readonly int _floorClearHeal;
+        private readonly int _upgradeChoices;
         private List<UpgradeOption> _offered = new List<UpgradeOption>();
 
         public int Seed { get; }
         public int Width { get; }
         public int Height { get; }
         public int MaxFloor { get; }
+        public GridContent Content => _content;
         public GridPos Player { get; private set; }
         public GridPos Exit { get; }
         public int Floor { get; private set; }
@@ -139,20 +144,54 @@ namespace GameHarness.Game
             int height = DefaultHeight,
             int maxFloor = DefaultMaxFloor,
             IEnumerable<EnemySpec> initialEnemies = null)
+            : this(seed, GridContent.CreateDefault(), width, height, maxFloor, initialEnemies)
         {
-            if (width < 2 || height < 2) throw new ArgumentOutOfRangeException(nameof(width), "Grid must be at least 2x2.");
-            if (maxFloor < 1) throw new ArgumentOutOfRangeException(nameof(maxFloor), "MaxFloor must be at least 1.");
+        }
+
+        /// <summary>
+        /// Build a run from a validated GridContent. Passing -1 (default) for width/height/maxFloor
+        /// uses the values from the content file; explicit positive values override the board/floor count.
+        /// </summary>
+        public GridRun(
+            int seed,
+            GridContent content,
+            int width = -1,
+            int height = -1,
+            int maxFloor = -1,
+            IEnumerable<EnemySpec> initialEnemies = null)
+        {
+            _content = content ?? GridContent.CreateDefault();
+            int resolvedWidth = width == -1 ? _content.Board.Width : width;
+            int resolvedHeight = height == -1 ? _content.Board.Height : height;
+            int resolvedMaxFloor = maxFloor == -1 ? _content.Run.MaxFloor : maxFloor;
+            if (resolvedWidth < 2 || resolvedHeight < 2) throw new ArgumentOutOfRangeException(nameof(width), "Grid must be at least 2x2.");
+            if (resolvedMaxFloor < 1) throw new ArgumentOutOfRangeException(nameof(maxFloor), "MaxFloor must be at least 1.");
 
             Seed = seed;
             _rng = new Random(seed);
-            Width = width;
-            Height = height;
-            MaxFloor = maxFloor;
-            Exit = new GridPos(width - 1, height - 1);
+            Width = resolvedWidth;
+            Height = resolvedHeight;
+            MaxFloor = resolvedMaxFloor;
+            Exit = new GridPos(Width - 1, Height - 1);
             Floor = 1;
-            MaxHp = DefaultStartHp;
+            _minMaxHp = _content.Run.MinMaxHp;
+            _floorClearHeal = _content.Run.FloorClearHeal;
+            _upgradeChoices = Math.Min(_content.Run.UpgradeChoices, _content.Upgrades.Count);
+            _upgradePool = new List<UpgradeOption>();
+            foreach (GridUpgradeDefinition upgrade in _content.Upgrades)
+            {
+                _upgradePool.Add(new UpgradeOption(
+                    upgrade.Id,
+                    upgrade.Name,
+                    upgrade.Description,
+                    upgrade.AttackBonus,
+                    upgrade.MaxHpBonus,
+                    upgrade.HealOnKillBonus,
+                    upgrade.HealNowBonus));
+            }
+            MaxHp = _content.Run.StartHp;
             Hp = MaxHp;
-            Attack = DefaultStartAttack;
+            Attack = _content.Run.StartAttack;
             Player = new GridPos(0, 0);
 
             if (initialEnemies != null)
@@ -254,7 +293,7 @@ namespace GameHarness.Game
             Attack += chosen.AttackBonus;
 
             int previousMaxHp = MaxHp;
-            MaxHp = Math.Max(MinMaxHp, MaxHp + chosen.MaxHpBonus);
+            MaxHp = Math.Max(_minMaxHp, MaxHp + chosen.MaxHpBonus);
             int maxHpGain = MaxHp - previousMaxHp;
             if (maxHpGain > 0)
             {
@@ -279,7 +318,7 @@ namespace GameHarness.Game
 
             if (Hp < MaxHp)
             {
-                int heal = Math.Min(FloorClearHeal, MaxHp - Hp);
+                int heal = Math.Min(_floorClearHeal, MaxHp - Hp);
                 Hp += heal;
                 AddLog($"短暂休整，回复 {heal} HP。");
             }
@@ -423,10 +462,19 @@ namespace GameHarness.Game
         private void SpawnFloorEnemies()
         {
             _enemies.Clear();
-            int slimes = SlimeCountForFloor(Floor);
-            int brutes = BruteCountForFloor(Floor);
+            GridFloorDefinition definition = _content.FindFloor(Floor);
+            if (definition == null) throw new InvalidOperationException($"grid-content 缺少第 {Floor} 层定义。");
 
-            int total = slimes + brutes;
+            // Spawn order follows the JSON spawn order (slime then brute in the default content).
+            var queue = new List<GridEnemyDefinition>();
+            foreach (GridFloorSpawn spawn in definition.Spawns)
+            {
+                GridEnemyDefinition enemy = _content.FindEnemy(spawn.EnemyId);
+                if (enemy == null) throw new InvalidOperationException($"grid-content 未定义敌人：{spawn.EnemyId}");
+                for (int i = 0; i < spawn.Count; i++) queue.Add(enemy);
+            }
+
+            int total = queue.Count;
             var strict = new List<GridPos>();
             var relaxed = new List<GridPos>();
             for (int y = 0; y < Height; y++)
@@ -445,27 +493,21 @@ namespace GameHarness.Game
 
             for (int i = 0; i < total && i < pool.Count; i++)
             {
-                bool isBrute = i >= slimes;
-                string name = isBrute ? "重甲兽" : "史莱姆";
-                int hp = EnemyHpForFloor(isBrute, Floor);
-                int attack = EnemyAttackForFloor(isBrute, Floor);
-                _enemies.Add(new EnemyState(new EnemySpec(name, pool[i].X, pool[i].Y, hp, attack)));
+                GridEnemyDefinition enemy = queue[i];
+                _enemies.Add(new EnemyState(new EnemySpec(
+                    enemy.Name,
+                    pool[i].X,
+                    pool[i].Y,
+                    enemy.HpForFloor(Floor),
+                    enemy.AttackForFloor(Floor))));
             }
         }
 
         private List<UpgradeOption> BuildOffers()
         {
-            var pool = new List<UpgradeOption>
-            {
-                new UpgradeOption("sharp-edge", "锋利边缘", "+2 攻击", 2, 0, 0),
-                new UpgradeOption("heavy-strike", "重击", "+3 攻击，-3 最大生命", 3, -3, 0),
-                new UpgradeOption("iron-skin", "铁皮身躯", "+5 最大生命并回复 5", 0, 5, 0),
-                new UpgradeOption("deep-breath", "深呼吸", "立刻回复 12 点生命", 0, 0, 0, 12),
-                new UpgradeOption("battle-rhythm", "战斗节奏", "+1 攻击，+3 最大生命", 1, 3, 0),
-                new UpgradeOption("devour", "吞噬", "每次击杀回复 2 生命", 0, 0, 2),
-            };
+            var pool = new List<UpgradeOption>(_upgradePool);
             Shuffle(pool);
-            return pool.GetRange(0, Math.Min(3, pool.Count));
+            return pool.GetRange(0, Math.Min(_upgradeChoices, pool.Count));
         }
 
         private void Shuffle<T>(IList<T> items)
