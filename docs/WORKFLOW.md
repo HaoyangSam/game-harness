@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.7.8）
+# AI 开发工作流（V0.7.9）
 
 ## 先看项目模式
 
@@ -26,7 +26,7 @@ game_preset_run(unity_compile|unity_editmode_tests|unity_build_windows)
 → game_unity_diagnose(job_id)              ← 文件/行号/错误码、失败测试、统计
 ```
 
-批处理每次启动新 Unity 进程：`add_object` / `add_objects` / `set_object` / `delete_object` / `instantiate_prefab` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。一次布置多件道具/关卡模块用 `add_objects`（1–200 项，父对象放在数组靠前，整批预校验、失败不保存、成功只保存一次），别为每个对象各启动一次 Unity；调整已有对象用 `set_object`（只改传入的 `new_name`/`parent`/`position`/`rotation`/`scale`/`active`，空 `parent` 移到场景根），删除用 `delete_object`，复制已有预制体用 `instantiate_prefab`（保留预制体链接，缺失预制体或重复路径会拒绝）。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。V0.7.8 之前创建的旧工作区自带旧版 `HarnessBridge.cs` 不会被自动覆盖，新动作前先从 `templates/rollball-3d/Assets/GameHarness/Editor/HarnessBridge.cs` 更新。
+批处理每次启动新 Unity 进程：`add_object` / `add_objects` / `set_object` / `delete_object` / `instantiate_prefab` / `get_component` / `add_component` / `set_component` / `remove_component` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。一次布置多件道具/关卡模块用 `add_objects`（1–200 项，父对象放在数组靠前，整批预校验、失败不保存、成功只保存一次；每项可用 `primitive` / `mesh_path` / `prefab_path` 之一，`prefab_path` 批量实例化已有 `.prefab` 并保留链接），别为每个对象各启动一次 Unity；调整已有对象用 `set_object`（只改传入的 `new_name`/`parent`/`position`/`rotation`/`scale`/`active`，空 `parent` 移到场景根），删除用 `delete_object`，复制已有预制体用 `instantiate_prefab`（保留预制体链接，缺失预制体或重复路径会拒绝）。配置组件时先用 `get_component` 按 `object_path` + `component_type`（重名组件加 `component_index`）查看准确字段名/类型/是否可编辑，再用 `add_component` / `set_component` 的 `properties` 写入（支持 float / int / bool / string / enum / vector2 / vector3 / vector4 / color / object；object 支持场景对象路径与 `Assets/` 资产路径；任一字段失败整批不保存），用 `remove_component` 移除组件，禁止增删 `Transform`/`RectTransform`。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。旧工作区自带旧版 `HarnessBridge.cs` 不会被自动覆盖，调用新动作会在启动 Unity 前收到 `BRIDGE_OUTDATED`，先从 `templates/rollball-3d/Assets/GameHarness/Editor/HarnessBridge.cs` 更新（两份模板哈希一致）。
 
 ## 数据内容与可选上下文（V0.7.4）
 

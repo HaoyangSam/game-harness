@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -44,6 +46,33 @@ namespace GameHarness.Bridge
         public bool active;
         public bool set_active;
         public bool reparent;
+        public string component_type;
+        public int component_index;
+        public bool has_component_index;
+        public BridgePropertySpec[] properties;
+    }
+
+    [Serializable]
+    public class BridgePropertySpec
+    {
+        public string name;
+        public string type;
+        public float float_value;
+        public int int_value;
+        public bool bool_value;
+        public string string_value;
+        public string component_type;
+        public float[] vector_value;
+    }
+
+    [Serializable]
+    public class BridgePropertyInfo
+    {
+        public string name;
+        public string type;
+        public string value;
+        public string component_type;
+        public bool editable;
     }
 
     [Serializable]
@@ -57,6 +86,7 @@ namespace GameHarness.Bridge
         public float[] scale;
         public string material_path;
         public string mesh_path;
+        public string prefab_path;
         public bool add_collider;
     }
 
@@ -102,6 +132,12 @@ namespace GameHarness.Bridge
         public int vertex_count;
         public int triangle_count;
         public float[] bounds_size;
+        public string component_type;
+        public string component_full_type;
+        public int component_index;
+        public int component_count;
+        public BridgePropertyInfo[] properties;
+        public bool properties_truncated;
 
         public BridgeResponse()
         {
@@ -121,6 +157,9 @@ namespace GameHarness.Bridge
             object_paths = new string[0];
             scene_paths = new string[0];
             bounds_size = new float[0];
+            component_type = "";
+            component_full_type = "";
+            properties = new BridgePropertyInfo[0];
         }
     }
 
@@ -182,6 +221,10 @@ namespace GameHarness.Bridge
                 case "set_object": SetObject(request, response); break;
                 case "delete_object": DeleteObject(request, response); break;
                 case "instantiate_prefab": InstantiatePrefab(request, response); break;
+                case "get_component": GetComponentInfo(request, response); break;
+                case "add_component": AddComponent(request, response); break;
+                case "set_component": SetComponent(request, response); break;
+                case "remove_component": RemoveComponent(request, response); break;
                 case "create_material": CreateMaterial(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
@@ -325,10 +368,18 @@ namespace GameHarness.Bridge
             {
                 BridgeObjectSpec spec = specs[i];
                 if (spec == null) throw new Exception("objects[" + i + "] is null");
+                bool hasPrefab = !string.IsNullOrEmpty(spec.prefab_path);
+                if (hasPrefab)
+                {
+                    if (!string.IsNullOrEmpty(spec.primitive) || !string.IsNullOrEmpty(spec.mesh_path) || !string.IsNullOrEmpty(spec.material_path) || spec.add_collider)
+                        throw new Exception("objects[" + i + "].prefab_path cannot be combined with primitive, mesh_path, material_path or add_collider");
+                }
                 string name = (spec.name ?? "").Trim();
                 if (string.IsNullOrEmpty(name))
                 {
-                    if (!string.IsNullOrEmpty(spec.mesh_path))
+                    if (hasPrefab)
+                        name = Path.GetFileNameWithoutExtension(NormalizeAssetPath(spec.prefab_path));
+                    else if (!string.IsNullOrEmpty(spec.mesh_path))
                         name = Path.GetFileNameWithoutExtension(NormalizeAssetPath(spec.mesh_path));
                     else
                     {
@@ -344,6 +395,12 @@ namespace GameHarness.Bridge
                 string path = string.IsNullOrEmpty(parent) ? name : parent + "/" + name;
                 if (plannedPaths.Contains(path))
                     throw new Exception("objects[" + i + "] target path already exists or is duplicated: " + path);
+                if (hasPrefab)
+                {
+                    string prefabPath = NormalizeAssetPath(spec.prefab_path);
+                    if (AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) == null)
+                        throw new Exception("objects[" + i + "].prefab asset not found: " + spec.prefab_path);
+                }
                 if (!string.IsNullOrEmpty(spec.mesh_path))
                 {
                     string meshPath = NormalizeAssetPath(spec.mesh_path);
@@ -381,7 +438,16 @@ namespace GameHarness.Bridge
                 parent = parentObject.transform;
             }
             GameObject go;
-            if (!string.IsNullOrEmpty(spec.mesh_path))
+            if (!string.IsNullOrEmpty(spec.prefab_path))
+            {
+                string prefabAssetPath = NormalizeAssetPath(spec.prefab_path);
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabAssetPath);
+                if (prefab == null) throw new Exception("prefab asset not found: " + spec.prefab_path);
+                go = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+                if (go == null) throw new Exception("failed to instantiate prefab: " + prefabAssetPath);
+                go.name = string.IsNullOrEmpty(spec.name) ? Path.GetFileNameWithoutExtension(prefabAssetPath) : spec.name;
+            }
+            else if (!string.IsNullOrEmpty(spec.mesh_path))
             {
                 string meshAssetPath = NormalizeAssetPath(spec.mesh_path);
                 Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath);
@@ -532,6 +598,505 @@ namespace GameHarness.Bridge
             response.object_path = targetPath;
             response.asset_path = prefabPath;
             response.message = "已实例化预制体。";
+        }
+
+        private const int MaxComponentProperties = 100;
+
+        private static void GetComponentInfo(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            Component component = ResolveComponent(scene, request, out GameObject go, out int index, out int count);
+            SerializedObject serialized = new SerializedObject(component);
+            serialized.Update();
+            SerializedProperty property = serialized.GetIterator();
+            var properties = new List<BridgePropertyInfo>();
+            bool truncated = false;
+            int total = 0;
+            bool enterChildren = true;
+            while (property.NextVisible(enterChildren))
+            {
+                enterChildren = false;
+                if (IsHiddenComponentProperty(property.propertyPath)) continue;
+                total++;
+                if (properties.Count >= MaxComponentProperties)
+                {
+                    truncated = true;
+                    continue;
+                }
+                properties.Add(BuildPropertyInfo(property));
+            }
+            response.scene_path = scene.path ?? "";
+            response.object_path = PathOf(go.transform);
+            response.component_type = component.GetType().Name;
+            response.component_full_type = component.GetType().FullName ?? component.GetType().Name;
+            response.component_index = index;
+            response.component_count = count;
+            response.properties = properties.ToArray();
+            response.properties_truncated = truncated;
+            response.count = total;
+            response.message = "已读取组件属性（" + total + " 项" + (truncated ? "，仅返回前 " + properties.Count + " 项" : "") + "）。";
+        }
+
+        private static void AddComponent(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            if (string.IsNullOrEmpty(scene.path))
+                throw new Exception("active scene is untitled; create or open a saved scene first");
+            if (string.IsNullOrEmpty(request.object_path)) throw new Exception("object_path is required");
+            GameObject go = FindByPath(scene, request.object_path);
+            if (go == null) throw new Exception("object not found: " + request.object_path);
+            Type type = ResolveComponentType(request.component_type);
+            Component component;
+            try
+            {
+                component = go.AddComponent(type);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("failed to add component " + type.Name + ": " + ex.Message);
+            }
+            if (component == null)
+                throw new Exception("failed to add component: " + type.Name + " (the type may disallow multiple instances or cannot be added)");
+            BridgePropertySpec[] specs = request.properties ?? new BridgePropertySpec[0];
+            if (specs.Length > 0) ApplyComponentProperties(component, specs, scene);
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
+            LocateComponent(go, component, out int index, out int count);
+            response.scene_path = scene.path ?? "";
+            response.object_path = PathOf(go.transform);
+            response.component_type = type.Name;
+            response.component_full_type = type.FullName ?? type.Name;
+            response.component_index = index;
+            response.component_count = count;
+            response.count = specs.Length;
+            response.message = "已添加组件 " + type.Name + "。";
+        }
+
+        private static void SetComponent(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            if (string.IsNullOrEmpty(scene.path))
+                throw new Exception("active scene is untitled; create or open a saved scene first");
+            Component component = ResolveComponent(scene, request, out GameObject go, out int index, out int count);
+            BridgePropertySpec[] specs = request.properties ?? new BridgePropertySpec[0];
+            if (specs.Length == 0) throw new Exception("properties must contain at least one property");
+            ApplyComponentProperties(component, specs, scene);
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
+            response.scene_path = scene.path ?? "";
+            response.object_path = PathOf(go.transform);
+            response.component_type = component.GetType().Name;
+            response.component_full_type = component.GetType().FullName ?? component.GetType().Name;
+            response.component_index = index;
+            response.component_count = count;
+            response.count = specs.Length;
+            response.message = "已更新组件属性（" + specs.Length + " 项）。";
+        }
+
+        private static void RemoveComponent(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            if (string.IsNullOrEmpty(scene.path))
+                throw new Exception("active scene is untitled; create or open a saved scene first");
+            Component component = ResolveComponent(scene, request, out GameObject go, out int index, out int count);
+            Type type = component.GetType();
+            if (type == typeof(Transform) || type == typeof(RectTransform))
+                throw new Exception("Transform cannot be added or removed; use set_object for position/rotation/scale");
+            UnityEngine.Object.DestroyImmediate(component);
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
+            LocateComponent(go, type, out index, out count);
+            response.scene_path = scene.path ?? "";
+            response.object_path = PathOf(go.transform);
+            response.component_type = type.Name;
+            response.component_full_type = type.FullName ?? type.Name;
+            response.component_index = index;
+            response.component_count = count;
+            response.count = 0;
+            response.message = "已移除组件 " + type.Name + "。";
+        }
+
+        private static Component ResolveComponent(Scene scene, BridgeRequest request, out GameObject go, out int index, out int count)
+        {
+            if (string.IsNullOrEmpty(request.object_path)) throw new Exception("object_path is required");
+            go = FindByPath(scene, request.object_path);
+            if (go == null) throw new Exception("object not found: " + request.object_path);
+            string wanted = (request.component_type ?? "").Trim();
+            if (string.IsNullOrEmpty(wanted)) throw new Exception("component_type is required");
+            var matches = new List<Component>();
+            foreach (Component candidate in go.GetComponents<Component>())
+            {
+                if (candidate == null) continue;
+                Type type = candidate.GetType();
+                if (string.Equals(type.Name, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(type.FullName, wanted, StringComparison.OrdinalIgnoreCase))
+                    matches.Add(candidate);
+            }
+            if (matches.Count == 0)
+            {
+                var available = new List<string>();
+                foreach (Component candidate in go.GetComponents<Component>())
+                {
+                    if (candidate == null) continue;
+                    available.Add(candidate.GetType().Name);
+                }
+                throw new Exception("component not found: " + wanted + " on " + request.object_path + " (available: " + string.Join(", ", available.ToArray()) + ")");
+            }
+            count = matches.Count;
+            if (count == 1)
+            {
+                index = 0;
+                return matches[0];
+            }
+            if (!request.has_component_index)
+                throw new Exception("multiple " + matches[0].GetType().Name + " components found on " + request.object_path + " (" + count + "); pass component_index (0-based)");
+            index = request.component_index;
+            if (index < 0 || index >= count)
+                throw new Exception("component_index out of range: " + index + " (count " + count + ")");
+            return matches[index];
+        }
+
+        private static Component FindComponentByName(GameObject go, string wanted)
+        {
+            foreach (Component candidate in go.GetComponents<Component>())
+            {
+                if (candidate == null) continue;
+                Type type = candidate.GetType();
+                if (string.Equals(type.Name, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(type.FullName, wanted, StringComparison.OrdinalIgnoreCase))
+                    return candidate;
+            }
+            return null;
+        }
+
+        private static void LocateComponent(GameObject go, Component target, out int index, out int count)
+        {
+            LocateComponent(go, target.GetType(), out index, out count, target);
+        }
+
+        private static void LocateComponent(GameObject go, Type type, out int index, out int count)
+        {
+            LocateComponent(go, type, out index, out count, null);
+        }
+
+        private static void LocateComponent(GameObject go, Type type, out int index, out int count, Component target)
+        {
+            index = -1;
+            count = 0;
+            foreach (Component candidate in go.GetComponents<Component>())
+            {
+                if (candidate == null || candidate.GetType() != type) continue;
+                if (target != null && ReferenceEquals(candidate, target)) index = count;
+                count++;
+            }
+            if (index < 0) index = 0;
+        }
+
+        private static Type ResolveComponentType(string raw)
+        {
+            string wanted = (raw ?? "").Trim();
+            if (string.IsNullOrEmpty(wanted)) throw new Exception("component_type is required");
+            if (wanted.IndexOf('/') >= 0 || wanted.IndexOf(',') >= 0)
+                throw new Exception("component_type must be a type name such as Rigidbody or My.Namespace.MyComponent");
+            var found = new Dictionary<string, Type>(StringComparer.Ordinal);
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type[] types;
+                try
+                {
+                    types = assembly.GetTypes();
+                }
+                catch (ReflectionTypeLoadException ex)
+                {
+                    types = ex.Types.Where(t => t != null).ToArray();
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+                foreach (Type type in types)
+                {
+                    if (type == null || !typeof(Component).IsAssignableFrom(type)) continue;
+                    if (type == typeof(Component) || type.IsAbstract || type.IsGenericTypeDefinition || type.ContainsGenericParameters) continue;
+                    if (!string.IsNullOrEmpty(type.Namespace) && type.Namespace.StartsWith("UnityEditor", StringComparison.Ordinal)) continue;
+                    if (!string.Equals(type.Name, wanted, StringComparison.OrdinalIgnoreCase) && !string.Equals(type.FullName, wanted, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!string.IsNullOrEmpty(type.FullName)) found[type.FullName] = type;
+                }
+            }
+            if (found.Count == 0)
+                throw new Exception("component type not found (is the script compiled and loaded?): " + wanted);
+            if (found.Count > 1)
+                throw new Exception("component_type is ambiguous: " + string.Join(", ", found.Keys.ToArray()) + "; pass the full type name");
+            Type resolved = found.Values.First();
+            if (resolved == typeof(Transform) || resolved == typeof(RectTransform))
+                throw new Exception("Transform cannot be added or removed; use set_object for position/rotation/scale");
+            return resolved;
+        }
+
+        private static void ApplyComponentProperties(Component component, BridgePropertySpec[] specs, Scene scene)
+        {
+            SerializedObject serialized = new SerializedObject(component);
+            serialized.Update();
+            for (int i = 0; i < specs.Length; i++)
+            {
+                BridgePropertySpec spec = specs[i];
+                if (spec == null) throw new Exception("properties[" + i + "] is null");
+                string name = (spec.name ?? "").Trim();
+                if (string.IsNullOrEmpty(name)) throw new Exception("properties[" + i + "].name is required");
+                SerializedProperty property = serialized.FindProperty(name);
+                if (property == null)
+                    throw new Exception("properties[" + i + "] not found: " + name + " on " + component.GetType().Name + " (use get_component to inspect field names)");
+                if (IsHiddenComponentProperty(property.propertyPath))
+                    throw new Exception("properties[" + i + "] is read-only: " + property.propertyPath);
+                ApplyPropertyValue(property, spec, scene, i);
+            }
+            if (!serialized.ApplyModifiedPropertiesWithoutUndo())
+                throw new Exception("failed to apply component properties");
+            EditorUtility.SetDirty(component);
+        }
+
+        private static void ApplyPropertyValue(SerializedProperty property, BridgePropertySpec spec, Scene scene, int index)
+        {
+            string type = (spec.type ?? "").Trim().ToLowerInvariant();
+            switch (type)
+            {
+                case "float":
+                    RequirePropertyType(property, SerializedPropertyType.Float, index, "float");
+                    property.floatValue = spec.float_value;
+                    break;
+                case "int":
+                    if (property.propertyType != SerializedPropertyType.Integer && property.propertyType != SerializedPropertyType.Enum)
+                        throw new Exception("properties[" + index + "] (" + property.propertyPath + ") is " + property.propertyType + ", not int");
+                    property.intValue = spec.int_value;
+                    break;
+                case "bool":
+                    RequirePropertyType(property, SerializedPropertyType.Boolean, index, "bool");
+                    property.boolValue = spec.bool_value;
+                    break;
+                case "string":
+                    RequirePropertyType(property, SerializedPropertyType.String, index, "string");
+                    property.stringValue = spec.string_value ?? "";
+                    break;
+                case "enum":
+                    RequirePropertyType(property, SerializedPropertyType.Enum, index, "enum");
+                    string enumName = (spec.string_value ?? "").Trim();
+                    if (!string.IsNullOrEmpty(enumName))
+                    {
+                        int match = -1;
+                        for (int n = 0; n < property.enumNames.Length; n++)
+                        {
+                            if (string.Equals(property.enumNames[n], enumName, StringComparison.OrdinalIgnoreCase)) { match = n; break; }
+                        }
+                        if (match < 0)
+                            throw new Exception("properties[" + index + "] unknown enum value '" + enumName + "'; available: " + string.Join(", ", property.enumNames));
+                        property.enumValueIndex = match;
+                    }
+                    else
+                    {
+                        property.intValue = spec.int_value;
+                    }
+                    break;
+                case "vector2":
+                    RequirePropertyType(property, SerializedPropertyType.Vector2, index, "vector2");
+                    RequireVectorLength(spec.vector_value, 2, index);
+                    property.vector2Value = new Vector2(spec.vector_value[0], spec.vector_value[1]);
+                    break;
+                case "vector3":
+                    RequirePropertyType(property, SerializedPropertyType.Vector3, index, "vector3");
+                    RequireVectorLength(spec.vector_value, 3, index);
+                    property.vector3Value = new Vector3(spec.vector_value[0], spec.vector_value[1], spec.vector_value[2]);
+                    break;
+                case "vector4":
+                    RequirePropertyType(property, SerializedPropertyType.Vector4, index, "vector4");
+                    RequireVectorLength(spec.vector_value, 4, index);
+                    property.vector4Value = new Vector4(spec.vector_value[0], spec.vector_value[1], spec.vector_value[2], spec.vector_value[3]);
+                    break;
+                case "color":
+                    RequirePropertyType(property, SerializedPropertyType.Color, index, "color");
+                    RequireVectorLength(spec.vector_value, 3, index);
+                    float alpha = spec.vector_value.Length >= 4 ? spec.vector_value[3] : 1f;
+                    property.colorValue = new Color(spec.vector_value[0], spec.vector_value[1], spec.vector_value[2], alpha);
+                    break;
+                case "object":
+                    RequirePropertyType(property, SerializedPropertyType.ObjectReference, index, "object");
+                    UnityEngine.Object target = ResolveObjectReferenceValue(spec, scene, index);
+                    property.objectReferenceValue = target;
+                    if (property.objectReferenceValue != target)
+                        throw new Exception("properties[" + index + "] object reference was rejected for " + property.propertyPath + " (check the expected type; use component_type for component references)");
+                    break;
+                default:
+                    throw new Exception("properties[" + index + "].type is unsupported: " + spec.type + " (use float / int / bool / string / enum / vector2 / vector3 / vector4 / color / object)");
+            }
+        }
+
+        private static void RequirePropertyType(SerializedProperty property, SerializedPropertyType expected, int index, string label)
+        {
+            if (property.propertyType != expected)
+                throw new Exception("properties[" + index + "] (" + property.propertyPath + ") is " + property.propertyType + ", not " + label);
+        }
+
+        private static void RequireVectorLength(float[] values, int minimum, int index)
+        {
+            if (values == null || values.Length < minimum)
+                throw new Exception("properties[" + index + "].vector_value needs at least " + minimum + " numbers");
+        }
+
+        private static UnityEngine.Object ResolveObjectReferenceValue(BridgePropertySpec spec, Scene scene, int index)
+        {
+            string raw = (spec.string_value ?? "").Trim();
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (raw.StartsWith("Assets/", StringComparison.Ordinal))
+            {
+                string assetPath = NormalizeAssetPath(raw);
+                UnityEngine.Object asset = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(assetPath);
+                if (asset == null) throw new Exception("properties[" + index + "] asset not found: " + raw);
+                return asset;
+            }
+            GameObject targetObject = FindByPath(scene, NormalizeObjectPath(raw));
+            if (targetObject == null)
+                throw new Exception("properties[" + index + "] scene object not found: " + raw + " (use Assets/... for assets or a scene path such as Root/Child)");
+            string componentType = (spec.component_type ?? "").Trim();
+            if (string.IsNullOrEmpty(componentType)) return targetObject;
+            Component component = FindComponentByName(targetObject, componentType);
+            if (component == null)
+                throw new Exception("properties[" + index + "] component not found: " + componentType + " on " + raw);
+            return component;
+        }
+
+        private static BridgePropertyInfo BuildPropertyInfo(SerializedProperty property)
+        {
+            var info = new BridgePropertyInfo
+            {
+                name = property.propertyPath,
+                type = PropertyTypeLabel(property),
+                value = "",
+                component_type = "",
+                editable = IsEditablePropertyType(property.propertyType) && (property.propertyType == SerializedPropertyType.String || !property.isArray),
+            };
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.Float:
+                    info.value = property.floatValue.ToString("G9", CultureInfo.InvariantCulture);
+                    break;
+                case SerializedPropertyType.Integer:
+                    info.value = property.intValue.ToString(CultureInfo.InvariantCulture);
+                    break;
+                case SerializedPropertyType.Boolean:
+                    info.value = property.boolValue ? "true" : "false";
+                    break;
+                case SerializedPropertyType.String:
+                    info.value = property.stringValue ?? "";
+                    break;
+                case SerializedPropertyType.Enum:
+                    int enumIndex = property.enumValueIndex;
+                    if (enumIndex >= 0 && enumIndex < property.enumNames.Length)
+                        info.value = property.enumNames[enumIndex];
+                    else
+                        info.value = property.intValue.ToString(CultureInfo.InvariantCulture);
+                    break;
+                case SerializedPropertyType.Vector2:
+                    info.value = FormatNumbers(property.vector2Value.x, property.vector2Value.y);
+                    break;
+                case SerializedPropertyType.Vector3:
+                    info.value = FormatNumbers(property.vector3Value.x, property.vector3Value.y, property.vector3Value.z);
+                    break;
+                case SerializedPropertyType.Vector4:
+                    info.value = FormatNumbers(property.vector4Value.x, property.vector4Value.y, property.vector4Value.z, property.vector4Value.w);
+                    break;
+                case SerializedPropertyType.Color:
+                    info.value = FormatNumbers(property.colorValue.r, property.colorValue.g, property.colorValue.b, property.colorValue.a);
+                    break;
+                case SerializedPropertyType.ObjectReference:
+                    string componentType;
+                    info.value = FormatObjectReference(property, out componentType);
+                    info.component_type = componentType;
+                    break;
+                default:
+                    info.value = "<" + property.propertyType + ">";
+                    info.editable = false;
+                    break;
+            }
+            return info;
+        }
+
+        private static string PropertyTypeLabel(SerializedProperty property)
+        {
+            // Unity reports isArray == true for string fields; strings are edited as plain strings here.
+            if (property.propertyType == SerializedPropertyType.String) return "string";
+            if (property.isArray) return "array";
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.Float: return "float";
+                case SerializedPropertyType.Integer: return "int";
+                case SerializedPropertyType.Boolean: return "bool";
+                case SerializedPropertyType.String: return "string";
+                case SerializedPropertyType.Enum: return "enum";
+                case SerializedPropertyType.Vector2: return "vector2";
+                case SerializedPropertyType.Vector3: return "vector3";
+                case SerializedPropertyType.Vector4: return "vector4";
+                case SerializedPropertyType.Color: return "color";
+                case SerializedPropertyType.ObjectReference: return "object";
+                default: return "unsupported";
+            }
+        }
+
+        private static bool IsEditablePropertyType(SerializedPropertyType type)
+        {
+            switch (type)
+            {
+                case SerializedPropertyType.Float:
+                case SerializedPropertyType.Integer:
+                case SerializedPropertyType.Boolean:
+                case SerializedPropertyType.String:
+                case SerializedPropertyType.Enum:
+                case SerializedPropertyType.Vector2:
+                case SerializedPropertyType.Vector3:
+                case SerializedPropertyType.Vector4:
+                case SerializedPropertyType.Color:
+                case SerializedPropertyType.ObjectReference:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static string FormatNumbers(params float[] values)
+        {
+            return string.Join(",", values.Select(v => v.ToString("G9", CultureInfo.InvariantCulture)).ToArray());
+        }
+
+        private static string FormatObjectReference(SerializedProperty property, out string componentType)
+        {
+            componentType = "";
+            UnityEngine.Object value = property.objectReferenceValue;
+            if (value == null) return "";
+            string assetPath = AssetDatabase.GetAssetPath(value);
+            if (!string.IsNullOrEmpty(assetPath)) return assetPath;
+            GameObject go = value as GameObject;
+            if (go != null) return PathOf(go.transform);
+            Component component = value as Component;
+            if (component != null)
+            {
+                componentType = component.GetType().Name;
+                return PathOf(component.transform);
+            }
+            return value.name;
+        }
+
+        private static bool IsHiddenComponentProperty(string name)
+        {
+            switch (name)
+            {
+                case "m_ObjectHideFlags":
+                case "m_CorrespondingSourceObject":
+                case "m_PrefabInstance":
+                case "m_PrefabAsset":
+                case "m_GameObject":
+                case "m_Script":
+                case "m_EditorHideFlags":
+                case "m_EditorClassIdentifier":
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static void CreateMaterial(BridgeRequest request, BridgeResponse response)

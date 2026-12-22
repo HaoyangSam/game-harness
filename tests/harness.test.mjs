@@ -20,7 +20,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, assertBridgeActionSupport } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
@@ -1702,6 +1702,166 @@ test('buildRequestPayload validates set_object, delete_object and instantiate_pr
   }
   assert.equal(typeof editorTool.parameters.properties.new_name, 'object')
   assert.equal(typeof editorTool.parameters.properties.active, 'object')
+})
+
+test('buildRequestPayload validates component actions, properties and batch prefab specs; stale bridge is rejected', () => {
+  const base = { scene_path: 'Assets/Game/ComponentLab/Lab.unity', object_path: 'Lab/Hero', component_type: 'ProbeTunable' }
+
+  const get = buildRequestPayload('get_component', base)
+  assert.equal(get.action, 'get_component')
+  assert.equal(get.component_type, 'ProbeTunable')
+  assert.equal('save' in get, false)
+  assert.equal('properties' in get, false)
+  const indexed = buildRequestPayload('get_component', { ...base, component_index: 2 })
+  assert.equal(indexed.component_index, 2)
+  assert.equal(indexed.has_component_index, true)
+  assert.equal('component_index' in buildRequestPayload('get_component', base), false)
+
+  const set = buildRequestPayload('set_component', {
+    ...base,
+    properties: [
+      { name: 'speed', type: 'float', value: 4.5 },
+      { name: 'count', type: 'int', value: 7 },
+      { name: 'activeFlag', type: 'bool', value: true },
+      { name: 'label', type: 'string', value: 'hello-harness' },
+      { name: 'uvOffset', type: 'vector2', value: [0.25, 0.75] },
+      { name: 'offset', type: 'vector3', value: [1, 2, 3] },
+      { name: 'weights', type: 'vector4', value: [1, 2, 3, 4] },
+      { name: 'tint', type: 'color', value: [0.2, 0.4, 0.6, 1] },
+      { name: 'mode', type: 'enum', value: 'Fast' },
+      { name: 'fallbackMode', type: 'enum', value: 2 },
+      { name: 'target', type: 'object', value: 'Lab/Anchor', component_type: 'Transform' },
+      { name: 'accentMaterial', type: 'object', value: 'Assets/Game/ComponentLab/Accent.mat' },
+      { name: 'markerPrefab', type: 'object', value: null },
+    ],
+  })
+  assert.equal(set.save, true)
+  assert.equal(set.properties.length, 13)
+  assert.deepEqual(set.properties[0], { name: 'speed', type: 'float', float_value: 4.5 })
+  assert.deepEqual(set.properties[1], { name: 'count', type: 'int', int_value: 7 })
+  assert.deepEqual(set.properties[2], { name: 'activeFlag', type: 'bool', bool_value: true })
+  assert.deepEqual(set.properties[3], { name: 'label', type: 'string', string_value: 'hello-harness' })
+  assert.deepEqual(set.properties[4], { name: 'uvOffset', type: 'vector2', vector_value: [0.25, 0.75] })
+  assert.deepEqual(set.properties[5], { name: 'offset', type: 'vector3', vector_value: [1, 2, 3] })
+  assert.deepEqual(set.properties[6], { name: 'weights', type: 'vector4', vector_value: [1, 2, 3, 4] })
+  assert.deepEqual(set.properties[7], { name: 'tint', type: 'color', vector_value: [0.2, 0.4, 0.6, 1] })
+  assert.deepEqual(set.properties[8], { name: 'mode', type: 'enum', string_value: 'Fast' })
+  assert.deepEqual(set.properties[9], { name: 'fallbackMode', type: 'enum', string_value: '', int_value: 2 })
+  assert.deepEqual(set.properties[10], { name: 'target', type: 'object', string_value: 'Lab/Anchor', component_type: 'Transform' })
+  assert.deepEqual(set.properties[11], { name: 'accentMaterial', type: 'object', string_value: 'Assets/Game/ComponentLab/Accent.mat' })
+  assert.deepEqual(set.properties[12], { name: 'markerPrefab', type: 'object', string_value: '' })
+
+  const add = buildRequestPayload('add_component', { ...base, component_type: 'Rigidbody', properties: [{ name: 'm_Mass', type: 'float', value: 2.5 }] })
+  assert.equal(add.save, true)
+  assert.deepEqual(add.properties, [{ name: 'm_Mass', type: 'float', float_value: 2.5 }])
+  const addBare = buildRequestPayload('add_component', { ...base, component_type: 'Rigidbody' })
+  assert.equal('properties' in addBare, false)
+  const remove = buildRequestPayload('remove_component', base)
+  assert.equal(remove.save, true)
+  assert.equal('properties' in remove, false)
+
+  assert.throws(() => buildRequestPayload('get_component', { scene_path: 'Assets/A.unity', component_type: 'Rigidbody' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_component', { scene_path: 'Assets/A.unity', object_path: 'A' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_component', { ...base, properties: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('remove_component', { ...base, properties: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_component', { ...base, component_type: 'A/B' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_component', { ...base, component_type: 'A, Assembly' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_component', { ...base, component_index: -1 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_component', { ...base, component_index: 1.5 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_component', base), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_component', { ...base, properties: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_component', { ...base, properties: 'speed' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', new_name: 'B', component_type: 'Rigidbody' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', new_name: 'B', properties: [] }), err => err.code === 'INVALID_INPUT')
+
+  const badProp = (property) => () => buildRequestPayload('set_component', { ...base, properties: [{ name: 'x', type: 'float', value: 1, ...property }] })
+  assert.throws(badProp({ name: '' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'quaternion' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ extra: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_component', { ...base, properties: [{ name: 'x', type: 'float' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ value: '1.5' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'int', value: 1.5 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'bool', value: 'true' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'string', value: 1 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'enum', value: '' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'enum', value: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'vector2', value: [1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'vector3', value: [1, 2, null] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'color', value: [1, 1, 1, 1, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'object', value: 3 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'object', value: 'A', component_type: 'Transform/Child' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'float', component_type: 'Transform' }), err => err.code === 'INVALID_INPUT')
+
+  const batch = buildRequestPayload('add_objects', {
+    scene_path: 'Assets/Game/ComponentLab/Lab.unity',
+    objects: [
+      { name: 'Marker_A', prefab_path: 'Assets/Game/ComponentLab/Marker.prefab', parent: 'Lab/Props', position: [1, 2, 3], rotation: [0, 30, 0], scale: [0.75, 0.75, 0.75] },
+      { name: 'Marker_B', prefab_path: 'Assets/Game/ComponentLab/Marker.prefab', add_collider: false },
+    ],
+  })
+  assert.equal(batch.save, true)
+  assert.equal(batch.objects[0].prefab_path, 'Assets/Game/ComponentLab/Marker.prefab')
+  assert.equal('primitive' in batch.objects[0], false)
+  assert.deepEqual(batch.objects[0].position, [1, 2, 3])
+  assert.equal(batch.objects[1].add_collider, false)
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ prefab_path: 'Assets/A.mat' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ prefab_path: 'Assets/A.prefab', primitive: 'cube' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ prefab_path: 'Assets/A.prefab', mesh_path: 'Assets/A.asset' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ prefab_path: 'Assets/A.prefab', material_path: 'Assets/A.mat' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ prefab_path: 'Assets/A.prefab', add_collider: true }] }), err => err.code === 'INVALID_INPUT')
+
+  const formatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-component', exit_code: 0 },
+    response: {
+      action: 'get_component',
+      scene_path: 'Assets/Game/ComponentLab/Lab.unity',
+      object_path: 'Lab/Hero',
+      component_type: 'ProbeTunable',
+      component_full_type: 'GameHarness.ComponentLab.ProbeTunable',
+      component_index: 0,
+      component_count: 1,
+      count: 2,
+      properties: [
+        { name: 'label', type: 'string', value: 'hello-harness', editable: true },
+        { name: 'm_InertiaRotation', type: 'unsupported', value: '<Quaternion>', editable: false },
+      ],
+      properties_truncated: false,
+    },
+  })
+  assert.match(formatted, /组件：ProbeTunable \(GameHarness\.ComponentLab\.ProbeTunable\)/)
+  assert.match(formatted, /属性数量：2/)
+  assert.match(formatted, /- label = hello-harness · string/)
+  assert.match(formatted, /只读\/不支持/)
+
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    for (const action of ['get_component', 'add_component', 'set_component', 'remove_component']) {
+      assert.ok(editorTool.parameters.properties.action.enum.includes(action))
+      assert.match(bridge, new RegExp(`case "${action}"`))
+    }
+    assert.match(bridge, /private static void GetComponentInfo\(BridgeRequest request, BridgeResponse response\)/)
+    assert.match(bridge, /private static void AddComponent\(BridgeRequest request, BridgeResponse response\)/)
+    assert.match(bridge, /private static void SetComponent\(BridgeRequest request, BridgeResponse response\)/)
+    assert.match(bridge, /private static void RemoveComponent\(BridgeRequest request, BridgeResponse response\)/)
+    assert.match(bridge, /public string prefab_path;/)
+    assert.match(bridge, /public BridgePropertySpec\[\] properties;/)
+  }
+  assert.equal(typeof editorTool.parameters.properties.component_type, 'object')
+  assert.equal(typeof editorTool.parameters.properties.component_index, 'object')
+  assert.equal(typeof editorTool.parameters.properties.properties, 'object')
+  assert.equal(typeof editorTool.parameters.properties.objects.items.properties.prefab_path, 'object')
+
+  const temp = tempDir()
+  const bridgeStub = { projectRoot: temp, destDir: temp }
+  fs.writeFileSync(path.join(temp, 'HarnessBridge.cs'), 'switch (request.action) { case "get_hierarchy": break; }', 'utf8')
+  assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'))
+  assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /HarnessBridge\.cs/.test(err.message) && /get_component/.test(err.message))
+  fs.writeFileSync(path.join(temp, 'HarnessBridge.cs'), 'case "get_component":', 'utf8')
+  assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_component'))
+  fs.rmSync(temp, { recursive: true, force: true })
 })
 
 test('grid-content schema and validator accept the shipped template content and reject cross-field errors', () => {

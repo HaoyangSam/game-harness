@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.8 更新）
+# Game Harness 项目方案（V0.7.9 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 50/50 通过（V0.7.8，在 V0.7.7 的 49 项上新增 `set_object` / `delete_object` / `instantiate_prefab` 载荷校验、格式化与模板同步测试 1 项）；`npm run check` 通过。
+- 单元测试 51/51 通过（V0.7.9，在 V0.7.8 的 50 项上新增组件动作/字段类型/批量预制体载荷校验、`get_component` 格式化、模板同步与旧桥 `BRIDGE_OUTDATED` 测试 1 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -204,7 +204,20 @@
 - [x] 负向验证：循环挂父 `job-mxyv7sj2-6786`、缺失删除目标 `job-mxyv80oc-3dd3`、缺失预制体 `job-mxyvajhh-2227`、重复实例路径 `job-mxyvarf1-6508` 均被拒绝且未写入多余对象；最终 `get_hierarchy` job `job-mxyvg205-04e7` 读回 8 个对象（含 2 个 Connected 预制体实例）
 - [x] `SceneEditTests` 独立 EditMode 程序集断言层级、局部/世界变换、激活、删除、预制体实例链接、材质与 `BoxCollider`；`unity_editmode_tests` job `job-mxyvd9gq-959b` **8/8 通过**（7 RollBall + 1 SceneEdit）；`inspect` 错误 0/提醒 0；`set_build_scenes` job `job-mxyvbfaf-c32d` 将 `EditLab.unity` 设为唯一构建场景；`unity_build_windows` job `job-mxyvdkzc-8149` passed/exit=0（约 27.8 秒）；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0（`rollball-smoke-ok moved=4.19 collected=1`）
 - [x] Node 50/50 通过；更新 README、PLAN、WORKFLOW、CROSS_PROJECT_VALIDATION、OPEN_SOURCE_REFERENCES、探针 README；版本号 0.7.8（未打 release 包）
-- [ ] 后续（未开始）：组件/材质/网格属性修改与批量编辑事务、更多外部工程或完整游戏验证、贴图/有机美术路线、V0.4 软件化/MCP 配置生成/发布
+- [ ] 后续（未开始）：~~组件/材质/网格属性修改与批量编辑事务~~（V0.7.9 已实现组件增删与简单顶层字段读写、`add_objects` 的 `prefab_path` 批量实例化；材质/网格字段直接编辑、数组/嵌套结构、预制体资产内部编辑与跨调用事务仍未做）、更多外部工程或完整游戏验证、贴图/有机美术路线、V0.4 软件化/MCP 配置生成/发布
+
+### V0.7.9 — 组件字段配置、批量预制体与旧桥检测（已完成）
+
+- [x] `game_unity_editor` 新增 `get_component` / `add_component` / `set_component` / `remove_component`（工具总数仍 27，动作数 14 → 18）：`object_path` + `component_type` 定位组件（支持类名/全名、`component_index`、重名报错）；禁增删 `Transform`/`RectTransform`；`get_component` 返回字段 `name/type/value/editable/component_type` 并过滤元字段（最多 100 项，标 `truncated`；Quaternion/LayerMask 等标 `editable:false`）；`add_component`/`set_component` 通过 `SerializedObject` 写 `properties`，支持 `float/int/bool/string/enum/vector2/vector3/vector4/color/object`，任一校验/写入失败整批不保存；`remove_component` 删除组件并保存
+- [x] `add_objects` 单项新增 `prefab_path`：整批预校验 `.prefab` 资产，`PrefabUtility.InstantiatePrefab` 保留预制体链接，不能与 `primitive`/`mesh_path`/`material_path`/`add_collider:true` 同用
+- [x] Node 侧 `buildRequestPayload` 严格校验组件动作、`component_index`、`properties` 类型/长度/取值与批量 `prefab_path`（`INVALID_INPUT`）；`formatEditorResult` 输出 `get_component` 字段列表；新增 `assertBridgeActionSupport`，`runUnityEditorAction` 在启动 Unity 前对旧桥抛 `BRIDGE_OUTDATED`
+- [x] 两份模板 `HarnessBridge.cs` 同步（最终哈希 `D077E0E6B313B322E03630DB4852DC5B65AF0DD6719A6AFDB14D52EDECB0B55B`）；单测 50 → 51 项且 51/51 通过
+- [x] 独立探针 `examples/probes/component-edit`（RollBall 自建夹具 + 原创 `ProbeTunable`/`ComponentEditTests`）：创建材质 `job-mxyxwthg-9aff`、场景 `job-mxyxxf5u-a5e8`、初始对象 `job-mxyxxqij-42da`、预制体 `job-mxyxy1bw-7288`；`add_objects` 用 `prefab_path` 一次建 6 对象 `job-mxyxykdl-1942`，`get_hierarchy` job `job-mxyxyv5r-e36d` 读回 9 对象与 3 个 Connected 预制体实例
+- [x] 组件动作真实链路：`add_component` Rigidbody `job-mxyxz68d-bd77` → `get_component` `job-mxyxzel9-baf2`（14 字段，Quaternion/LayerMask 标只读）→ `set_component` 2.5/false/true `job-mxyxzppz-1c9a`；`add_component` ProbeTunable `job-mxyxzxw3-64c2`、SphereCollider `job-mxyy05v3-1aad`；首轮 `get_component` ProbeTunable `job-mxyy0dud-48fe` 暴露 string 被 `isArray` 误标为只读，修正后 `set_component` 全 12 字段 `job-mxyy0vfs-5e1f`，读回 `job-mxyy1489-6dc9` 全部一致；`remove_component` SphereCollider `job-mxyy1gqs-2dab`；`add_component` 同时写 `SphereCollider.m_Radius=0.4` `job-mxyy1ohs-b802`，读回 `job-mxyy1wgm-a150`
+- [x] 负向：移除 Transform `job-mxyy2ay2-462e`、错误类型写 `m_Mass` `job-mxyy2jbl-0016`、未知组件 `job-mxyy2qui-4241`、添加 Transform `job-mxyy2ys7-cfb3` 均失败且未保存；最终 Rigidbody 读回 `job-mxyy4tmw-22df` 仍为 2.5/false/true；旧 `scene-edit` 工程调用新动作被 `BRIDGE_OUTDATED` 在启动 Unity 前拒绝
+- [x] 最终 `get_hierarchy` job `job-mxyy5201-e883` 读回 9 对象；`inspect` 错误 0/提醒 0（场景 2、预制体 1、材质 2、脚本 10、asmdef 7、构建场景 1/1）；`set_build_scenes` job `job-mxyy3bol-8316`；`unity_editmode_tests` job `job-mxyy3mnq-d058` **8/8 通过**（7 RollBall + 1 ComponentEdit）；`unity_build_windows` job `job-mxyy3x79-9423` passed/exit=0（约 27 秒）；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0，日志 `component-edit-smoke.log` 记录 `rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`
+- [x] Node 51/51 通过；更新 README、PLAN、WORKFLOW、CROSS_PROJECT_VALIDATION、OPEN_SOURCE_REFERENCES、探针 README；版本号 0.7.9（未打 release 包）
+- [ ] 后续（未开始）：在真实第三方 MIT Unity 工程副本复验 V0.7.7–V0.7.9 新编辑动作；材质/网格字段直接编辑、数组/嵌套结构与预制体资产编辑；V0.4 软件化/MCP 配置生成/npm 发布
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 
