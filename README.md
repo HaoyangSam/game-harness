@@ -10,24 +10,25 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.7.1 证据闭环加固（2026-12-22）
+## 当前状态：V0.7.1 证据闭环加固与跨工程修复（2026-12-22）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试 | **36/36 通过**（`npm test`，连续 3 次稳定通过）；`npm run check` 通过 |
+| 单元测试 | **38/38 通过**（`npm test`）；`npm run check` 通过 |
 | 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
 | DSH 插件 | 已完成；注册 **23** 个 `game_*` 工具 |
 | V0.7.1 判定与证据 | `tests === null` 或缺本任务测试 XML 一律判未验证/失败；EditMode XML 按 job 隔离为 `test-results/editmode-<jobId>.xml`；`evidence` 必须带真实 `job_id`，由工具回查 `jobs/*.json` 的 status/exit_code、日志与测试数，对不上就拒；运行模式只能由用户通过 `game-harness mode` 切换，`free` 也不能免 `done` 证据 |
 | V0.7.1 后台任务 | 每个 job 由独立监管进程记录 `pid`、执行超时、支持 `cancel` 终止进程树并释放启动锁；同一 Unity 工程同时只允许一个引擎任务；Unreal 探测与预设已移除，当前只支持 Unity |
+| 跨工程修复 | `inspect` 读取 `manifest.json` 直接依赖，缺失时回退 `packages-lock.json` 识别内置/传递 Test Framework；`unity_build_windows` 在缺少 `BuildGame.cs` 时自动补装通用 `Assets/GameHarness/Editor/BuildGame.cs`（不覆盖已有实现，冲突抛 `BUILD_HELPER_CONFLICT`） |
 | GridRun 真实工程 | `examples/first-slice/UnityProject`：EditMode **19/19**、Windows 构建、`-gh-smoke` 通过 |
 | GridRun 真实试玩 | 2 条记录：V0.3 种子 `#515902` fun **2/5**；**V0.5 种子 `#17518` 10 层通关**（HP 13/35、35 击杀、100 步、约 10–12 分钟）fun **3.5/5**；见 `PLAYTESTS.md` |
 | RollBall 同源样本组 | 基础 `examples/probes/roll-ball`：3D 物理、Windows 构建、`-rb-smoke`、窗口渲染/移动/超时失败遮罩验证；同步为 `templates/rollball-3d` 后从新目录 `init → scaffold → unity_editmode_tests` 复验 + 构建 + smoke 通过（`moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`）。四个同源变体各只新增一项能力证据，**不再并列展示 N/N**：`meta-save` 新增 3 条 `MetaProgress` 测试与 `-meta-smoke` 磁盘落盘；`tool-layer` 完成 9 类 Editor 桥动作 12 次成功调用（另有 1 次漏传 `scene_path` 错误路径）并验证 `Broken.cs` 诊断返回 `CS0103` 文件/行号；`art-pipeline` 生成 6 种程序化低模（7 个网格对象放进 `Showcase.unity` 读回组件）并完成构建 + smoke；`reference-unity-study` 用 REA 分析自建 RollBall Windows Mono 构建（119 个 DLL 过滤出 2 个用户程序集，2/2 分析成功；用户类型 7/方法 57/调用边 422）与源码工程（13 类/14 类设计信号） |
 | REA JS 参考闭环 | `rea-agents@6.0.0` 分析自建 `examples/probes/reference-js` 成功；据此写行为规格与验收用例，**11/11** 通过 |
 | 强代理模式 | `mode: "free"` 放宽 WIP/P0 与阶段门硬约束；模式只能由用户在终端用 `game-harness mode guided|free` 切换；`free` 下任务 `done` 仍必须引用可回查的通过 job 证据；`game_custom_run` 可跑任意命令 |
-| 跨项目与自建样本验证 | 见 `docs/CROSS_PROJECT_VALIDATION.md`：陌生 MIT 开源工程 `UnityPlayground` 跑通 `inspect`、REA 源码拆解（103 类/14 类设计信号）、`unity_compile`（`job-mxy2ifx9-061b`，exit=0，错误 0）、Editor 桥 `project_info` / `get_hierarchy`（50 对象）；外部 Mono 构建 `DaggerfallUnity v1.1.1` 的 REA 分析 6/6 程序集成功（3,145 用户类型/27,594 方法，最多 6 个程序集）；外部工程 EditMode 0/0 被正确拒判；`unity_build_windows` 因缺 `BuildGame.cs` 失败，列为边界 |
+| 跨项目与自建样本验证 | 见 `docs/CROSS_PROJECT_VALIDATION.md`：陌生 MIT 开源工程 `UnityPlayground` 跑通 `inspect`、REA 源码拆解（103 类/14 类设计信号）、`unity_compile`（`job-mxy2ifx9-061b`，exit=0，错误 0）、Editor 桥 `project_info` / `get_hierarchy`（50 对象）；修复后识别内置 `Test Framework 1.9.0（builtin）`，自动补装 `BuildGame.cs` 后 Windows 构建通过（`job-mxy3hygf-69c8`，exit=0，Mono 构建）；外部测试工程 `UnitySystemsShowcase`（MIT，VContainer 改同版本本地包、测试源码未改）EditMode **85/85** 通过（`job-mxy3pzqd-cca0`）且证据回查接受，原样 manifest 因 GitHub git 连接重置失败（`job-mxy3nzoh-fe3b`）列为网络边界；外部 Mono 构建 `DaggerfallUnity v1.1.1` 的 REA 分析 6/6 程序集成功（3,145 用户类型/27,594 方法，最多 6 个程序集）；`UnityPlayground` 0/0 测试被正确拒判 |
 
 ## Unity 工具层（V0.6 起，V0.7/V0.7.1 扩展）
 
@@ -35,7 +36,7 @@
 
 | 工具 | 作用 | 实现边界 |
 | --- | --- | --- |
-| `game_unity_inspect` | 只读扫描 Unity 版本、包/Test Framework、场景/预制体/材质/脚本数量、asmdef 程序集引用、构建场景与桥安装状态 | 直接读 `ProjectSettings`、`manifest.json`、`Assets` 与 `.asmdef`，不需要启动 Unity |
+| `game_unity_inspect` | 只读扫描 Unity 版本、包/Test Framework、场景/预制体/材质/脚本数量、asmdef 程序集引用、构建场景与桥/构建脚本安装状态 | 直接读 `ProjectSettings`、`manifest.json`、`packages-lock.json`（Test Framework 回退来源）、`Assets` 与 `.asmdef`，不需要启动 Unity |
 | `game_unity_editor` | 受控的编辑器桥（10 动作）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，通过 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；首次调用自动把 `HarnessBridge.cs` 补进工程；不驱动 GUI、不手改场景 YAML |
 | `game_unity_diagnose` | 解析 job 日志与本任务隔离的 `test-results/editmode-<jobId>.xml`：编译错误文件/行号/错误码、失败测试消息与堆栈、通过/失败/跳过统计、构建失败与成功标记；缺 XML 或 `tests === null` 输出“未验证/失败”及原因 | 不再读取共享 `editmode.xml`，也不再用 mtime 兜底；`ok` 需要 job passed、exit=0、日志非空、无编译/通用错误，测试任务还需 XML 全部通过 |
 | `game_art_inspect` | 统计模型/程序化网格/贴图/材质/音频/动画，读取 PNG/JPEG 尺寸与部分 `.meta` 参数，检查 `ArtIncoming/` 导入队列与素材台账，给出四条美术路线 | 只读；不修改工程；`.blend` 仅提醒导出 FBX/GLB |
@@ -49,6 +50,7 @@
 - 证据纪律：`game_task_update` 与 `game_gate_set` 传入的 `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）；工具回查 `jobs/<id>.json` 的 `status/exit_code`、日志非空、本任务测试 XML 与测试数，并与 evidence 文本中的 `7/7 通过`、`passed=7`、`failed=0` 等声明比对，对不上就拒绝。
 - 运行模式策略：`project.json` 记录 `mode_policy: "user_only"`；`game_project_update` 不暴露 `mode`，代理调用会被 `MODE_USER_ONLY` 拒绝；只有用户终端 `game-harness mode guided|free` 能切换。
 - 后台任务：启动时先原子抢锁（Unity 锁键为 `unity:<abs project path>`），同一工程已有活跃任务时抛 `JOB_LOCKED`；每个 job 由独立监管进程写状态，含 `pid`/`timeout_ms`/`test_results_path`/`tests` 快照；超时标 `timed_out`，取消标 `cancelled`，都会终止进程树并释放锁。CLI 启动任务后立即返回，不会因后台子进程阻塞。
+- 构建脚本自举：`unity_build_windows` 缺少 `GameHarness.EditorTools.BuildGame.BuildWindows` 时，会自动安装通用 `Assets/GameHarness/Editor/BuildGame.cs`；已有同名类但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`。场景选择优先 `EditorBuildSettings` 中启用且存在的场景，否则按路径使用 `Assets` 下全部场景，都没有才创建占位场景；默认输出 `Builds/Windows/GameHarness.exe`（`GAME_HARNESS_BUILD_DIR` 可覆盖目录）。
 
 ## V0.7：REA 参考拆解与 3D 美术管线
 
@@ -203,7 +205,7 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 36 个单元测试
+npm test                 # 38 个单元测试
 npm run check            # 语法检查
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
@@ -247,7 +249,7 @@ game-harness/
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流、证据与任务纪律
-└─ tests/harness.test.mjs    ← 36 个单元测试
+└─ tests/harness.test.mjs    ← 38 个单元测试
 ```
 
 ## 许可与边界

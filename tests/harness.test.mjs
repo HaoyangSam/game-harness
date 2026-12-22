@@ -20,7 +20,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, buildRequestPayload, PROCEDURAL_MESH_SHAPES } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, PROCEDURAL_MESH_SHAPES } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { inspectArtAssets, formatArtInspection, imageDimensions } from '../lib/assets.mjs'
@@ -581,6 +581,70 @@ test('inspectUnityProject reports structure and ensureUnityBridge installs the b
   assert.equal(ensured.installedNow, true)
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')))
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'GameHarness', 'Editor', 'GameHarness.Bridge.Editor.asmdef')))
+})
+
+test('inspectUnityProject reads Test Framework from packages-lock fallback', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const projectRoot = path.join(ws, 'UnityProject')
+  fs.mkdirSync(path.join(projectRoot, 'Packages'), { recursive: true })
+  fs.writeFileSync(path.join(projectRoot, 'Packages', 'manifest.json'), JSON.stringify({ dependencies: {} }))
+  fs.writeFileSync(
+    path.join(projectRoot, 'Packages', 'packages-lock.json'),
+    JSON.stringify({ dependencies: { 'com.unity.test-framework': { version: '1.9.0', source: 'builtin', depth: 0 } } }),
+  )
+  const info = inspectUnityProject(readProject(ws), ws)
+  assert.equal(info.testFrameworkVersion, '1.9.0')
+  assert.equal(info.testFrameworkSource, 'builtin')
+  assert.equal(info.warnings.some(w => /test-framework|测试预设不可用|未配置/.test(w)), false)
+  const text = formatInspection(info)
+  assert.match(text, /Test Framework 1\.9\.0（builtin）/)
+
+  fs.rmSync(path.join(projectRoot, 'Packages', 'packages-lock.json'))
+  const missing = inspectUnityProject(readProject(ws), ws)
+  assert.equal(missing.testFrameworkVersion, '')
+  assert.ok(missing.warnings.some(w => /packages-lock\.json/.test(w)))
+})
+
+test('ensureUnityBuildScript installs bundled BuildGame.cs once and respects existing helpers', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const projectRoot = path.join(ws, 'UnityProject')
+  fs.mkdirSync(path.join(projectRoot, 'Assets'), { recursive: true })
+  const first = ensureUnityBuildScript(readProject(ws), ws)
+  assert.equal(first.installedNow, true)
+  assert.equal(first.source, 'bundled')
+  const dest = path.join(projectRoot, 'Assets', 'GameHarness', 'Editor', 'BuildGame.cs')
+  assert.ok(fs.existsSync(dest))
+  const code = fs.readFileSync(dest, 'utf8')
+  assert.match(code, /EditorBuildSettings\.scenes/)
+  assert.match(code, /Windows build succeeded/)
+  const second = ensureUnityBuildScript(readProject(ws), ws)
+  assert.equal(second.installedNow, false)
+  assert.equal(second.source, 'installed')
+
+  const ws2 = tempDir()
+  initDemo(ws2)
+  const root2 = path.join(ws2, 'UnityProject')
+  fs.mkdirSync(path.join(root2, 'Assets', 'Game', 'Editor'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root2, 'Assets', 'Game', 'Editor', 'BuildGame.cs'),
+    'namespace GameHarness.EditorTools { public static class BuildGame { public static void BuildWindows() {} } }',
+  )
+  const existing = ensureUnityBuildScript(readProject(ws2), ws2)
+  assert.equal(existing.installedNow, false)
+  assert.equal(existing.source, 'existing')
+  assert.equal(fs.existsSync(path.join(root2, 'Assets', 'GameHarness', 'Editor', 'BuildGame.cs')), false)
+
+  const ws3 = tempDir()
+  initDemo(ws3)
+  const root3 = path.join(ws3, 'UnityProject')
+  fs.mkdirSync(path.join(root3, 'Assets', 'Editor'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root3, 'Assets', 'Editor', 'BuildGame.cs'),
+    'namespace GameHarness.EditorTools { public static class BuildGame { } }',
+  )
+  assert.throws(() => ensureUnityBuildScript(readProject(ws3), ws3), err => err.code === 'BUILD_HELPER_CONFLICT')
 })
 
 test('buildEditorBridgeCommand and request payload validate inputs and set defaults', () => {

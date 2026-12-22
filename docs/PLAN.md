@@ -20,10 +20,10 @@
 - **工具即原语**：阶段门/任务板是账本，不会拦截文件编辑、功能数量或架构选择；强 AI 可以只用引擎执行和日志能力。
 - **模板不锁死**：`game_unity_scaffold` 只创建缺失文件，不覆盖用户已有工程；可只借模板，也可完全自建。
 
-## 3. 当前已验收（2026-12-21）
+## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 36/36 通过（V0.7.1，连续 3 次稳定通过）；`npm run check` 通过。
+- 单元测试 38/38 通过（V0.7.1，含跨工程修复新增 2 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -69,8 +69,14 @@
 - **跨项目验证（2026-12-22）**：
   - 陌生开源 Unity 工程 `Unity-Technologies/UnityPlayground`（MIT，commit `1784663d…`，声明 Unity `6000.0.66f2`，用 `6000.7.1f1` 隔离验证）：`inspect`、`reference-study`（103 类/14 类设计信号/91 脚本）、`unity_compile`（`job-mxy2ifx9-061b`，exit=0，编译错误 0）、Editor 桥 `project_info`（`job-mxy2mgzq-93a5`）与 `get_hierarchy`（`job-mxy2tzz7-aff0`，50 对象）通过；
   - `unity_editmode_tests`（`job-mxy2myhd-b60a`）产出 0/0 XML 且 exit=0，`diagnose` 判“未通过/未验证”，`verifyEvidence` 拒绝 `EditMode 0/0 通过`（`EVIDENCE_TESTS_NOT_PASSED`）；
-  - 失败边界：`unity_build_windows`（`job-mxy2rw7y-873e`）在未套用脚手架的外部工程报 `executeMethod class 'BuildGame' could not be found`；`inspect` 对内置/传递解析的 Test Framework 提示偏保守；
+  - 失败边界（同日修复，见下）：`unity_build_windows`（`job-mxy2rw7y-873e`）在未套用脚手架的外部工程报 `executeMethod class 'BuildGame' could not be found`；`inspect` 对内置/传递解析的 Test Framework 提示偏保守；
   - 外部 Mono 构建 `Interkarma/daggerfall-unity` `v1.1.1-cve-2025` Windows 64 位 Release（MIT 代码）：REA 6/6 用户程序集成功，3,145 用户类型/27,594 方法，覆盖全部 complete；边界为 126 个 DLL 只取前 6 个、含 `mcs.dll` 等过滤噪声、原始证据约 196.96 MB；详见 `docs/CROSS_PROJECT_VALIDATION.md`。
+- **跨项目验证修复复验（2026-12-22）**：
+  - `inspect` 增加 `packages-lock.json` 回退读取 `com.unity.test-framework`，返回 `testFrameworkSource` 与构建脚本状态；UnityPlayground 复跑显示 `Test Framework 1.9.0（builtin）`，不再误报未配置；
+  - `unity_build_windows` 自举 `ensureUnityBuildScript`：缺少 `Assets/GameHarness/Editor/BuildGame.cs` 时自动补装通用脚本，已有同名 `GameHarness.EditorTools.BuildGame` 但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`；`BuildGame.cs` 改为优先使用启用且存在的构建场景，其次按路径发现 `Assets` 全部场景，都没有才创建占位场景并更新构建场景；模板与 6 个示例副本已同步；
+  - UnityPlayground 修复后构建通过：`job-mxy3hygf-69c8`，passed/exit=0，自动补装 `BuildGame.cs`，Mono 构建输出 `Builds/Windows/GameHarness.exe`（日志 109,426,318 bytes）；自建 `examples/first-slice` 复验构建 `job-mxy3rbd8-b8d6` 通过、EditMode `job-mxy3sjxo-2d76` 19/19 通过；
+  - 外部测试工程 `varadig/UnitySystemsShowcase`（MIT，commit `5c37fc79…`，声明 Unity 6000.3.10f1）：原样运行因 Unity Package Manager 拉取 VContainer GitHub git 依赖连接被重置而 `job-mxy3nzoh-fe3b` failed/exit=1、无 XML（诊断为未验证）；在隔离副本仅把 `manifest.json` 中 VContainer 依赖替换为 1.20.0 同版本本地包（业务/测试源码未改）后，EditMode `job-mxy3pzqd-cca0` passed/exit=0，**85/85 通过**，`game_gate_set` 证据回查接受；PlayMode 未跑；
+  - 新增 `inspect` Test Framework 回退与 `ensureUnityBuildScript` 2 项单元测试，Node **38/38** 通过。
 
 ## 4. 路线
 
@@ -130,13 +136,13 @@
 - [x] 可选模板：`grid`（2D 格子肉鸽）与 `rollball`（3D 物理探针），已有工程不覆盖
 - [x] REA 6.0.0 参考 JS 分析适配器：授权确认、输出隔离、证据摘要、CLI/MCP/DSH 三入口共用
 - [x] REA 探针闭环：`BEHAVIOR_SPEC.md` + 11 条验收用例通过
-- [x] 跨项目与自建样本验证 `docs/CROSS_PROJECT_VALIDATION.md`（含 RollBall 同源组说明、外部 UnityPlayground 与 Daggerfall Mono 构建证据及失败边界）
+- [x] 跨项目与自建样本验证 `docs/CROSS_PROJECT_VALIDATION.md`（含 RollBall 同源组说明、外部 UnityPlayground 构建/编译、UnitySystemsShowcase 真实 EditMode 85/85 与 Daggerfall Mono 构建证据及依赖/网络边界）
 - [x] 把第一轮试玩反馈修进 GridRun（UI/时长/升级取舍/反馈）并增加试玩记录（2/5）
 - [x] 新探针验证本地最佳记录/存档并整合进 GridRun 模板
 - [ ] 把 CLI/MCP 包成可双击/可安装的软件版（先做本地 Web 控制台或 Tauri 壳，核心不动）
 - [ ] 一键生成 DSH / Claude / Cursor / Codex 等客户端的 MCP 配置
 - [ ] 发布 npm 包与 GitHub Release
-- [x] 跨项目验证：已跑通陌生开源 Unity 工程 `UnityPlayground` 与外部 Mono 构建 `Daggerfall Unity`；`unity_build_windows` 外部工程缺 `BuildGame.cs`、外部真实测试通过路径等边界见 `docs/CROSS_PROJECT_VALIDATION.md`
+- [x] 跨项目验证：已跑通陌生开源工程 `UnityPlayground`（自动补装 `BuildGame.cs` 后构建通过）与外部 Mono 构建 `Daggerfall Unity`；外部测试工程 `UnitySystemsShowcase`（VContainer 改本地包，测试源码未改）真实 EditMode 85/85 通过；原样 git 依赖失败、版本漂移与构建脚本边界见 `docs/CROSS_PROJECT_VALIDATION.md`
 - [ ] 可选：REA 更多输入形态（原生二进制/APK/ASAR）；Unreal 已从当前范围移除，不做支持宣称
 
 ## 5. 风险与止损
@@ -147,6 +153,6 @@
 | AI 写散工程（弱模型） | guided 模式：一次一个 P0、证据闭环、阶段门 |
 | 强模型被规则束缚 | free 模式（用户切换）+ `game_custom_run` + 只用原语；规则仅写入 AGENTS.md 建议；`done` 仍保留可回查证据，不放宽真实性 |
 | 代理伪造/夸大验证 | evidence 强制真实 job_id，工具回查 job 状态/退出码/日志/测试 XML 与数字声明，对不上就拒；无 XML 判未验证；模式只能用户切 |
-| Unity 版本/网络差异 | `scaffold` 动态读取内置 Test Framework 版本；构建预设用 `-executeMethod`；外部工程可能被更高版本编辑器自动升级包并改写设置，必须在隔离副本/VCS 上运行并检查 diff |
+| Unity 版本/网络差异 | `scaffold` 动态读取内置 Test Framework 版本；`inspect` 在 manifest 缺失时回退 `packages-lock.json`；构建预设用 `-executeMethod`，缺 `BuildGame.cs` 时自动补装通用脚本；外部工程被更高版本编辑器打开会自动升级包并改写设置，外部 git 包依赖也可能因网络失败，必须在隔离副本/VCS 上运行、记录 diff；用同版本本地包替换依赖时须标注“依赖本地化” |
 | 版权/许可 | 不复制参考游戏素材/代码；只用 CC0/许可清晰素材并记录；不做破解/绕过授权组件 |
 | REA 版本与 Windows 自检 | 本机锁定 `rea-agents@6.0.0`；6.5+/6.7+ 实测原生 DACL 自检失败，7.x 还要求更高 Node 小版本；通过 `GAME_HARNESS_REA_PACKAGE` 可覆盖并重跑探针 |
