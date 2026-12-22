@@ -81,7 +81,7 @@
 | P1 | 给 `game_unity_inspect` 增加只读诊断：缺失脚本/引用、场景与预制体结构、构建配置检查（借鉴 Static Code Analysis 分类，问题域自研） | **已完成（V0.7.3）**：纯静态读取 `Assets` 场景/预制体/资源 YAML 与 `.meta` 索引，输出缺失脚本、未解析脚本/资源/预制体 GUID、asmdef GUID 引用、场景/预制体结构、构建配置问题；不启动/修改 Unity；新增 1 项 Node 单测（41/41 通过） |
 | P2 | 模板内容数据化 + schema 校验（关卡/敌人/升级表），让 AI 通过数据文件扩展内容而非改规则代码 | **已完成（V0.7.4）**：`templates/unity-slice` / `examples/first-slice` 新增 `Assets/Game/Resources/grid-content.json` + `grid-content.schema.json`；纯 C# `GridContent` 解析/校验并接入 `GridRun`、`GridGameApp`（`Resources.Load`，无效回退默认）；`game_content_validate` / CLI `content-validate` 校验字段、引用、楼层覆盖、容量与升级池。真实 Unity EditMode 23/23；临时改 5×5/`startHp=17` 后构建并 `-gh-smoke` 读回 `hp=17/17 exit=(4,4)`，随后恢复默认内容 |
 | P2 | 可选上下文导出（紧凑工程地图/AI 上下文包）与内容 schema 导出，保持强 AI 不被限制 | **已完成（V0.7.4）**：`game_context_export` / CLI `context-export` 输出 `.game-harness/context/project-context.json/.md`（项目/阶段门/任务、Unity inspect 摘要、grid-content 摘要、最近 job、文档与建议）；`write=false` / `--stdout` 只返回 Markdown；只读辅助、不限制强 AI 直接读写工程。内容 schema 以 `grid-content.schema.json` 随模板/示例交付，校验规则由 C#/Node 同源实现 |
-| P2 | 3D 硬表面低模补缺：评估并接入 Sculta 作为可选外部工具（GPL-3.0-or-later，不捆绑） | **已完成（V0.7.5）**：`lib/sculta.mjs`、`game_sculta_status` / `game_sculta_generate` 与 CLI `sculta`；检测原生二进制或回退固定版本 `npx -y sculta-3d@0.4.7`；校验 `--json` 水密/几何统计，输出源脚本/OBJ/PNG/诊断 JSON 到 `SourceArt/Sculta`，默认复制 OBJ 到 `Assets/Art/Sculta`。真实探针：`Crate` 24 顶点/26 面/44 三角、水密；Unity `add_object(rotation:[-90,0,0])` 成功（`job-mxyt35q0-1058`）并读回 `MeshFilter/MeshRenderer/MeshCollider`（`job-mxyt42gt-1d00`）；Node 47/47 通过 |
+| P2 | 3D 硬表面低模补缺：评估并接入 Sculta 作为可选外部工具（GPL-3.0-or-later，不捆绑） | **已完成（V0.7.5 / V0.7.6）**：`lib/sculta.mjs`、`game_sculta_status` / `game_sculta_generate` 与 CLI `sculta`；检测原生二进制或回退固定版本 `npx -y sculta-3d@0.4.7`；V0.7.6 新增 8 个 MIT 道具模板 recipe（`templates/sculta-props/`：crate/barrel/platform/door/barrier/wall_module/pipe/gear）、`recipe` 参数、`sculta recipes` CLI 与真实 3D 组装探针 `examples/probes/sculta-props`（8 个 recipe 全部 `--strict` 水密，Unity EditMode 9/9，job `job-mxytwjgq-b4b8`）；Node 48/48 通过 |
 | P3 | 第三方许可/署名检查扩展到模板与依赖清单 | 待做 |
 
 ## 5. 许可与合规清单
@@ -93,7 +93,7 @@
 - `Unity-Technologies/2d-gamedemo-robodash`：仓库 `LICENSE.md` 为 MIT（Copyright (c) 2016 Unity Technologies）；只作为仓库外验证样本，未复制其源码/场景/素材进本仓库；验证副本新增的测试夹具与 Unity 升级改写只存在于仓库外工作区。
 - 本项目代码为 MIT；文档中的仓库链接与调研摘要不改变其各自许可。
 
-## 6. Sculta 调研（V0.7.5，2026-12-22）
+## 6. Sculta 调研（V0.7.5–V0.7.6，2026-12-22）
 
 - 仓库：<https://github.com/wrong-nebula/sculta>；npm 包：`sculta-3d`（本次固定并实测 **0.4.7**）；许可证：**GPL-3.0-or-later**（强 copyleft，与本项目 MIT 不同）。
 - 定位：面向 AI 代理的纯 Rust/无头声明式 3D 多面体/B-rep 建模引擎，支持 CLI、`npx sculta-3d`（WASM/JS）、`sculta-mcp` 与 `SKILL.md`；语法示例 `box(...) | bevel(...) | cut(...) | align(z, min, 0)`，支持语义选择器、布尔/倒角/shell/细分/pipe/loft/sweep/text3d、阵列/镜像、约束对齐、clearance/section/features/lint、QEM 减面、LSCM UV、平滑法线与切线、PBR 因子；输出 OBJ/GLB/STL/3MF/STEP/SVG/PNG 与四视图 PNG。
@@ -104,5 +104,6 @@
   - Sculta 默认 Z-up、Unity Y-up；Unity 6000.7.1f1 对 OBJ `bakeAxisConversion: 0`，实测非对称 `box(1,2,3) | align(z,min,0)` 导入后局部包围盒仍为 `size=(1,2,3)`、`center=(0,0,1.5)`；因此放进 Unity 时用 `rotation: [-90,0,0]` 立起且底面落在 y=0（`align(z,min,0)` 后）。
   - 0.4.7 的 `--pivot base` 未改变实测 OBJ 包围盒（仍居中）；脚本尾部用 `align(z, min, 0)` 实测有效（Z 0..0.8）。
   - OBJ 导出只有 `v`/`f`；即使脚本含 `unwrap()` 与 `smooth()`，实测 OBJ 仍 `vt=0, vn=0`。GLB 可带 PBR/UV，但 Unity 6000.7.1f1 默认将 `.glb` 标为 `other`（需 glTFast/UnityGLTF 或经 Blender 转换）。
-  - 接入本项目的真实探针（仓库外 `game-harness-validation/sculta-integration-workspace`）：`game_sculta_status` 识别原生/npx；`game_sculta_generate` 生成 `Crate` 并复制 OBJ 到 `Assets/Art/Sculta/Crate.obj`；`game_art_inspect` 识别为模型；`game_unity_editor add_object(rotation:[-90,0,0], add_collider:true)` 成功（`job-mxyt35q0-1058`），`get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`）。
+  - 接入本项目的真实探针（仓库外 `game-harness-validation/sculta-integration-workspace`，V0.7.5）：`game_sculta_status` 识别原生/npx；`game_sculta_generate` 生成 `Crate` 并复制 OBJ 到 `Assets/Art/Sculta/Crate.obj`；`game_art_inspect` 识别为模型；`game_unity_editor add_object(rotation:[-90,0,0], add_collider:true)` 成功（`job-mxyt35q0-1058`），`get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`）。
+  - 自建道具模板与 3D 组装探针（V0.7.6，`examples/probes/sculta-props`）：8 个原创模板脚本（MIT，**不复制 Sculta 源码/示例**）全部经 `npx sculta-3d@0.4.7 --strict` 水密生成并导入 Unity；`ScultaShowcase.unity` 组装 4 块平台 + 10 个道具/模块（14 个 MeshCollider，3 个纯色材质）；`get_hierarchy` job `job-mxytxz7v-54b3`；`unity_editmode_tests` 9/9 通过（`job-mxytwjgq-b4b8`）。同时记录一项导入边界：布尔开槽旧版 `wall_module` 在 Sculta 报 316 三角、Unity 重三角化为 276 三角，改成横梁+三立柱全盒体框架后两者均为 228 三角。该探针为自建样本，不是外部工程验证，也未做 Windows 构建。
 - 许可策略：不复制 Sculta 源码/二进制/示例素材进本仓库，不添加为 npm 依赖；工具只在运行时以独立进程调用用户环境中的原生二进制或 `npx sculta-3d@0.4.7`，并自动生成许可边界说明与 `sculta-report.json`。这样可以降低被认定为再分发 GPL 软件/衍生作品的风险，**但不是法律意见或自动免责**；若修改或随安装包再分发 Sculta，需履行 GPL 义务或先做法律评估。

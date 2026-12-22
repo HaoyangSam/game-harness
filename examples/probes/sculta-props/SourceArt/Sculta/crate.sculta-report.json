@@ -1,0 +1,126 @@
+{
+  "generated_at": "2026-12-22T14:52:04.125Z",
+  "generator": "sculta",
+  "runner": {
+    "kind": "npx",
+    "label": "npx sculta-3d@0.4.7",
+    "package": "sculta-3d@0.4.7",
+    "source": "sculta-3d@0.4.7"
+  },
+  "license": "GPL-3.0-or-later",
+  "license_note": "Sculta 是外部 GPL-3.0-or-later 工具；Game Harness 只调用独立进程，未捆绑其源码或二进制。",
+  "recipe": {
+    "name": "crate",
+    "label": "封闭木箱",
+    "file": "templates/sculta-props/crate.sculta",
+    "license": "MIT"
+  },
+  "source_script": "SourceArt/Sculta/crate.sculta",
+  "outputs": {
+    "obj": "SourceArt/Sculta/crate.obj",
+    "png": "SourceArt/Sculta/crate.png",
+    "glb": null,
+    "unity_obj": "UnityProject/Assets/Art/Sculta/crate.obj"
+  },
+  "summary": {
+    "parts": [
+      {
+        "part": "crate",
+        "verts": 88,
+        "edges": 176,
+        "faces": 90,
+        "tris": 172,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "components": 1,
+        "volume": 0.7060632794277039,
+        "bbox_min": [
+          -0.4905999361255502,
+          -0.4905999361255502,
+          0
+        ],
+        "bbox_max": [
+          0.4905999361255502,
+          0.4905999361255502,
+          0.8
+        ],
+        "size": [
+          0.9811998722511004,
+          0.9811998722511004,
+          0.8
+        ]
+      }
+    ],
+    "part_count": 1,
+    "verts": 88,
+    "edges": 176,
+    "faces": 90,
+    "tris": 172,
+    "watertight": true,
+    "warnings": [
+      "line 1 ('crate'): bevel: width=0.03 clamped to 0.0235 to fit edge geometry"
+    ]
+  },
+  "warnings": [
+    "line 1 ('crate'): bevel: width=0.03 clamped to 0.0235 to fit edge geometry"
+  ],
+  "sculta": {
+    "ok": true,
+    "boolean_approximate": false,
+    "elapsed_ms": 27.16,
+    "parts": {
+      "crate": {
+        "verts": 88,
+        "edges": 176,
+        "faces": 90,
+        "tris": 172,
+        "euler": 2,
+        "genus": 0,
+        "watertight": true,
+        "consistent_winding": true,
+        "non_manifold_edges": 0,
+        "non_manifold_verts": 0,
+        "boundary_edges": 0,
+        "degenerate_faces": 0,
+        "nan_verts": 0,
+        "components": 1,
+        "signed_volume": 0.7060632794277039,
+        "volume": 0.7060632794277039,
+        "surface_area": 4.98978779977745,
+        "bbox_min": [
+          -0.4905999361255502,
+          -0.4905999361255502,
+          0
+        ],
+        "bbox_max": [
+          0.4905999361255502,
+          0.4905999361255502,
+          0.8
+        ],
+        "size": [
+          0.9811998722511004,
+          0.9811998722511004,
+          0.8
+        ],
+        "tags": {
+          "back": 1,
+          "bevel": 44,
+          "bevel_corner": 24,
+          "bottom": 1,
+          "front": 1,
+          "inner": 4,
+          "left": 1,
+          "right": 1,
+          "rim": 16,
+          "top": 1
+        }
+      }
+    },
+    "diff": "+crate (vol=0.706)",
+    "warnings": [
+      "line 1 ('crate'): bevel: width=0.03 clamped to 0.0235 to fit edge geometry"
+    ],
+    "text": "OK [27.16ms] parts=1\n- crate: V=88 F=90 WT=ok NM=0 B=0 g=0 vol=0.706 bbox=[-0.49,-0.49,0.00]..[0.49,0.49,0.80] size=[0.98,0.98,0.80]\n  tags: back(1) bevel(44) bevel_corner(24) bottom(1) front(1) inner(4) left(1) right(1)\ndiff: +crate (vol=0.706)\nWARN: line 1 ('crate'): bevel: width=0.03 clamped to 0.0235 to fit edge geometry"
+  }
+}

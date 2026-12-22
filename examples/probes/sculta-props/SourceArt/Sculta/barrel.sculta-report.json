@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-12-22T14:52:07.093Z",
+  "generator": "sculta",
+  "runner": {
+    "kind": "npx",
+    "label": "npx sculta-3d@0.4.7",
+    "package": "sculta-3d@0.4.7",
+    "source": "sculta-3d@0.4.7"
+  },
+  "license": "GPL-3.0-or-later",
+  "license_note": "Sculta 是外部 GPL-3.0-or-later 工具；Game Harness 只调用独立进程，未捆绑其源码或二进制。",
+  "recipe": {
+    "name": "barrel",
+    "label": "鼓形木桶",
+    "file": "templates/sculta-props/barrel.sculta",
+    "license": "MIT"
+  },
+  "source_script": "SourceArt/Sculta/barrel.sculta",
+  "outputs": {
+    "obj": "SourceArt/Sculta/barrel.obj",
+    "png": "SourceArt/Sculta/barrel.png",
+    "glb": null,
+    "unity_obj": "UnityProject/Assets/Art/Sculta/barrel.obj"
+  },
+  "summary": {
+    "parts": [
+      {
+        "part": "barrel",
+        "verts": 82,
+        "edges": 176,
+        "faces": 96,
+        "tris": 160,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "components": 1,
+        "volume": 0.363710498033005,
+        "bbox_min": [
+          -0.38,
+          -0.38,
+          0
+        ],
+        "bbox_max": [
+          0.38,
+          0.38,
+          0.9
+        ],
+        "size": [
+          0.76,
+          0.76,
+          0.9
+        ]
+      }
+    ],
+    "part_count": 1,
+    "verts": 82,
+    "edges": 176,
+    "faces": 96,
+    "tris": 160,
+    "watertight": true,
+    "warnings": []
+  },
+  "warnings": [],
+  "sculta": {
+    "ok": true,
+    "boolean_approximate": false,
+    "elapsed_ms": 22.16,
+    "parts": {
+      "barrel": {
+        "verts": 82,
+        "edges": 176,
+        "faces": 96,
+        "tris": 160,
+        "euler": 2,
+        "genus": 0,
+        "watertight": true,
+        "consistent_winding": true,
+        "non_manifold_edges": 0,
+        "non_manifold_verts": 0,
+        "boundary_edges": 0,
+        "degenerate_faces": 0,
+        "nan_verts": 0,
+        "components": 1,
+        "signed_volume": 0.363710498033005,
+        "volume": 0.363710498033005,
+        "surface_area": 2.671966202743071,
+        "bbox_min": [
+          -0.38,
+          -0.38,
+          0
+        ],
+        "bbox_max": [
+          0.38,
+          0.38,
+          0.9
+        ],
+        "size": [
+          0.76,
+          0.76,
+          0.9
+        ],
+        "tags": {
+          "cap": 32,
+          "profile": 64
+        }
+      }
+    },
+    "diff": "+barrel (vol=0.364)",
+    "warnings": [],
+    "text": "OK [22.16ms] parts=1\n- barrel: V=82 F=96 WT=ok NM=0 B=0 g=0 vol=0.364 bbox=[-0.38,-0.38,0.00]..[0.38,0.38,0.90] size=[0.76,0.76,0.90]\n  tags: cap(32) profile(64)\ndiff: +barrel (vol=0.364)"
+  }
+}

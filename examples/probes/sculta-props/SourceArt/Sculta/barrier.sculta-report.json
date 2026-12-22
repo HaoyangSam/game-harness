@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-12-22T14:52:16.049Z",
+  "generator": "sculta",
+  "runner": {
+    "kind": "npx",
+    "label": "npx sculta-3d@0.4.7",
+    "package": "sculta-3d@0.4.7",
+    "source": "sculta-3d@0.4.7"
+  },
+  "license": "GPL-3.0-or-later",
+  "license_note": "Sculta 是外部 GPL-3.0-or-later 工具；Game Harness 只调用独立进程，未捆绑其源码或二进制。",
+  "recipe": {
+    "name": "barrier",
+    "label": "路障",
+    "file": "templates/sculta-props/barrier.sculta",
+    "license": "MIT"
+  },
+  "source_script": "SourceArt/Sculta/barrier.sculta",
+  "outputs": {
+    "obj": "SourceArt/Sculta/barrier.obj",
+    "png": "SourceArt/Sculta/barrier.png",
+    "glb": null,
+    "unity_obj": "UnityProject/Assets/Art/Sculta/barrier.obj"
+  },
+  "summary": {
+    "parts": [
+      {
+        "part": "barrier",
+        "verts": 82,
+        "edges": 240,
+        "faces": 160,
+        "tris": 160,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "components": 1,
+        "volume": 0.12024400000000009,
+        "bbox_min": [
+          -0.8,
+          -0.275,
+          0
+        ],
+        "bbox_max": [
+          0.8,
+          0.275,
+          0.56
+        ],
+        "size": [
+          1.6,
+          0.55,
+          0.56
+        ]
+      }
+    ],
+    "part_count": 1,
+    "verts": 82,
+    "edges": 240,
+    "faces": 160,
+    "tris": 160,
+    "watertight": true,
+    "warnings": []
+  },
+  "warnings": [],
+  "sculta": {
+    "ok": true,
+    "boolean_approximate": false,
+    "elapsed_ms": 36.54,
+    "parts": {
+      "barrier": {
+        "verts": 82,
+        "edges": 240,
+        "faces": 160,
+        "tris": 160,
+        "euler": 2,
+        "genus": 0,
+        "watertight": true,
+        "consistent_winding": true,
+        "non_manifold_edges": 0,
+        "non_manifold_verts": 0,
+        "boundary_edges": 0,
+        "degenerate_faces": 0,
+        "nan_verts": 0,
+        "components": 1,
+        "signed_volume": 0.12024400000000009,
+        "volume": 0.12024400000000009,
+        "surface_area": 2.3696699574681372,
+        "bbox_min": [
+          -0.8,
+          -0.275,
+          0
+        ],
+        "bbox_max": [
+          0.8,
+          0.275,
+          0.56
+        ],
+        "size": [
+          1.6,
+          0.55,
+          0.56
+        ],
+        "tags": {
+          "back": 6,
+          "bevel": 92,
+          "bevel_corner": 24,
+          "bottom": 10,
+          "front": 6,
+          "left": 6,
+          "right": 6,
+          "top": 10
+        }
+      }
+    },
+    "diff": "+barrier (vol=0.120)",
+    "warnings": [],
+    "text": "OK [36.54ms] parts=1\n- barrier: V=82 F=160 WT=ok NM=0 B=0 g=0 vol=0.120 bbox=[-0.80,-0.28,0.00]..[0.80,0.28,0.56] size=[1.60,0.55,0.56]\n  tags: back(6) bevel(92) bevel_corner(24) bottom(10) front(6) left(6) right(6) top(10)\ndiff: +barrier (vol=0.120)"
+  }
+}

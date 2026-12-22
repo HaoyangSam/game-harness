@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-12-22T14:58:12.000Z",
+  "generator": "sculta",
+  "runner": {
+    "kind": "npx",
+    "label": "npx sculta-3d@0.4.7",
+    "package": "sculta-3d@0.4.7",
+    "source": "sculta-3d@0.4.7"
+  },
+  "license": "GPL-3.0-or-later",
+  "license_note": "Sculta 是外部 GPL-3.0-or-later 工具；Game Harness 只调用独立进程，未捆绑其源码或二进制。",
+  "recipe": {
+    "name": "wall_module",
+    "label": "开槽模块墙",
+    "file": "templates/sculta-props/wall_module.sculta",
+    "license": "MIT"
+  },
+  "source_script": "SourceArt/Sculta/wall_module.sculta",
+  "outputs": {
+    "obj": "SourceArt/Sculta/wall_module.obj",
+    "png": "SourceArt/Sculta/wall_module.png",
+    "glb": null,
+    "unity_obj": "UnityProject/Assets/Art/Sculta/wall_module.obj"
+  },
+  "summary": {
+    "parts": [
+      {
+        "part": "wall",
+        "verts": 112,
+        "edges": 342,
+        "faces": 228,
+        "tris": 228,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "components": 1,
+        "volume": 0.8772633333333343,
+        "bbox_min": [
+          -1,
+          -0.125,
+          0
+        ],
+        "bbox_max": [
+          1,
+          0.125,
+          2
+        ],
+        "size": [
+          2,
+          0.25,
+          2
+        ]
+      }
+    ],
+    "part_count": 1,
+    "verts": 112,
+    "edges": 342,
+    "faces": 228,
+    "tris": 228,
+    "watertight": true,
+    "warnings": []
+  },
+  "warnings": [],
+  "sculta": {
+    "ok": true,
+    "boolean_approximate": false,
+    "elapsed_ms": 39.96,
+    "parts": {
+      "wall": {
+        "verts": 112,
+        "edges": 342,
+        "faces": 228,
+        "tris": 228,
+        "euler": -2,
+        "genus": 2,
+        "watertight": true,
+        "consistent_winding": true,
+        "non_manifold_edges": 0,
+        "non_manifold_verts": 0,
+        "boundary_edges": 0,
+        "degenerate_faces": 0,
+        "nan_verts": 0,
+        "components": 1,
+        "signed_volume": 0.8772633333333343,
+        "volume": 0.8772633333333343,
+        "surface_area": 10.384850632849888,
+        "bbox_min": [
+          -1,
+          -0.125,
+          0
+        ],
+        "bbox_max": [
+          1,
+          0.125,
+          2
+        ],
+        "size": [
+          2,
+          0.25,
+          2
+        ],
+        "tags": {
+          "back": 10,
+          "bevel": 136,
+          "bevel_corner": 40,
+          "bottom": 6,
+          "front": 10,
+          "left": 10,
+          "right": 10,
+          "top": 6
+        }
+      }
+    },
+    "diff": "+wall (vol=0.877)",
+    "warnings": [],
+    "text": "OK [39.96ms] parts=1\n- wall: V=112 F=228 WT=ok NM=0 B=0 g=2 vol=0.877 bbox=[-1.00,-0.12,0.00]..[1.00,0.12,2.00] size=[2.00,0.25,2.00]\n  tags: back(10) bevel(136) bevel_corner(40) bottom(6) front(10) left(10) right(10) top(6)\ndiff: +wall (vol=0.877)"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "license": "MIT",
+  "testedWith": "sculta-3d@0.4.7",
+  "externalToolLicense": "GPL-3.0-or-later",
+  "note": "本目录的 Sculta-Pipe 道具脚本由 Game Harness 项目编写并采用 MIT 许可；运行时由用户环境中的 Sculta 外部程序解析。Sculta 本身为 GPL-3.0-or-later，未随本模板包分发。",
+  "recipes": {
+    "crate": {
+      "file": "crate.sculta",
+      "label": "封闭木箱",
+      "category": "container",
+      "description": "带凹陷侧板与倒角的封闭木箱，可堆叠、作掩体或掉落物；底面贴地。",
+      "tags": ["prop", "wood", "cover", "loot"],
+      "expected": { "size": [0.98, 0.98, 0.8], "tris": 172, "watertight": true },
+      "unity": { "rotation": [-90, 0, 0], "collider": "mesh", "suggested_material": "Wood" }
+    },
+    "barrel": {
+      "file": "barrel.sculta",
+      "label": "鼓形木桶",
+      "category": "container",
+      "description": "中部鼓出的低模木桶（16 边 revolve），适合场景填充、油桶或可破坏物原型。",
+      "tags": ["prop", "wood", "container"],
+      "expected": { "size": [0.76, 0.76, 0.9], "tris": 160, "watertight": true },
+      "unity": { "rotation": [-90, 0, 0], "collider": "mesh", "suggested_material": "Wood" }
+    },
+    "platform": {
+      "file": "platform.sculta",
+      "label": "方形平台",
+      "category": "environment",
+      "description": "2m 见方、0.25m 厚的倒角平台，可拼接为地板、跳跃台或关卡模块。",
+      "tags": ["level", "floor", "platform"],
+      "expected": { "size": [2.0, 2.0, 0.25], "tris": 44, "watertight": true },
+      "unity": { "rotation": [-90, 0, 0], "collider": "mesh", "suggested_material": "Stone" }
+    },
+    "door": {
+      "file": "door.sculta",
+      "label": "带窗门板",
+      "category": "architecture",
+      "description": "1×2m 门板，带贯穿窗洞和圆柱门把手；适合作为交互门或墙上的装饰模块。",
+      "tags": ["prop", "architecture", "interactive"],
+      "expected": { "size": [1.0, 0.21, 2.0], "tris": 108, "watertight": true },
+      "unity": { "rotation": [-90, 0, 0], "collider": "mesh", "suggested_material": "Wood" }
+    },
+    "barrier": {
+      "file": "barrier.sculta",
+      "label": "路障",
+      "category": "barricade",
+      "description": "横梁加双脚的低矮路障，剪影清晰，可作掩体、赛道障碍或街区陈设。",
+      "tags": ["prop", "barricade", "cover"],
+      "expected": { "size": [1.6, 0.55, 0.56], "tris": 160, "watertight": true },
+      "unity": { "rotation": [-90, 0, 0], "collider": "mesh", "suggested_material": "Metal" }
+    },
+    "wall_module": {
+      "file": "wall_module.sculta",
+      "label": "开槽模块墙",
+      "category": "modular",
+      "description": "2×2m、厚 0.25m 的框架式墙模块，由上下横梁与三根立柱合成，留两条竖向镂空槽，适合走廊、掩体或外立面。",
+      "tags": ["level", "modular", "wall"],
+      "expected": { "size": [2.0, 0.25, 2.0], "tris": 228, "watertight": true },
+      "unity": { "rotation": [-90, 0, 0], "collider": "mesh", "suggested_material": "Stone" }
+    },
+    "pipe": {
+      "file": "pipe.sculta",
+      "label": "中空管道",
+      "category": "modular",
+      "description": "外径 0.56m、内径 0.40m、长 0.8m 的中空管道，上下口倒角；可拼接为管线或通道。",
+      "tags": ["prop", "pipe", "industrial"],
+      "expected": { "size": [0.56, 0.56, 0.8], "tris": 224, "watertight": true },
+      "unity": { "rotation": [-90, 0, 0], "collider": "mesh", "suggested_material": "Metal" }
+    },
+    "gear": {
+      "file": "gear.sculta",
+      "label": "12 齿齿轮",
+      "category": "mechanical",
+      "description": "12 齿、外径约 0.84m、厚 0.18m、中心孔直径 0.16m 的齿轮，可作机关或机械场景件。",
+      "tags": ["prop", "mechanical", "gear"],
+      "expected": { "size": [0.84, 0.84, 0.18], "tris": 704, "watertight": true },
+      "unity": { "rotation": [-90, 0, 0], "collider": "mesh", "suggested_material": "Metal" }
+    }
+  }
+}

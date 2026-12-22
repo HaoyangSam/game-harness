@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.5 更新）
+# Game Harness 项目方案（V0.7.6 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 47/47 通过（V0.7.5，在 V0.7.4 的 44 项上新增 Sculta 可选适配器检测/npx 固定版本、生成管线/失败清理与 CLI 3 项）；`npm run check` 通过。
+- 单元测试 48/48 通过（V0.7.6，在 V0.7.5 的 47 项上新增 Sculta 内置道具配方清单/校验/工具/CLI 测试 1 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -176,6 +176,15 @@
 - [x] 不捆绑/不复制 GPL 代码或二进制，不加入 npm 依赖；许可边界与推荐下载方式写入 README、`docs/ART_PIPELINE.md` 路线 E、`docs/OPEN_SOURCE_REFERENCES.md`
 - [x] Node 47/47 通过；仓库外真实探针跑通 `sculta status → sculta Crate → art-inspect → Unity add_object`（`job-mxyt35q0-1058`）→ `get_hierarchy`（`job-mxyt42gt-1d00`）
 - [x] 版本号 0.7.5（未打 release 包）
+
+### V0.7.6 — Sculta 道具模板包与 3D 组装探针（已完成）
+
+- [x] `templates/sculta-props/`：8 个原创 MIT Sculta-Pipe 模板脚本（crate / barrel / platform / door / barrier / wall_module / pipe / gear）+ `recipes.json` 清单 + `README.md`；全部经真实 `sculta-3d@0.4.7 --strict` 水密校验
+- [x] `game_sculta_generate` 支持 `recipe`（与 `script`、`script_path` 互斥；仅传 recipe 时输出名默认取 recipe 名）；报告记录 recipe 名称/模板文件/MIT 许可；`game_sculta_status` 列出 recipe；CLI 新增 `sculta recipes` 与 `sculta [name] --recipe <name>`
+- [x] 真实探针 `examples/probes/sculta-props`：8 个 recipe 通过工具真实生成并导入 Unity；`ScultaShowcase.unity` 组装 4 平台 + 10 道具/模块对象（`ScultaAssembly/PlatformDeck` 层级，14 个 `MeshCollider`，3 个纯色材质）；`get_hierarchy` job `job-mxytxz7v-54b3`；EditMode 测试 job `job-mxytwjgq-b4b8` **9/9 通过**（含 8 个 OBJ 的 Unity 导入尺寸/三角数与场景层级/碰撞/叠放/贴地断言）；`art-inspect` 识别 8 模型；`inspect` 错误 0/提醒 0
+- [x] 修正 `wall_module` 拓扑：旧版布尔开槽 n 边形在 Unity 重三角化为 276 三角（Sculta 316，首轮 job `job-mxytusk2-b110` 8/9）；改为上下横梁+三立柱框架脚本后 Sculta/Unity 均 228 三角
+- [x] Node 48/48 通过；更新 README、ART_PIPELINE、OPEN_SOURCE_REFERENCES、CROSS_PROJECT_VALIDATION、PLAN、NOTICE；版本号 0.7.6（未打 release 包）
+- [ ] 后续（未开始）：更多道具/有机或贴图路线、外部第三方工程或完整游戏场景验证；不把本次自建探针称作跨项目验证
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

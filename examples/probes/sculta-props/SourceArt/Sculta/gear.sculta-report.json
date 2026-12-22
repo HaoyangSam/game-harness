@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-12-22T14:52:24.894Z",
+  "generator": "sculta",
+  "runner": {
+    "kind": "npx",
+    "label": "npx sculta-3d@0.4.7",
+    "package": "sculta-3d@0.4.7",
+    "source": "sculta-3d@0.4.7"
+  },
+  "license": "GPL-3.0-or-later",
+  "license_note": "Sculta 是外部 GPL-3.0-or-later 工具；Game Harness 只调用独立进程，未捆绑其源码或二进制。",
+  "recipe": {
+    "name": "gear",
+    "label": "12 齿齿轮",
+    "file": "templates/sculta-props/gear.sculta",
+    "license": "MIT"
+  },
+  "source_script": "SourceArt/Sculta/gear.sculta",
+  "outputs": {
+    "obj": "SourceArt/Sculta/gear.obj",
+    "png": "SourceArt/Sculta/gear.png",
+    "glb": null,
+    "unity_obj": "UnityProject/Assets/Art/Sculta/gear.obj"
+  },
+  "summary": {
+    "parts": [
+      {
+        "part": "gear",
+        "verts": 352,
+        "edges": 880,
+        "faces": 528,
+        "tris": 704,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "components": 1,
+        "volume": 0.06552963627614229,
+        "bbox_min": [
+          -0.42,
+          -0.42,
+          0
+        ],
+        "bbox_max": [
+          0.42,
+          0.42,
+          0.18
+        ],
+        "size": [
+          0.84,
+          0.84,
+          0.18
+        ]
+      }
+    ],
+    "part_count": 1,
+    "verts": 352,
+    "edges": 880,
+    "faces": 528,
+    "tris": 704,
+    "watertight": true,
+    "warnings": []
+  },
+  "warnings": [],
+  "sculta": {
+    "ok": true,
+    "boolean_approximate": false,
+    "elapsed_ms": 28.78,
+    "parts": {
+      "gear": {
+        "verts": 352,
+        "edges": 880,
+        "faces": 528,
+        "tris": 704,
+        "euler": 0,
+        "genus": 1,
+        "watertight": true,
+        "consistent_winding": true,
+        "non_manifold_edges": 0,
+        "non_manifold_verts": 0,
+        "boundary_edges": 0,
+        "degenerate_faces": 0,
+        "nan_verts": 0,
+        "components": 1,
+        "signed_volume": 0.06552963627614229,
+        "volume": 0.06552963627614229,
+        "surface_area": 1.6646453214128987,
+        "bbox_min": [
+          -0.42,
+          -0.42,
+          0
+        ],
+        "bbox_max": [
+          0.42,
+          0.42,
+          0.18
+        ],
+        "size": [
+          0.84,
+          0.84,
+          0.18
+        ],
+        "tags": {
+          "bottom": 176,
+          "hole": 32,
+          "side": 144,
+          "top": 176
+        }
+      }
+    },
+    "diff": "+gear (vol=0.066)",
+    "warnings": [],
+    "text": "OK [28.78ms] parts=1\n- gear: V=352 F=528 WT=ok NM=0 B=0 g=1 vol=0.066 bbox=[-0.42,-0.42,0.00]..[0.42,0.42,0.18] size=[0.84,0.84,0.18]\n  tags: bottom(176) hole(32) side(144) top(176)\ndiff: +gear (vol=0.066)"
+  }
+}

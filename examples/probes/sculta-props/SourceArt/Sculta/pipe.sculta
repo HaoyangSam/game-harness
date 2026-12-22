@@ -1,0 +1,1 @@
+pipe = pipe(0.28, 0.20, 0.8, segs=16) | bevel(top_rim, 0.02, segs=1) | bevel(bottom_rim, 0.02, segs=1) | align(z, min, 0)

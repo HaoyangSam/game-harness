@@ -1,4 +1,4 @@
-# 3D 美术与资源管线（V0.7.5）
+# 3D 美术与资源管线（V0.7.6）
 
 > 目标：美术资源不足时也能把 3D 游戏做出来，并且不锁死路线。工具提供“检查 + 程序化低模 + 可选脚本建模 + 导入队列”，用户可随时换成自己的模型或 CC0 素材。
 
@@ -10,7 +10,7 @@
 | B. 用户导入 | 有自己模型或买/下载的素材 | 把 FBX/GLB 先放 `ArtIncoming/` → `game_art_inspect` 检查 → 移入 `Assets/Art/` → 记录许可 | `game_art_inspect` + `game_unity_editor(assign_material / create_prefab)` |
 | C. 免费 CC0 素材包 | 需要一定完成度但预算为零 | 选风格统一的 CC0 包（Kenney / Quaternius / Poly Pizza / Poly Haven / ambientCG），先核验每个资产的许可 | `game_art_inspect` 检查尺寸；`docs/assets/ASSETS.md` 记账 |
 | D. 脚本/AI 辅助建模 | 需要定制且愿意装工具 | Blender Python 脚本生成/整理模型并导出 FBX/GLB；或人工在 Blender 做 | 先安装 Blender（需要用户操作），导出后走路线 B |
-| E. Sculta 硬表面低模（可选外部工具） | 没有 Blender/素材，但需要参数化箱体/齿轮/管道/建筑模块等精确硬表面低模 | `game_sculta_generate` 调用用户环境中的 Sculta（优先原生二进制，否则 npx 按需运行固定版本 `sculta-3d@0.4.7`），生成 OBJ/PNG/源脚本并复制 OBJ 到 `Assets/Art/Sculta/` → `add_object` | `game_sculta_status` + `game_sculta_generate`；不捆绑、不分发 Sculta |
+| E. Sculta 硬表面低模（可选外部工具） | 没有 Blender/素材，但需要参数化箱体/齿轮/管道/建筑模块等精确硬表面低模 | 优先用 `game_sculta_generate(recipe=...)` 的 8 个内置模板，或传自定义 `.sculta` 脚本；调用用户环境中的 Sculta（原生二进制优先，否则 npx 固定版本 `sculta-3d@0.4.7`），生成 OBJ/PNG/源脚本并复制 OBJ 到 `Assets/Art/Sculta/` → `add_object` | `game_sculta_status` + `game_sculta_generate`；模板脚本 MIT、Sculta 不捆绑 |
 
 > 路线 A 不依赖 Blender、不依赖网络、不需要任何第三方素材许可，适合先把玩法和关卡做扎实；路线 C/D/E 负责在特定缺口补道具/占位，其中 E 只做硬表面低模，不覆盖角色/绑定/动画/贴图绘制。升级到可发布美术仍需要 Blender、外部导入或 CC0 素材。
 
@@ -88,6 +88,25 @@ node bin/game-harness.mjs editor add_object --json '{"scene_path":"Assets/Art/Sh
 
 Sculta（`wrong-nebula/sculta`，npm 包 `sculta-3d`）是面向 AI 代理的声明式 3D 硬表面/B-rep 建模工具：`box | bevel | shell | cut | ...`、语义选择器（`top`/`sides`/`vertical` 等）、布尔/倒角/细分/阵列/UV/减面，输出 OBJ/GLB/STL/STEP、四视图 PNG 与 SVG。适合在本机没有 Blender、没有外部素材时，补参数化箱体、齿轮、管道、台阶、建筑模块等精确低模；**不做有机雕刻、角色绑定、动画、着色器节点或贴图绘制**。
 
+### 内置道具模板包（V0.7.6）
+
+`templates/sculta-props/` 收录 8 个本项目原创的 Sculta-Pipe 脚本（**MIT** 许可）和 `recipes.json` 清单；均为米、Z-up、末尾 `align(z, min, 0)` 贴地。可用 `game_sculta_generate({ recipe: "crate" })`（`name` 可省略，默认取 recipe 名）或 CLI `sculta [name] --recipe <name>` 直接生成：
+
+| recipe | 模板文件 | 实测尺寸（m） | 三角 | 说明 |
+| --- | --- | --- | --- | --- |
+| `crate` | `crate.sculta` | 0.98 × 0.98 × 0.8 | 172 | 带凹陷侧板的封闭木箱 |
+| `barrel` | `barrel.sculta` | 0.76 × 0.76 × 0.9 | 160 | 16 边 revolve 鼓形木桶 |
+| `platform` | `platform.sculta` | 2.0 × 2.0 × 0.25 | 44 | 倒角方形平台/地板模块 |
+| `door` | `door.sculta` | 1.0 × 0.21 × 2.0 | 108 | 带窗洞与把手的门板（门体厚 0.12m） |
+| `barrier` | `barrier.sculta` | 1.6 × 0.55 × 0.56 | 160 | 横梁 + 双脚路障 |
+| `wall_module` | `wall_module.sculta` | 2.0 × 0.25 × 2.0 | 228 | 上下横梁 + 三立柱的框架墙，两条竖向镂空槽 |
+| `pipe` | `pipe.sculta` | 0.56 × 0.56 × 0.8 | 224 | 外径 0.56 / 内径 0.40 中空管道 |
+| `gear` | `gear.sculta` | 0.84 × 0.84 × 0.18 | 704 | 12 齿、中心孔直径 0.16m 齿轮 |
+
+- 以上 8 个 recipe 均经 `npx -y sculta-3d@0.4.7 eval --strict --json` 实测水密；`recipes.json` 的 `expected` 记录尺寸、三角数和 `watertight`。
+- `recipe` 与 `script`、`script_path` 三选一；生成的 `SourceArt/Sculta/<name>.sculta` 可继续人工修改后再传 `script_path`。清单入口：`node bin/game-harness.mjs sculta recipes` 或 `templates/sculta-props/README.md`。
+- **Unity 实测边界**：导入 OBJ 的包围盒（Unity 局部轴仍为 Sculta 的 X/Y/Z）与 `expected.size` 一致；`add_object` 统一 `rotation:[-90,0,0]` 后 Z-up 立成 Y-up 且底面落 y=0。复合/布尔开槽脚本可能产生 n 边形，Unity 重三角化后的三角数可能与 Sculta 的 `tris` 统计不同（旧版布尔开槽 `wall_module` 316→276）；模板包把 `wall_module` 改为横梁+立柱全盒体组合后 Sculta 与 Unity 均为 228 三角，探针测试逐项校验。
+
 ### 许可边界（重要）
 
 - Sculta 是 **GPL-3.0-or-later**；Game Harness 是 MIT。本项目**不打包、不复制、不修改、不静态/动态链接** Sculta 源码或二进制，不把 `sculta-3d` 写入 `package.json` 依赖；只把用户环境中的 Sculta 或 `npx -y sculta-3d@0.4.7` 当作**独立进程**调用，并把生成的文件写入用户工作区。
@@ -102,13 +121,18 @@ Sculta（`wrong-nebula/sculta`，npm 包 `sculta-3d`）是面向 AI 代理的声
 ### 工具用法与产物
 
 ```powershell
-# 检查可选工具状态（不安装）
+# 检查可选工具状态（不安装）并列出 8 个内置 recipe
 node bin/game-harness.mjs sculta status --workspace <workspace> --check-version
+node bin/game-harness.mjs sculta recipes
 
-# 生成硬表面低模：源脚本 + OBJ + 预览 PNG + 诊断 JSON 写入 SourceArt/Sculta/
+# 用内置道具模板生成（省略 name 时默认取 recipe 名）
+node bin/game-harness.mjs sculta --recipe crate --workspace <workspace>
+node bin/game-harness.mjs sculta Crate --recipe crate --workspace <workspace>
+# 或用自定义脚本生成；源脚本 + OBJ + 预览 PNG + 诊断 JSON 写入 SourceArt/Sculta/
 # 同时复制 OBJ 到 UnityProject/Assets/Art/Sculta/（默认；--no-import 可关闭）
 node bin/game-harness.mjs sculta Crate --workspace <workspace> --script-file crate.sculta
 # 或直接调用工具：
+# game_sculta_generate({ recipe: "crate", name: "Crate" })
 # game_sculta_generate({ name: "Crate", script: "crate = box(1,1,0.8) | bevel(all,0.06) | flat() | align(z,min,0)" })
 ```
 
@@ -138,3 +162,4 @@ node bin/game-harness.mjs sculta Crate --workspace <workspace> --script-file cra
 - `game_unity_editor(add_object, mesh_path, add_collider)`：网格实例化进场景。
 - `examples/probes/art-pipeline`：6 种形状全部真实验证，7 个对象入场景并读回 `MeshFilter/MeshRenderer/MeshCollider`；EditMode 7/7、Windows 构建、`-rb-smoke` 通过。
 - Sculta 集成探针（仓库外 `game-harness-validation/sculta-integration-workspace`，2026-12-22）：`game_sculta_status` 识别 `npx sculta-3d@0.4.7`；`game_sculta_generate` 生成 `Crate`（24 顶点/26 面/44 三角，水密）、`art-inspect` 识别 `Assets/Art/Sculta/Crate.obj`；Unity `add_object(rotation:[-90,0,0], add_collider:true)` 成功（`job-mxyt35q0-1058`），`get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`）。
+- **Sculta 道具模板与 3D 组装探针（V0.7.6，`examples/probes/sculta-props`）**：8 个内置 recipe 经 `npx sculta-3d@0.4.7 --strict` 真实生成（全部水密，统计与 `recipes.json` 一致）并复制到 `UnityProject/Assets/Art/Sculta/`；`art-inspect` 识别 8 个模型与 4 个材质；`inspect` 错误 0/提醒 0；`Assets/Art/ScultaShowcase.unity` 在 `ScultaAssembly/PlatformDeck` 下组装 4 块平台 + 10 个道具/模块对象（14 个网格对象均带 MeshRenderer/纯色材质/MeshCollider，含叠放木箱与横放管道），`get_hierarchy` job `job-mxytxz7v-54b3`；`unity_editmode_tests` job `job-mxytwjgq-b4b8` **9/9 通过**（7 项 RollBall + 2 项 `ScultaPropTests`：逐项断言 8 个 OBJ 在 Unity 中的导入尺寸/三角数，以及场景 14 个 MeshCollider、材质、层级、叠放间距 0.8m、横放管道底面贴平台顶面 y=0.25m）。这是自建样本验证，不是第三方外部工程验证；探针未做 Windows 构建，OBJ 仍只适合纯色低模原型，详见 `examples/probes/sculta-props/README.md`。

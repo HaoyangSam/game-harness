@@ -1,0 +1,1 @@
+barrier = box(1.6, 0.16, 0.28) | bevel(all, 0.03, segs=1) | align(z, min, 0.28) | add(box(0.18, 0.55, 0.28) | bevel(all, 0.03, segs=1) | align(z, min, 0), at=(-0.55, 0, 0)) | add(box(0.18, 0.55, 0.28) | bevel(all, 0.03, segs=1) | align(z, min, 0), at=(0.55, 0, 0)) | align(z, min, 0)

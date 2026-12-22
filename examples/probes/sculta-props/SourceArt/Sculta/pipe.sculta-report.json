@@ -1,0 +1,120 @@
+{
+  "generated_at": "2026-12-22T14:52:21.956Z",
+  "generator": "sculta",
+  "runner": {
+    "kind": "npx",
+    "label": "npx sculta-3d@0.4.7",
+    "package": "sculta-3d@0.4.7",
+    "source": "sculta-3d@0.4.7"
+  },
+  "license": "GPL-3.0-or-later",
+  "license_note": "Sculta 是外部 GPL-3.0-or-later 工具；Game Harness 只调用独立进程，未捆绑其源码或二进制。",
+  "recipe": {
+    "name": "pipe",
+    "label": "中空管道",
+    "file": "templates/sculta-props/pipe.sculta",
+    "license": "MIT"
+  },
+  "source_script": "SourceArt/Sculta/pipe.sculta",
+  "outputs": {
+    "obj": "SourceArt/Sculta/pipe.obj",
+    "png": "SourceArt/Sculta/pipe.png",
+    "glb": null,
+    "unity_obj": "UnityProject/Assets/Art/Sculta/pipe.obj"
+  },
+  "summary": {
+    "parts": [
+      {
+        "part": "pipe",
+        "verts": 112,
+        "edges": 256,
+        "faces": 144,
+        "tris": 224,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "components": 1,
+        "volume": 0.09317915930980708,
+        "bbox_min": [
+          -0.28,
+          -0.28,
+          0
+        ],
+        "bbox_max": [
+          0.28,
+          0.28,
+          0.8
+        ],
+        "size": [
+          0.56,
+          0.56,
+          0.8
+        ]
+      }
+    ],
+    "part_count": 1,
+    "verts": 112,
+    "edges": 256,
+    "faces": 144,
+    "tris": 224,
+    "watertight": true,
+    "warnings": [
+      "line 1 ('pipe'): bevel: width=0.02 clamped to 0.0188 to fit edge geometry"
+    ]
+  },
+  "warnings": [
+    "line 1 ('pipe'): bevel: width=0.02 clamped to 0.0188 to fit edge geometry"
+  ],
+  "sculta": {
+    "ok": true,
+    "boolean_approximate": false,
+    "elapsed_ms": 31.3,
+    "parts": {
+      "pipe": {
+        "verts": 112,
+        "edges": 256,
+        "faces": 144,
+        "tris": 224,
+        "euler": 0,
+        "genus": 1,
+        "watertight": true,
+        "consistent_winding": true,
+        "non_manifold_edges": 0,
+        "non_manifold_verts": 0,
+        "boundary_edges": 0,
+        "degenerate_faces": 0,
+        "nan_verts": 0,
+        "components": 1,
+        "signed_volume": 0.09317915930980708,
+        "volume": 0.09317915930980708,
+        "surface_area": 2.57843164990248,
+        "bbox_min": [
+          -0.28,
+          -0.28,
+          0
+        ],
+        "bbox_max": [
+          0.28,
+          0.28,
+          0.8
+        ],
+        "size": [
+          0.56,
+          0.56,
+          0.8
+        ],
+        "tags": {
+          "bevel": 48,
+          "bottom": 32,
+          "side": 32,
+          "top": 32
+        }
+      }
+    },
+    "diff": "+pipe (vol=0.093)",
+    "warnings": [
+      "line 1 ('pipe'): bevel: width=0.02 clamped to 0.0188 to fit edge geometry"
+    ],
+    "text": "OK [31.30ms] parts=1\n- pipe: V=112 F=144 WT=ok NM=0 B=0 g=1 vol=0.093 bbox=[-0.28,-0.28,0.00]..[0.28,0.28,0.80] size=[0.56,0.56,0.80]\n  tags: bevel(48) bottom(32) side(32) top(32)\ndiff: +pipe (vol=0.093)\nWARN: line 1 ('pipe'): bevel: width=0.02 clamped to 0.0188 to fit edge geometry"
+  }
+}

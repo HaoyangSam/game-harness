@@ -10,17 +10,18 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.7.5 可选 Sculta 硬表面低模工具（2026-12-22）
+## 当前状态：V0.7.6 Sculta 道具模板包与 3D 组装验证（2026-12-22）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试 | **47/47 通过**（`npm test`）；`npm run check` 通过（含 `lib/sculta.mjs`） |
+| 单元测试 | **48/48 通过**（`npm test`）；`npm run check` 通过（含 `lib/sculta.mjs`） |
 | 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
 | DSH 插件 | 已完成；注册 **27** 个 `game_*` 工具 |
 | V0.7.5 Sculta 可选适配 | `game_sculta_status` / `game_sculta_generate` 与 CLI `sculta`：检测用户原生 `sculta` 或回退 `npx -y sculta-3d@0.4.7`（固定版本，独立进程）；不把 GPL-3.0-or-later 的 Sculta 源码/二进制加入本仓库或依赖。生成校验后的 OBJ/预览 PNG/源脚本/诊断 JSON 到 `SourceArt/Sculta/`，默认复制 OBJ 到 `UnityProject/Assets/Art/Sculta/`。真实探针：`Crate`（24 顶点/26 面/44 三角，水密），`art-inspect` 识别模型；Unity 6000.7.1f1 `add_object(rotation:[-90,0,0], add_collider:true)` 成功（`job-mxyt35q0-1058`），`get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`） |
+| V0.7.6 Sculta 道具模板包与 3D 组装探针 | `templates/sculta-props/` 内置 8 个 MIT 模板脚本 + `recipes.json`：crate / barrel / platform / door / barrier / wall_module / pipe / gear；`game_sculta_generate` 支持 `recipe`（与 `script`/`script_path` 三选一，省略 `name` 默认取 recipe 名），CLI 支持 `sculta recipes` 与 `sculta [name] --recipe <name>`。真实探针 `examples/probes/sculta-props`：8 个 recipe 经 `npx sculta-3d@0.4.7 --strict` 全部水密生成并导入 Unity；`ScultaShowcase.unity` 组装 4 块平台 + 10 个道具/模块（`ScultaAssembly` 层级，14 个 `MeshCollider`，3 个纯色材质；`get_hierarchy` job `job-mxytxz7v-54b3`）；`unity_editmode_tests` **9/9 通过**（`job-mxytwjgq-b4b8`，含 8 个 OBJ 导入尺寸/三角数与场景组装断言）；`art-inspect` 识别 8 个模型，`inspect` 错误 0 提醒 0 |
 | V0.7.4 内容数据化与 schema | GridRun 模板/示例新增 `Assets/Game/Resources/grid-content.json` + `grid-content.schema.json` 与纯 C# `GridContent`（无 UnityEngine 依赖）：棋盘、规则、敌人、楼层生成表、升级池均可改数据，`GridRun` 新增 `GridContent` 构造重载并保留原默认构造；`GridGameApp` 通过 `Resources.Load<TextAsset>("grid-content")` 读取，缺失/无效时回退内置默认内容并日志提示；`game_content_validate` / `content-validate` 校验字段、范围、敌人引用、1..maxFloor 楼层覆盖、每层容量与升级数量（校验失败 CLI 退出 1） |
 | V0.7.4 可选上下文导出 | `game_context_export` / `context-export` 生成 `.game-harness/context/project-context.json` 与 `.md`（项目/阶段门/任务、Unity inspect 摘要、grid-content 摘要、最近 job、文档与下一步建议）；`write=false` / `--stdout` 只输出 Markdown；只读采集，不限制强 AI 直接读写工程 |
 | V0.7.2 APK 参考清点 | `lib/apk.mjs` 零依赖只读读取 APK：AndroidManifest 包名/版本/SDK/权限/启动 Activity、引擎指纹（Unity IL2CPP/Mono、Cocos2d-x、Flutter、React Native、Unreal、Godot）、Unity 版本与 `global-metadata.dat` 元数据版本、`ScriptingAssemblies.json` 程序集名称、ABI/原生库/资源体积；3 个用户提供的真实 APK 在仓库外验证（1 个 Cocos2d-x C++、2 个 Unity IL2CPP 2022.3.62 + metadata v31），不反编译、不脱壳、不提取资源/代码 |
@@ -47,8 +48,8 @@
 | `game_unity_editor` | 受控的编辑器桥（10 动作）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，通过 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；首次调用自动把 `HarnessBridge.cs` 补进工程；不驱动 GUI、不手改场景 YAML |
 | `game_unity_diagnose` | 解析 job 日志与本任务隔离的 `test-results/editmode-<jobId>.xml`：编译错误文件/行号/错误码、失败测试消息与堆栈、通过/失败/跳过统计、构建失败与成功标记；缺 XML 或 `tests === null` 输出“未验证/失败”及原因 | 不再读取共享 `editmode.xml`，也不再用 mtime 兜底；`ok` 需要 job passed、exit=0、日志非空、无编译/通用错误，测试任务还需 XML 全部通过 |
 | `game_art_inspect` | 统计模型/程序化网格/贴图/材质/音频/动画，读取 PNG/JPEG 尺寸与部分 `.meta` 参数，检查 `ArtIncoming/` 导入队列与素材台账，给出五条美术路线（含可选 Sculta） | 只读；不修改工程；`.blend` 仅提醒导出 FBX/GLB |
-| `game_sculta_status` | 检查可选 Sculta 是否可用：原生 `sculta` 二进制（`SCULTA_BIN`/PATH）优先，否则提示使用 Node 自带 npx 按需运行固定版本 `sculta-3d@0.4.7`；可 `check_version` | 不自动安装、不捆绑、不复制 GPL-3.0-or-later 工具源码或二进制；仅说明推荐下载与许可边界 |
-| `game_sculta_generate` | 调用独立进程 Sculta，按 `.sculta` 脚本生成硬表面低模：校验 `--json` 水密/几何统计，写源脚本/OBJ/预览 PNG/诊断 JSON 到 `SourceArt/Sculta/`，默认复制 OBJ 到 `UnityProject/Assets/Art/Sculta/`（可 `include_glb`） | OBJ 无 UV/法线，适合纯色低模；默认 Z-up，`align(z,min,0)` 贴地，Unity `add_object` 用 `rotation:[-90,0,0]`；不替代 Blender/有机建模 |
+| `game_sculta_status` | 检查可选 Sculta 是否可用：原生 `sculta` 二进制（`SCULTA_BIN`/PATH）优先，否则提示使用 Node 自带 npx 按需运行固定版本 `sculta-3d@0.4.7`；可 `check_version`，并列出内置道具 recipe | 不自动安装、不捆绑、不复制 GPL-3.0-or-later 工具源码或二进制；仅说明推荐下载与许可边界 |
+| `game_sculta_generate` | 调用独立进程 Sculta，支持内置 `recipe`（`crate/barrel/platform/door/barrier/wall_module/pipe/gear`，模板脚本 MIT）或 `script`/`script_path` 生成硬表面低模：校验 `--json` 水密/几何统计，写源脚本/OBJ/预览 PNG/诊断 JSON 到 `SourceArt/Sculta/`，默认复制 OBJ 到 `UnityProject/Assets/Art/Sculta/`（可 `include_glb`） | OBJ 无 UV/法线，适合纯色低模；默认 Z-up，`align(z,min,0)` 贴地，Unity `add_object` 用 `rotation:[-90,0,0]`；不替代 Blender/有机建模 |
 | `game_reference_study` | **REA 参考拆解**：识别 Unity 源码工程 / Unity Mono 构建 / JS 应用 / `.apk`，生成 `REFERENCE_STUDY.md`、`study.json`（Mono 构建另含原始 REA 证据）；强制 `authorized: true` | 只分析有权分析的参考对象；不复制源码/素材；Windows IL2CPP 构建只清点不脱壳；APK 只读清点清单/引擎/程序集名称/资源体积，不反编译、不脱壳、不提取资源；不提供破解/去 DRM/绕过付费/广告/授权 |
 
 说明与边界：
@@ -60,6 +61,15 @@
 - 运行模式策略：`project.json` 记录 `mode_policy: "user_only"`；`game_project_update` 不暴露 `mode`，代理调用会被 `MODE_USER_ONLY` 拒绝；只有用户终端 `game-harness mode guided|free` 能切换。
 - 后台任务：启动时先原子抢锁（Unity 锁键为 `unity:<abs project path>`），同一工程已有活跃任务时抛 `JOB_LOCKED`；每个 job 由独立监管进程写状态，含 `pid`/`timeout_ms`/`test_results_path`/`tests` 快照；超时标 `timed_out`，取消标 `cancelled`，都会终止进程树并释放锁。CLI 启动任务后立即返回，不会因后台子进程阻塞。
 - 构建脚本自举：`unity_build_windows` 缺少 `GameHarness.EditorTools.BuildGame.BuildWindows` 时，会自动安装通用 `Assets/GameHarness/Editor/BuildGame.cs`；已有同名类但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`。场景选择优先 `EditorBuildSettings` 中启用且存在的场景，否则按路径使用 `Assets` 下全部场景，都没有才创建占位场景；默认输出 `Builds/Windows/GameHarness.exe`（`GAME_HARNESS_BUILD_DIR` 可覆盖目录）。
+
+## V0.7.6：Sculta 硬表面道具模板包与 3D 组装探针
+
+- **内置模板包**：`templates/sculta-props/` 提供 8 个由本项目编写的 MIT 模板脚本与 `recipes.json` 清单（`crate`、`barrel`、`platform`、`door`、`barrier`、`wall_module`、`pipe`、`gear`），每个脚本统一 Z-up、米、`align(z, min, 0)` 贴地；详细尺寸/用法见 `templates/sculta-props/README.md`。模板脚本是原创 Sculta-Pipe 表达式，未复制 Sculta 源码或示例。
+- **工具与 CLI**：`game_sculta_generate` 新增 `recipe` 参数（与 `script`、`script_path` 互斥）；仅传 `recipe` 时输出名默认取 recipe 名，报告记录 `recipe` 名称/模板文件/MIT 许可。`game_sculta_status` 列出可用 recipe；CLI 新增 `sculta recipes` 与 `sculta [name] --recipe <name>`。
+- **真实探针** `examples/probes/sculta-props`：用 `npx -y sculta-3d@0.4.7 --strict` 真实生成 8 个道具（全部水密，统计与 `recipes.json` 的 `expected` 一致），导入 `UnityProject/Assets/Art/Sculta/`；在 `Assets/Art/ScultaShowcase.unity` 组装 4 块平台 + 墙×2、门、木箱×2（叠放）、木桶、路障、齿轮、管道立放/横放，共 14 个网格对象，全部带 `MeshRenderer`、纯色材质（Wood/Stone/Metal）与 `MeshCollider`，挂在 `ScultaAssembly/PlatformDeck` 层级下。
+- **证据**：`get_hierarchy` job `job-mxytxz7v-54b3`（18 对象/14 网格对象均含 MeshCollider）；`unity_editmode_tests` job `job-mxytwjgq-b4b8` **9/9 通过**（RollBall 原有 7 项 + `ScultaPropTests` 2 项：8 个 OBJ 的 Unity 导入包围盒尺寸与三角数、场景 14 个 MeshCollider/材质/层级/叠放间距 0.8m/横放管道贴地）；`art-inspect` 识别 8 个模型与 4 个材质；`inspect` 错误 0、提醒 0。
+- **首轮修正**：旧版 `wall_module` 用布尔开槽产生 n 边形，Sculta 报告 316 三角而 Unity 重三角化为 276 三角（首轮 job `job-mxytusk2-b110` 8/9）；改为上下横梁 + 三立柱的框架脚本后，Sculta/Unity 均为 228 三角，复跑 9/9 通过。
+- **边界**：这是**自建样本验证**，不是外部第三方工程或完整游戏验证；未做 Windows 打包，也不把 8 个探针 OBJ 当作成品美术。OBJ 仍无 UV/法线，只适合纯色低模原型；Sculta 仍是 GPL-3.0-or-later 外部独立进程，模板包 MIT 不代表 Sculta 被并入本项目。
 
 ## V0.7.5：可选 Sculta 硬表面低模工具
 
@@ -137,8 +147,10 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | `editor <action> --json '<args>'` | 运行 Unity Editor 桥动作并返回结构化结果（含 `create_procedural_mesh`） |
 | `diagnose [jobId]` | 结构化诊断最近或指定 job 的编译/测试/构建错误；缺本任务 XML 标未验证 |
 | `art-inspect [--incoming-dir ArtIncoming]` | 检查美术资产、程序化网格、导入队列与素材台账，给出可用美术路线 |
-| `sculta status [--check-version]` | 检查可选 Sculta 外部工具是否可用（不安装）与推荐下载/许可说明 |
-| `sculta <name> --script-file <file> [--glb] [--no-import]` | 用可选 Sculta 生成硬表面低模 OBJ/预览/源脚本；默认复制 OBJ 到 `Assets/Art/Sculta/` |
+| `sculta status [--check-version]` | 检查可选 Sculta 外部工具是否可用（不安装）、推荐下载/许可说明并列出内置 recipe |
+| `sculta recipes` | 列出 8 个内置 Sculta 硬表面道具配方（尺寸/三角数/说明/用法） |
+| `sculta [name] --recipe <recipe> [--glb] [--no-import]` | 用内置道具配方生成硬表面低模 OBJ/预览/源脚本；省略 name 默认取 recipe 名；默认复制 OBJ 到 `Assets/Art/Sculta/` |
+| `sculta <name> --script-file <file> [--glb] [--no-import]` | 用自定义 Sculta 脚本生成硬表面低模 OBJ/预览/源脚本；默认复制 OBJ 到 `Assets/Art/Sculta/` |
 | `reference-study <参考对象> --authorized [--output-dir <目录>]` | 用 REA/静态扫描拆解参考 Unity 工程、Unity Mono 构建、JS 应用或 `.apk`（APK 只读清点），生成 `REFERENCE_STUDY.md` 与 `study.json` |
 | `mode <guided|free>` | 仅用户：切换项目运行模式并刷新 `AGENTS.md` 规则 |
 | `cancel <jobId>` | 取消运行中的后台任务、终止进程树并释放启动锁 |
@@ -160,8 +172,12 @@ node bin/game-harness.mjs art-inspect --workspace examples/probes/art-pipeline
 
 # 可选 Sculta 硬表面低模（不随 Game Harness 分发；可用原生二进制或 npx 按需运行）
 node bin/game-harness.mjs sculta status --workspace <workspace> --check-version
+node bin/game-harness.mjs sculta recipes
+node bin/game-harness.mjs sculta Crate --recipe crate --workspace <workspace>
 node bin/game-harness.mjs sculta Crate --workspace <workspace> --script-file crate.sculta
 ```
+
+或直接调用工具：`game_sculta_generate({ recipe: "crate", name: "Crate" })`（`name` 可省略）。
 
 常用命令：
 
@@ -225,8 +241,8 @@ npx -y @deepseek-ai/dsh web
 | `game_art_inspect` | 美术资产与导入队列检查：模型/程序化网格/贴图尺寸/音频/材质/台账/路线建议 |
 | `game_content_validate` | 校验 `grid-content.json`（字段/范围/引用/楼层覆盖/容量/升级池），与 schema、C# 解析及 Node 校验同源（第 24 个工具） |
 | `game_context_export` | 可选导出 `.game-harness/context/project-context.json/.md` 紧凑项目上下文包；`write: false` 只返回 Markdown（第 25 个工具） |
-| `game_sculta_status` | 检查可选 Sculta（GPL-3.0-or-later 外部工具）是否可用：原生二进制优先，否则提示 npx 固定版本；不安装、不捆绑（第 26 个工具） |
-| `game_sculta_generate` | 调用独立进程 Sculta 生成硬表面低模 OBJ/PNG/源脚本/诊断 JSON；校验水密并默认复制 OBJ 到 `Assets/Art/Sculta/`（第 27 个工具） |
+| `game_sculta_status` | 检查可选 Sculta（GPL-3.0-or-later 外部工具）是否可用：原生二进制优先，否则提示 npx 固定版本；不安装、不捆绑；列出 8 个内置 recipe（第 26 个工具） |
+| `game_sculta_generate` | 调用独立进程 Sculta，按内置 `recipe`（8 个 MIT 模板脚本）或自定义脚本生成硬表面低模 OBJ/PNG/源脚本/诊断 JSON；校验水密并默认复制 OBJ 到 `Assets/Art/Sculta/`（第 27 个工具） |
 | `game_reference_study` | REA 参考拆解：Unity 源码工程 / Unity Mono 构建 / JS 应用，输出报告与证据（需 `authorized: true`） |
 | `game_rea_analyze_reference` | 对有权分析的本地 JS 应用生成 REA 证据摘要（`evidence.json` / `rea-summary.md`） |
 | `game_task_create` / `game_task_update` / `game_task_list` | 任务板；`done` 的 evidence 必须带真实 job id 并通过回查，free 模式同样要求 |
@@ -241,7 +257,7 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 47 个单元测试
+npm test                 # 48 个单元测试
 npm run check            # 语法检查
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
@@ -273,11 +289,13 @@ game-harness/
 │  └─ context.mjs            ← 可选项目上下文快照（.game-harness/context/）
 ├─ templates/unity-slice/    ← GridRun 2D 模板（EditMode 23/23，含 MetaProgress、HarnessBridge 与 grid-content 数据/schema）
 ├─ templates/rollball-3d/    ← RollBall 3D 物理模板（EditMode 7/7，含 HarnessBridge）
+├─ templates/sculta-props/   ← 8 个 MIT Sculta 硬表面道具模板脚本 + recipes.json + README（Sculta 本身不随仓库分发）
 ├─ examples/first-slice/     ← GridRun V0.5 示例项目 + 已构建工程 + 试玩记录
 ├─ examples/probes/roll-ball/           ← RollBall 3D 物理基础探针
 ├─ examples/probes/meta-save/           ← 存档探针（相对基础样本新增 3 条存档测试 + `-meta-smoke`；复用 RollBall 模板）
 ├─ examples/probes/tool-layer/          ← 工具层探针（inspect/editor/diagnose + 构建 + smoke；复用 RollBall 模板）
 ├─ examples/probes/art-pipeline/        ← 美术管线探针（6 程序化网格、Showcase 场景；复用 RollBall 模板）
+├─ examples/probes/sculta-props/        ← Sculta 道具模板探针（8 个 recipe 生成/导入/尺寸/碰撞/组装；EditMode 9/9；复用 RollBall 模板）
 ├─ examples/probes/reference-unity-study/ ← REA 参考拆解报告与证据（自建 RollBall 构建/源码）
 ├─ examples/probes/reference-js/        ← 自建授权 JS 参考样本
 ├─ examples/probes/reference-js-analysis/ ← REA 摘要 → 行为规格 → 11 条验收用例
@@ -288,7 +306,7 @@ game-harness/
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流、证据与任务纪律
-└─ tests/harness.test.mjs    ← 47 个单元测试
+└─ tests/harness.test.mjs    ← 48 个单元测试
 ```
 
 ## 许可与边界

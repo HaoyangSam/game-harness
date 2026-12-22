@@ -1,0 +1,1 @@
+gear = gear(m=0.06, teeth=12, h=0.18, bore=0.08) | align(z, min, 0)

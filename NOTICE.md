@@ -17,3 +17,6 @@ or Unity Technologies.
   licensed GPL-3.0-or-later and is NOT bundled. Game Harness only detects a
   user-installed `sculta` binary or invokes `npx -y sculta-3d@0.4.7` as a
   separate process; generated files are written to the user's workspace.
+- The Sculta-Pipe templates under `templates/sculta-props/` are original
+  Game Harness-authored scripts released under the repository's MIT License;
+  they are not copied from Sculta's source code, examples, or assets.

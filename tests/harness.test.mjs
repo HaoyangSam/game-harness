@@ -25,7 +25,7 @@ import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from 
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
 import { inspectArtAssets, formatArtInspection, imageDimensions } from '../lib/assets.mjs'
-import { detectSculta, getScultaStatus, generateWithSculta, formatScultaStatus, formatScultaResult, SCULTA_NPM_PACKAGE } from '../lib/sculta.mjs'
+import { detectSculta, getScultaStatus, generateWithSculta, formatScultaStatus, formatScultaResult, listScultaRecipes, getScultaRecipe, formatScultaRecipes, SCULTA_NPM_PACKAGE } from '../lib/sculta.mjs'
 import { startJob, cancelJob, waitForJob, readJob, readJobLog, listJobs } from '../lib/jobs.mjs'
 import { verifyEvidence } from '../lib/evidence.mjs'
 import { handleMcpMessage } from '../lib/mcp.mjs'
@@ -1879,4 +1879,104 @@ process.exit(result.status ?? 1)
   assert.ok(args.includes('--json'))
   assert.match(formatScultaResult(result), /npx sculta-3d@0\.4\.7/)
   assert.ok(fs.existsSync(path.join(ws, 'SourceArt', 'Sculta', 'NpxCrate.obj')))
+})
+
+test('Sculta built-in prop recipes are listed, validated and passed through generation and CLI', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const scaffold = scaffoldUnityProject(ws)
+  const binDir = tempDir()
+  const fake = writeFakeSculta(binDir)
+
+  const recipes = listScultaRecipes()
+  assert.deepEqual(
+    recipes.map(recipe => recipe.name).sort(),
+    ['barrel', 'barrier', 'crate', 'door', 'gear', 'pipe', 'platform', 'wall_module'],
+  )
+  for (const recipe of recipes) {
+    assert.match(recipe.file, /^[a-z0-9_]+\.sculta$/)
+    assert.ok(fs.existsSync(recipe.path), `missing template ${recipe.path}`)
+    assert.equal(recipe.expected?.watertight, true, `${recipe.name} must declare watertight expected result`)
+    assert.equal(recipe.expected?.size?.length, 3, `${recipe.name} must declare expected size`)
+    assert.ok(recipe.expected.tris > 0, `${recipe.name} must declare expected tris`)
+    assert.equal(recipe.unity?.rotation?.[0], -90, `${recipe.name} must rotate X=-90 for Unity`)
+    const content = fs.readFileSync(recipe.path, 'utf8')
+    assert.match(content, /align\(z, min, 0\)/, `${recipe.name} must align its base to z=0`)
+    assert.match(content, /\w+\s*=/, `${recipe.name} must assign a model part`)
+  }
+  const recipeListText = formatScultaRecipes()
+  assert.match(recipeListText, /Sculta 内置硬表面道具配方（8 个）/)
+  assert.match(recipeListText, /crate（封闭木箱）/)
+  assert.match(recipeListText, /gear（12 齿齿轮）/)
+  assert.equal(getScultaRecipe('crate').file, 'crate.sculta')
+  assert.throws(() => getScultaRecipe('missing'), err => err.code === 'INVALID_INPUT' && /未知的内置 Sculta 配方/.test(err.message))
+  assert.throws(() => getScultaRecipe('../crate'), err => err.code === 'INVALID_INPUT')
+
+  const log = path.join(binDir, 'recipe-args.json')
+  const result = await generateWithSculta({
+    workspace: ws,
+    recipe: 'crate',
+    sculta_bin: fake,
+    env: { ...process.env, FAKE_SCULTA_LOG: log },
+  })
+  assert.equal(result.name, 'crate')
+  assert.equal(result.recipe, 'crate')
+  assert.equal(result.recipe_label, '封闭木箱')
+  assert.equal(result.recipe_file, 'crate.sculta')
+  assert.equal(result.script_origin, 'recipe')
+  assert.match(fs.readFileSync(result.script_path, 'utf8'), /inset\(sides, 0\.08, -0\.035\)/)
+  const report = JSON.parse(fs.readFileSync(result.report_path, 'utf8'))
+  assert.deepEqual(report.recipe, {
+    name: 'crate',
+    label: '封闭木箱',
+    file: 'templates/sculta-props/crate.sculta',
+    license: 'MIT',
+  })
+  assert.match(formatScultaResult(result), /配方：封闭木箱（crate）/)
+  assert.match(formatScultaResult(result), /模板脚本（MIT 许可/)
+  const args = JSON.parse(fs.readFileSync(log, 'utf8'))
+  assert.ok(args.includes('crate.sculta'))
+
+  const sourceDir = path.join(ws, 'SourceArt', 'Sculta')
+  const viaTool = await callTool('game_sculta_generate', {
+    workspace: ws, name: 'CrateRecipe', recipe: 'crate', sculta_bin: fake,
+  }, { defaultWorkspace: ws })
+  assert.match(viaTool, /Sculta 生成完成：CrateRecipe/)
+  assert.match(viaTool, /配方：封闭木箱（crate）/)
+  assert.ok(fs.existsSync(path.join(sourceDir, 'CrateRecipe.obj')))
+  assert.ok(fs.existsSync(path.join(scaffold.unityProject, 'Assets', 'Art', 'Sculta', 'CrateRecipe.obj')))
+
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, recipe: 'crate', script: 'x = box()', sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /三选一/.test(err.message),
+  )
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, recipe: 'nope', sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /可用配方/.test(err.message),
+  )
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, script: 'x = box()', sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /name/.test(err.message),
+  )
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'INVALID_INPUT',
+  )
+
+  const cliRecipes = spawnSync(process.execPath, [CLI_PATH, 'sculta', 'recipes', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(cliRecipes.status, 0, cliRecipes.stderr)
+  assert.match(cliRecipes.stdout, /crate（封闭木箱）/)
+  assert.match(cliRecipes.stdout, /barrier（路障）/)
+  const cliRecipe = spawnSync(process.execPath, [CLI_PATH, 'sculta', 'CliGear', '--recipe', 'gear', '--workspace', ws, '--sculta-bin', fake], { encoding: 'utf8' })
+  assert.equal(cliRecipe.status, 0, cliRecipe.stderr)
+  assert.match(cliRecipe.stdout, /Sculta 生成完成：CliGear/)
+  assert.match(cliRecipe.stdout, /配方：12 齿齿轮（gear）/)
+  assert.ok(fs.existsSync(path.join(sourceDir, 'CliGear.obj')))
+  const cliDefaultName = spawnSync(process.execPath, [CLI_PATH, 'sculta', '--recipe', 'platform', '--workspace', ws, '--sculta-bin', fake, '--no-import'], { encoding: 'utf8' })
+  assert.equal(cliDefaultName.status, 0, cliDefaultName.stderr)
+  assert.match(cliDefaultName.stdout, /Sculta 生成完成：platform/)
+  assert.ok(fs.existsSync(path.join(sourceDir, 'platform.obj')))
+  const cliStatus = spawnSync(process.execPath, [CLI_PATH, 'sculta', 'status', '--workspace', ws, '--sculta-bin', fake], { encoding: 'utf8' })
+  assert.equal(cliStatus.status, 0, cliStatus.stderr)
+  assert.match(cliStatus.stdout, /内置道具配方：8 个/)
 })

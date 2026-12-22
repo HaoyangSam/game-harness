@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import { callTool, tools } from '../lib/tools.mjs'
 import { startMcpStdio } from '../lib/mcp.mjs'
+import { formatScultaRecipes } from '../lib/sculta.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -56,7 +57,9 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
   game-harness art-inspect [--incoming-dir <dir>] [--workspace <dir>]  检查 3D/贴图/音频资产与导入队列
   game-harness sculta status [--workspace <dir>] [--check-version]  检查可选 Sculta 外部建模工具是否可用
+  game-harness sculta recipes [--workspace <dir>]       列出内置 Sculta 硬表面道具配方
   game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import]  用可选 Sculta 生成硬表面低模
+  game-harness sculta [name] --recipe <recipe> [--workspace <dir>] [--glb] [--no-import]  用内置道具配方或脚本生成硬表面低模
   game-harness content-validate [--file <path>] [--workspace <dir>]  校验 grid-content.json 字段与跨字段约束
   game-harness context-export [--max-items 20] [--stdout] [--workspace <dir>]  导出可选项目上下文包
   game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  用 REA/静态扫描拆解 Unity 工程、Unity Mono 构建、JS 应用或 APK（APK 仅只读清点）
@@ -161,17 +164,25 @@ export async function runCli(argv = process.argv.slice(2)) {
     }
     if (command === 'sculta') {
       const action = positionals[1]
-      if (!action || action === 'status') {
+      if (action === 'recipes') {
+        console.log(formatScultaRecipes())
+        return
+      }
+      if (action === 'status' || (!action && typeof flags.recipe !== 'string')) {
         const payload = { workspace }
         if (flags['check-version'] === true) payload.check_version = true
         if (typeof flags['sculta-bin'] === 'string') payload.sculta_bin = flags['sculta-bin']
         console.log(await callTool('game_sculta_status', payload, ctx))
         return
       }
-      const payload = { workspace, name: action }
+      const payload = { workspace }
+      if (action) payload.name = action
       if (typeof flags['script-file'] === 'string') payload.script_path = flags['script-file']
       else if (typeof flags.script === 'string') payload.script = flags.script
-      else throw Object.assign(new Error('用法：game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import]'), { code: 'INVALID_INPUT' })
+      if (typeof flags.recipe === 'string') payload.recipe = flags.recipe
+      if (!payload.recipe && !payload.script_path && !payload.script) {
+        throw Object.assign(new Error('用法：game-harness sculta recipes | game-harness sculta [name] --recipe <recipe> [--workspace <dir>] | game-harness sculta <name> --script-file <file> [--workspace <dir>]'), { code: 'INVALID_INPUT' })
+      }
       if (flags['no-import'] === true) payload.import_to_unity = false
       if (flags.glb === true) payload.include_glb = true
       if (flags['no-preview'] === true) payload.preview = false

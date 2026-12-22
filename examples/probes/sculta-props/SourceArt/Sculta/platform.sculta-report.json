@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-12-22T14:52:10.063Z",
+  "generator": "sculta",
+  "runner": {
+    "kind": "npx",
+    "label": "npx sculta-3d@0.4.7",
+    "package": "sculta-3d@0.4.7",
+    "source": "sculta-3d@0.4.7"
+  },
+  "license": "GPL-3.0-or-later",
+  "license_note": "Sculta 是外部 GPL-3.0-or-later 工具；Game Harness 只调用独立进程，未捆绑其源码或二进制。",
+  "recipe": {
+    "name": "platform",
+    "label": "方形平台",
+    "file": "templates/sculta-props/platform.sculta",
+    "license": "MIT"
+  },
+  "source_script": "SourceArt/Sculta/platform.sculta",
+  "outputs": {
+    "obj": "SourceArt/Sculta/platform.obj",
+    "png": "SourceArt/Sculta/platform.png",
+    "glb": null,
+    "unity_obj": "UnityProject/Assets/Art/Sculta/platform.obj"
+  },
+  "summary": {
+    "parts": [
+      {
+        "part": "platform",
+        "verts": 24,
+        "edges": 48,
+        "faces": 26,
+        "tris": 44,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "components": 1,
+        "volume": 0.9483306666666671,
+        "bbox_min": [
+          -1,
+          -1,
+          0
+        ],
+        "bbox_max": [
+          1,
+          1,
+          0.25
+        ],
+        "size": [
+          2,
+          2,
+          0.25
+        ]
+      }
+    ],
+    "part_count": 1,
+    "verts": 24,
+    "edges": 48,
+    "faces": 26,
+    "tris": 44,
+    "watertight": true,
+    "warnings": []
+  },
+  "warnings": [],
+  "sculta": {
+    "ok": true,
+    "boolean_approximate": false,
+    "elapsed_ms": 25.09,
+    "parts": {
+      "platform": {
+        "verts": 24,
+        "edges": 48,
+        "faces": 26,
+        "tris": 44,
+        "euler": 2,
+        "genus": 0,
+        "watertight": true,
+        "consistent_winding": true,
+        "non_manifold_edges": 0,
+        "non_manifold_verts": 0,
+        "boundary_edges": 0,
+        "degenerate_faces": 0,
+        "nan_verts": 0,
+        "components": 1,
+        "signed_volume": 0.9483306666666671,
+        "volume": 0.9483306666666671,
+        "surface_area": 9.184047742320665,
+        "bbox_min": [
+          -1,
+          -1,
+          0
+        ],
+        "bbox_max": [
+          1,
+          1,
+          0.25
+        ],
+        "size": [
+          2,
+          2,
+          0.25
+        ],
+        "tags": {
+          "back": 1,
+          "bevel": 12,
+          "bevel_corner": 8,
+          "bottom": 1,
+          "front": 1,
+          "left": 1,
+          "right": 1,
+          "top": 1
+        }
+      }
+    },
+    "diff": "+platform (vol=0.948)",
+    "warnings": [],
+    "text": "OK [25.09ms] parts=1\n- platform: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.948 bbox=[-1.00,-1.00,0.00]..[1.00,1.00,0.25] size=[2.00,2.00,0.25]\n  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)\ndiff: +platform (vol=0.948)"
+  }
+}

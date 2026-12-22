@@ -1,0 +1,1 @@
+crate = box(1.0, 1.0, 0.8) | inset(sides, 0.08, -0.035) | bevel(all, 0.03, segs=1) | align(z, min, 0)
