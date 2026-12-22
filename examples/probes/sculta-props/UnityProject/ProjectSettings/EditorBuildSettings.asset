@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Game/ScultaArena.unity
+    guid: 774d7b87c2f70944184d4e57e020d951
   m_configObjects: {}

@@ -1,4 +1,4 @@
-# 跨项目验证与自建样本验证（2026-12-22，V0.7.6 含 Sculta 道具模板自建探针）
+# 跨项目验证与自建样本验证（2026-12-22，V0.7.7 含 Sculta 批量搭建竞技场自建探针）
 
 > **范围与证据边界**：本文件记录 V0.7.1 的自建样本验证，以及 2026-12-22 的外部验证与修复复验：
 >
@@ -7,7 +7,7 @@
 > 3. **外部 Mono 构建 `Interkarma/daggerfall-unity` `v1.1.1-cve-2025` 的 Windows 64 位 Release（MIT 代码）**：`reference-study --authorized` 对 6/6 个用户程序集分析成功。
 > 4. **awesome-unity 样本 `Unity-Technologies/2d-gamedemo-robodash`（MIT，commit `51793174…`，声明 Unity 2019.3.0f3）**：仓库外副本经 Unity 6000.7.1f1 打开后，跑通 `inspect`（含 V0.7.3 只读诊断）→ `reference-study` → `unity_compile` → `unity_editmode_tests`（验证副本新增 1 条最小夹具，**1/1 通过**）→ `unity_build_windows`（exit=0，产出 `GameHarness.exe` 139,380,561 bytes）。原工程无测试；旧 `TilemapCollider2D` 场景在 6000.7.1 的 `EditorSceneManager.OpenScene` 下会崩溃，详见第 4 节。
 >
-> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 6 节。对应代码：Game Harness V0.7.6（27 个工具，48 项 Node 单元测试；V0.7.5 为 47 项测试；V0.7.4 为 25 个工具/44 项测试；V0.7.3 为 23 个工具/41 项测试；V0.7.2 为 40 项，V0.7.1 跨工程验证时为 38 项）。
+> 这里的“跨项目验证”仅指上述已列明能力及边界，**不代表全部能力在所有外部项目上通用**；仍属自建样本的证据单独列在第 6 节。对应代码：Game Harness V0.7.7（27 个工具，49 项 Node 单元测试；V0.7.6 为 48 项测试；V0.7.5 为 47 项测试；V0.7.4 为 25 个工具/44 项测试；V0.7.3 为 23 个工具/41 项测试；V0.7.2 为 40 项，V0.7.1 跨工程验证时为 38 项）。
 
 ## 1. 外部验证 A：陌生开源 Unity 工程 UnityPlayground
 
@@ -251,7 +251,18 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - 场景组装：`Assets/Art/ScultaShowcase.unity` 中 `ScultaAssembly/PlatformDeck` 下有 4 块 `platform`；`ScultaAssembly` 下共 11 个子对象，其中 14 个网格对象（平台×4、模块墙×2、门、木箱×2 叠放、木桶、路障、齿轮、管道立放/横放）全部含 `[Transform, MeshFilter, MeshRenderer, MeshCollider]`；最终 `get_hierarchy` job `job-mxytxz7v-54b3`（18 对象）。
 - 尺寸/碰撞/组装断言：`unity_editmode_tests` job `job-mxytwjgq-b4b8` **9/9 通过**（exit=0，result=Passed；7 项 RollBall 原有测试 + 2 项 `ScultaPropTests`）。`ScultaPropTests` 逐项断言 8 个 OBJ 在 Unity 导入后的包围盒尺寸（容差 0.03）与三角数、场景 14 个 MeshCollider/材质赋值、`ScultaAssembly` 11 个子对象、`PlatformDeck` 4 个子对象、`CrateTop` 与 `Crate` 高度差 0.8m、横放 `PipeLying` 底面贴平台顶面 y=0.25m（`y=0.53-0.28`）。
 - 首轮失败与修正：`wall_module` 初版用布尔开槽，Sculta 报 316 三角而 Unity 导入为 276 三角（首轮 job `job-mxytusk2-b110` 8/9 失败）；改成上下横梁 + 三立柱全盒体框架脚本后，Sculta 112 顶点/228 面/228 三角/水密，Unity 导入亦为 228 三角，复跑 9/9 通过。
-- 边界：这是**自建样本验证**，不是外部工程或完整游戏；未运行 Windows 构建/冒烟；OBJ 仍无 UV/法线，只验证纯色低模原型；不能据此宣称 Sculta 可替代 Blender 或已完成贴图/角色/有机美术路线。
+- 边界：这是**自建样本验证**，不是外部工程或完整游戏；V0.7.6 时未运行 Windows 构建/冒烟（V0.7.7 已补 `ScultaArena.unity` 的构建与 `-rb-smoke`）；OBJ 仍无 UV/法线，只验证纯色低模原型；不能据此宣称 Sculta 可替代 Blender 或已完成贴图/角色/有机美术路线。
+
+### 6.6 V0.7.7 批量搭建与可玩 3D 竞技场（自建样本）
+
+样本仍为 `examples/probes/sculta-props`（RollBall 同源工程，新增 `ScultaArena.unity`、`sculta-arena-kit.json` 与第 3 项 `ScultaPropTests`），不把它算作独立外部项目。
+
+- **批量动作**：`game_unity_editor add_objects` 用 `sculta-arena-kit.json` 在已创建的 `Assets/Game/ScultaArena.unity` 一次创建 19 个对象（空父对象 `ScultaArena` + 18 个带材质/MeshCollider 的道具网格），job `job-mxyugiee-9e7f` exit=0；`get_hierarchy` job `job-mxyugtcc-6872` 读回 21 个对象（含 Main Camera、Directional Light），`ScultaArena` 下 18 个子对象均为 `[Transform, MeshFilter, MeshRenderer, MeshCollider]`。
+- **预校验/失败不落盘**：提交“首项合法空对象 `ShouldNotExist` + 次项引用缺失网格 `Assets/Art/Sculta/missing.obj`”的批量请求，桥返回 `objects[1].mesh asset not found`（job `job-mxyuh4zm-feb3`），场景文件未出现 `ShouldNotExist`（`Select-String` 计数 0）。
+- **场景与可玩性断言**：`ScultaArena.unity` 设为唯一 Build Settings 场景（`editor set_build_scenes` job `job-mxyui88y-9572`）；`unity_editmode_tests` job `job-mxyuhssn-28c4` **10/10 通过**（exit=0，result=Passed）。新增 `PlayableArenaSceneHasBatchAssembledPropsAndClearSmokePath` 断言：18 个网格对象、18 个 MeshCollider、18 个材质赋值、叠放木箱 `Crate_A_Top` 高差 0.8m、横放 `Pipe_Lying` 底面落 y=0；并检查所有碰撞体包围盒不遮挡 `+X` 冒烟通道（x∈[-0.5,4.8], z∈[-1.2,1.2]），且与 6 个 RollBall 拾取点保持 >0.8m 的水平净距。
+- **真实构建与冒烟**：`unity_build_windows` job `job-mxyuij8p-e62b` passed/exit=0（约 27.5 秒）；构建产物 `examples/probes/sculta-props/UnityProject/Builds/Windows/GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0，日志 `[GameHarness] rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`（日志存放在仓库外 `game-harness-validation/sculta-arena-smoke.log`）。
+- **静态检查**：`inspect` 错误 0/提醒 0（场景 3，构建场景 1/1 启用，场景文件 0 缺失；`ScultaArena.unity` 21 对象/21 Transform/0 嵌套预制体）。
+- **边界**：这是自建 RollBall 同源探针，验证的是批量搭建、存盘、EditMode 断言与 Windows 构建/启动闭环；不是完整游戏，也不是外部项目验证。`add_objects` 不提供删除/移动/组件属性修改，且只在成功后保存一次场景。
 
 ## 7. 从验证得到的整合原则
 
@@ -276,15 +287,15 @@ node bin\game-harness.mjs reference-study C:\Users\admin\Documents\game-harness-
 - **`BuildGame.cs` 自动补装与场景选择的边界**：只在 `Assets/GameHarness/Editor/BuildGame.cs` 缺失且 `Assets` 下没有同名 `GameHarness.EditorTools.BuildGame` 时补装模板脚本；已有同名类但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`。场景优先使用 `EditorBuildSettings` 中 enabled 且文件存在的场景；没有启用场景时发现 `Assets` 下全部场景并按路径排序；都没有时才创建占位场景 `Assets/Game/Scenes/Main.unity` 并覆盖 `EditorBuildSettings`。默认输出 `Builds/Windows/GameHarness.exe`（可用 `GAME_HARNESS_BUILD_DIR` 覆盖输出目录，但 exe 名固定）；未实现自定义 Build Profile、按名称筛选场景或 exe 重命名。
 - **`inspect` 的 Test Framework 判定边界**：优先级为 `manifest.json` 直接依赖 > `packages-lock.json` 的 `com.unity.test-framework`；两处都找不到才警告。工程尚未首次解析生成 lock 文件时仍可能提示未找到；`inspect` 只做元数据检查，不保证测试运行器实际可执行（仍以真实 `unity_editmode_tests` 与 XML 为准）。
 - **外部真实 EditMode 通过只验证了一例**：UnitySystemsShowcase 在依赖本地化后 85/85 通过；该项目为 Unity 6 示例、1 个 EditMode 测试程序集，不代表所有外部工程测试都能直接通过。PlayMode 测试、测试过滤与覆盖率未验证。
-- **Unity 编辑器桥**只有 10 个固定动作（`project_info / list_assets / get_hierarchy / create_scene / add_object / create_material / create_prefab / assign_material / set_build_scenes / create_procedural_mesh`）；没有删除/移动对象、任意组件属性设置、批量预制体变体或 Play Mode 控制。复杂逻辑仍需写 C#/Editor 脚本或 `game_custom_run`。
-- **批处理每次都是新 Unity 进程**：`add_object/assign_material/create_prefab/get_hierarchy` 等必须显式传 `scene_path`，否则使用未保存空场景并报错。
+- **Unity 编辑器桥**有 11 个固定动作（`project_info / list_assets / get_hierarchy / create_scene / add_object / add_objects / create_material / create_prefab / assign_material / set_build_scenes / create_procedural_mesh`）；`add_objects` 支持一次批量创建 1–200 个对象（按数组顺序解析父对象，整批预校验、失败不保存、成功只保存一次），但依然没有删除/移动对象、任意组件属性设置、批量预制体变体或 Play Mode 控制。复杂逻辑仍需写 C#/Editor 脚本或 `game_custom_run`。
+- **批处理每次都是新 Unity 进程**：`add_object/add_objects/assign_material/create_prefab/get_hierarchy` 等必须显式传 `scene_path`，否则使用未保存空场景并报错；`add_objects` 单批上限 200 项，不做跨调用事务，不能回滚同一次批量之外已发生的资产变更。
 - **旧版 Unity 场景/资源兼容性（RoboDash 验证暴露）**：RoboDash 的 `Assets/Scenes/main.unity` 是 2019.3 格式，含 `TilemapCollider2D` v1（Unity 6000.7.1 日志提示最低支持 v2）。仓库外验证副本的 EditMode 夹具一旦 `EditorSceneManager.OpenScene` 该场景，Unity 以 `3221225477`（0xC0000005）崩溃（`job-mxy52tfq-fa42`、`job-mxy53k8b-8488`、`job-mxy54eu1-fd75`）；同一副本 `unity_build_windows` 构建成功（`job-mxy56sli-b125`）。因此不要假设老工程在新 Unity 下能在 EditMode 中直接打开/编辑旧场景；升级到合适 Unity 版本后人工重存或重建场景的路径未验证。RoboDash 升级后还存在 1 个旧脚本 GUID + 11 个旧资源引用 GUID 不在 `.meta` 索引中（`inspect` 报提醒 2、错误 0），compile/build 均通过，人工需核对旧 UGUI/内置包映射。
 - **`inspect` 静态诊断覆盖边界**：只解析 `Assets` 下 `.unity/.prefab/.asset/.mat/.controller` 的 YAML 结构与 GUID；缺失脚本只识别 `m_Script` 为 `fileID: 0` 或全 0 GUID；GUID 索引来自 `Assets`、`Packages`、`Library/PackageCache` 的 `.meta`（上限 80,000 个），跳过 `0{16}` 开头的内置 GUID；只读单文件 8 MB/总量 96 MB，超出会显示截断提醒。不解析 ScriptableObject 自定义字段、ShaderGraph、子资源 fileID 是否有效，也不做“未使用资源”检查；`inspect` 报出未解析 GUID 是待核对提醒（可能是未导入包/旧内置 GUID/已删资源），不等于 Unity 一定报错。
 - **诊断覆盖范围**：已支持按 job 隔离的 EditMode NUnit XML、日志编译错误与 Windows 构建成功标记；PlayMode 测试 XML、构建报告 JSON 与更细的编辑器异常栈尚未解析。本机 Unity 6000.7.1 日志在项目加载阶段可能打印 `Failed to initialise UDS client ...` 与 `Aborting batchmode due to fatal error`，但 job exit=0、测试 XML/构建标记正常；判定应结合 job 状态、exit、XML 与成功标记，不能只看单行日志。
 - **GridRun 体验**：真人试玩记录仍为 2/5；无音效、动画与内容数据化；`MetaProgress` 只记录历史最佳，不提供解锁奖励。
 - **RollBall 只是能力探针**：计时收集 6 光球，不是完整产品；尚未与更深玩法结合。
 - **REA 覆盖范围与规模**：已验证 JavaScript 应用、Unity 源码工程与 Unity Mono 托管构建（`rea-dotnet-static`）；Windows Unity IL2CPP 构建仅清点、不脱壳；Android `.apk` 在 V0.7.2 支持只读静态清点（容器/AndroidManifest/引擎指纹/Unity 版本与 metadata 版本/脚本程序集名称/资源体积），已用用户提供的 3 个 APK 样本验证（输出在仓库外），不反编译、不脱壳、不提取资源或代码；原生二进制/IL2CPP 方法体还原/资源包解密未验证且不在范围内。外部 Mono 构建只分析前 6 个用户程序集，且过滤会把 `mcs.dll` 等系统/第三方程序集计入用户类型；大构建原始证据近 200 MB（本次约 196.96 MB）。任何第三方参考程序都必须先确认授权；本仓库只包含自建样本。
-- **3D 美术**：程序化低模与检查工具已实测；Blender 未安装（脚本建模路线未实测）；`ArtIncoming/` 尚未放入真实 FBX/GLB 走完导入；角色/绑定/动画/复杂着色器仍依赖外部工具与用户素材。V0.7.5 的仓库外集成探针 `game-harness-validation/sculta-integration-workspace` 也仍有效（`Crate` 24 顶点/44 三角、水密；`job-mxyt35q0-1058` / `job-mxyt42gt-1d00`）。V0.7.6 新增 Sculta 道具模板与 3D 组装自建探针（`examples/probes/sculta-props`）：8 个内置 recipe 真实生成（全部水密）并通过工具导入 Unity，`ScultaShowcase.unity` 组装 14 个网格对象（全部带 MeshCollider，含叠放木箱与横放管道），EditMode **9/9 通过**（job `job-mxytwjgq-b4b8`）与 `get_hierarchy` job `job-mxytxz7v-54b3`；首轮暴露的 `wall_module` n 边形重三角化差异已通过改为全盒体框架修正。这些均为自建样本验证，不是外部工程验证，也不代表 Sculta 输出可替代 Blender 美术。
+- **3D 美术**：程序化低模与检查工具已实测；Blender 未安装（脚本建模路线未实测）；`ArtIncoming/` 尚未放入真实 FBX/GLB 走完导入；角色/绑定/动画/复杂着色器仍依赖外部工具与用户素材。V0.7.5 的仓库外集成探针 `game-harness-validation/sculta-integration-workspace` 也仍有效（`Crate` 24 顶点/44 三角、水密；`job-mxyt35q0-1058` / `job-mxyt42gt-1d00`）。V0.7.6 新增 Sculta 道具模板与 3D 组装自建探针（`examples/probes/sculta-props`）：8 个内置 recipe 真实生成（全部水密）并通过工具导入 Unity，`ScultaShowcase.unity` 组装 14 个网格对象（全部带 MeshCollider，含叠放木箱与横放管道），EditMode **9/9 通过**（job `job-mxytwjgq-b4b8`）与 `get_hierarchy` job `job-mxytxz7v-54b3`；首轮暴露的 `wall_module` n 边形重三角化差异已通过改为全盒体框架修正。这些均为自建样本验证，不是外部工程验证，也不代表 Sculta 输出可替代 Blender 美术。V0.7.7 在该探针新增 `ScultaArena.unity`：用 `add_objects` 一次批量搭建 18 个道具，EditMode **10/10 通过**（job `job-mxyuhssn-28c4`）、Windows 构建 passed（job `job-mxyuij8p-e62b`）且 `-rb-smoke` 退出 0；仍是自建同源验证，未做外部完整游戏验证。
 
 ## 9. 复现外部验证摘要
 

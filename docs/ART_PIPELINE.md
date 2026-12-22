@@ -1,4 +1,4 @@
-# 3D 美术与资源管线（V0.7.6）
+# 3D 美术与资源管线（V0.7.7）
 
 > 目标：美术资源不足时也能把 3D 游戏做出来，并且不锁死路线。工具提供“检查 + 程序化低模 + 可选脚本建模 + 导入队列”，用户可随时换成自己的模型或 CC0 素材。
 
@@ -40,7 +40,7 @@ node bin/game-harness.mjs editor add_object --json '{"scene_path":"Assets/Art/Sh
 
 - 每个面独立顶点，`RecalculateNormals()` 得到低多边形硬边；UV 为面内 0–1，用于纯色/简单贴图占位；
 - 网格保存为 `.asset`，可被多个场景/预制体复用；修改已有路径会覆盖同一 `Mesh` 资产（保留 GUID，不破坏引用）；
-- `add_object(mesh_path)` 自动加 `MeshFilter` + `MeshRenderer`，`add_collider: true` 时加 `MeshCollider`；配合材质路径可立即得到可碰撞、可渲染的低模；
+- `add_object(mesh_path)` 自动加 `MeshFilter` + `MeshRenderer`，`add_collider: true` 时加 `MeshCollider`；配合材质路径可立即得到可碰撞、可渲染的低模；一次摆放多个网格/模块时用 `add_objects`（1–200 项）只启动一次 Unity，整批预校验、失败不保存；
 - 复杂建模（角色、绑定、动画、法线烘焙）仍应走 Blender 或外部导入，工具层不限制强模型直接写 Mesh 生成脚本。
 
 ## 路线 B：用户导入
@@ -48,7 +48,7 @@ node bin/game-harness.mjs editor add_object --json '{"scene_path":"Assets/Art/Sh
 1. **放**：把文件放入 workspace 下 `ArtIncoming/`（README 会被忽略）。
 2. **查**：`node bin/game-harness.mjs art-inspect --workspace <workspace>`，看类型、贴图尺寸、超大文件、`.blend` 提醒。
 3. **移**：确认无误后移动到 `UnityProject/Assets/Art/Models/`、`Textures/`、`Audio/` 等目录；Unity 会自动生成 `.meta`。
-4. **配**：`game_unity_editor(create_material / add_object / create_prefab)` 或直接写 C#/Editor 脚本配置导入设置。
+4. **配**：`game_unity_editor(create_material / add_object / add_objects / create_prefab)` 或直接写 C#/Editor 脚本配置导入设置。
 5. **记**：在 `docs/assets/ASSETS.md` 记录：名称、类型、来源/作者、许可（CC0/CC-BY/购买/自制）、状态（占位/最终）、备注。
 
 导入规格建议：
@@ -160,6 +160,8 @@ node bin/game-harness.mjs sculta Crate --workspace <workspace> --script-file cra
 - `game_sculta_status` / `game_sculta_generate`：可选 Sculta 检测与硬表面低模生成（不捆绑 GPL 软件；OBJ 复制到 `Assets/Art/Sculta/`）。
 - `game_unity_editor(create_procedural_mesh)`：6 种低模，返回顶点数、三角形数、包围盒。
 - `game_unity_editor(add_object, mesh_path, add_collider)`：网格实例化进场景。
+- `game_unity_editor(add_objects, objects[])`：一次批量创建 1–200 个对象（可含空父对象、基础几何体、网格、材质与碰撞体），按数组顺序解析父对象；整批预校验名称/父路径/网格/材质/重复路径，失败不保存、成功只保存一次并返回 `object_paths`。
 - `examples/probes/art-pipeline`：6 种形状全部真实验证，7 个对象入场景并读回 `MeshFilter/MeshRenderer/MeshCollider`；EditMode 7/7、Windows 构建、`-rb-smoke` 通过。
 - Sculta 集成探针（仓库外 `game-harness-validation/sculta-integration-workspace`，2026-12-22）：`game_sculta_status` 识别 `npx sculta-3d@0.4.7`；`game_sculta_generate` 生成 `Crate`（24 顶点/26 面/44 三角，水密）、`art-inspect` 识别 `Assets/Art/Sculta/Crate.obj`；Unity `add_object(rotation:[-90,0,0], add_collider:true)` 成功（`job-mxyt35q0-1058`），`get_hierarchy` 读回 `ScultaCrate [MeshFilter, MeshRenderer, MeshCollider]`（`job-mxyt42gt-1d00`）。
-- **Sculta 道具模板与 3D 组装探针（V0.7.6，`examples/probes/sculta-props`）**：8 个内置 recipe 经 `npx sculta-3d@0.4.7 --strict` 真实生成（全部水密，统计与 `recipes.json` 一致）并复制到 `UnityProject/Assets/Art/Sculta/`；`art-inspect` 识别 8 个模型与 4 个材质；`inspect` 错误 0/提醒 0；`Assets/Art/ScultaShowcase.unity` 在 `ScultaAssembly/PlatformDeck` 下组装 4 块平台 + 10 个道具/模块对象（14 个网格对象均带 MeshRenderer/纯色材质/MeshCollider，含叠放木箱与横放管道），`get_hierarchy` job `job-mxytxz7v-54b3`；`unity_editmode_tests` job `job-mxytwjgq-b4b8` **9/9 通过**（7 项 RollBall + 2 项 `ScultaPropTests`：逐项断言 8 个 OBJ 在 Unity 中的导入尺寸/三角数，以及场景 14 个 MeshCollider、材质、层级、叠放间距 0.8m、横放管道底面贴平台顶面 y=0.25m）。这是自建样本验证，不是第三方外部工程验证；探针未做 Windows 构建，OBJ 仍只适合纯色低模原型，详见 `examples/probes/sculta-props/README.md`。
+- **Sculta 道具模板与 3D 组装探针（V0.7.6，`examples/probes/sculta-props`）**：8 个内置 recipe 经 `npx sculta-3d@0.4.7 --strict` 真实生成（全部水密，统计与 `recipes.json` 一致）并复制到 `UnityProject/Assets/Art/Sculta/`；`art-inspect` 识别 8 个模型与 4 个材质；`inspect` 错误 0/提醒 0；`Assets/Art/ScultaShowcase.unity` 在 `ScultaAssembly/PlatformDeck` 下组装 4 块平台 + 10 个道具/模块对象（14 个网格对象均带 MeshRenderer/纯色材质/MeshCollider，含叠放木箱与横放管道），`get_hierarchy` job `job-mxytxz7v-54b3`；`unity_editmode_tests` job `job-mxytwjgq-b4b8` **9/9 通过**（7 项 RollBall + 2 项 `ScultaPropTests`：逐项断言 8 个 OBJ 在 Unity 中的导入尺寸/三角数，以及场景 14 个 MeshCollider、材质、层级、叠放间距 0.8m、横放管道底面贴平台顶面 y=0.25m）。这是自建样本验证，不是第三方外部工程验证；V0.7.6 时未做 Windows 构建，V0.7.7 已补构建与冒烟；OBJ 仍只适合纯色低模原型，详见 `examples/probes/sculta-props/README.md`。
+- **批量搭建与可玩竞技场（V0.7.7，`examples/probes/sculta-props`）**：`sculta-arena-kit.json` 通过单次 `editor add_objects` 在 `Assets/Game/ScultaArena.unity` 创建 `ScultaArena` + 18 个网格对象（4 平台、3 模块墙、门、2 路障、2 管道、齿轮、3 木箱、2 木桶，全部带材质与 `MeshCollider`；job `job-mxyugiee-9e7f`）；`get_hierarchy` job `job-mxyugtcc-6872` 读回 21 对象；缺失网格的负向请求被拒且未写入（job `job-mxyuh4zm-feb3`）；EditMode job `job-mxyuhssn-28c4` **10/10 通过**；`unity_build_windows` job `job-mxyuij8p-e62b` passed，`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0（`rollball-smoke-ok moved=4.19 collected=1`）。该场景仍为 RollBall 同源自建探针，用于验证批量搭建 + 存盘 + 构建/启动闭环。

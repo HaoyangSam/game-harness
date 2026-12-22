@@ -1,0 +1,31 @@
+{
+  "scene_path": "Assets/Game/ScultaArena.unity",
+  "objects": [
+    { "name": "ScultaArena" },
+
+    { "name": "Deck_NW", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/platform.obj", "material_path": "Assets/Art/Sculta/Materials/Stone.mat", "position": [-8.2, 0, 8.2], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Deck_NE", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/platform.obj", "material_path": "Assets/Art/Sculta/Materials/Stone.mat", "position": [8.2, 0, 8.2], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Deck_SW", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/platform.obj", "material_path": "Assets/Art/Sculta/Materials/Stone.mat", "position": [-8.2, 0, -8.2], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Deck_SE", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/platform.obj", "material_path": "Assets/Art/Sculta/Materials/Stone.mat", "position": [8.2, 0, -8.2], "rotation": [-90, 0, 0], "add_collider": true },
+
+    { "name": "NorthWall_W", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/wall_module.obj", "material_path": "Assets/Art/Sculta/Materials/Stone.mat", "position": [-4.0, 0, 9.82], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "NorthWall_C", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/wall_module.obj", "material_path": "Assets/Art/Sculta/Materials/Stone.mat", "position": [0, 0, 9.82], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "NorthWall_E", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/wall_module.obj", "material_path": "Assets/Art/Sculta/Materials/Stone.mat", "position": [4.0, 0, 9.82], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Door_North", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/door.obj", "material_path": "Assets/Art/Sculta/Materials/Wood.mat", "position": [-2.0, 0, 9.82], "rotation": [-90, 0, 0], "add_collider": true },
+
+    { "name": "Barrier_W", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/barrier.obj", "material_path": "Assets/Art/Sculta/Materials/Metal.mat", "position": [-7.2, 0, 2.4], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Barrier_E", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/barrier.obj", "material_path": "Assets/Art/Sculta/Materials/Metal.mat", "position": [7.2, 0, 2.4], "rotation": [-90, 0, 0], "add_collider": true },
+
+    { "name": "Pipe_Stand", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/pipe.obj", "material_path": "Assets/Art/Sculta/Materials/Metal.mat", "position": [-8.1, 0, 4.4], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Pipe_Lying", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/pipe.obj", "material_path": "Assets/Art/Sculta/Materials/Metal.mat", "position": [2.0, 0.28, 9.25], "rotation": [0, 0, 0], "add_collider": true },
+
+    { "name": "Gear_Floor", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/gear.obj", "material_path": "Assets/Art/Sculta/Materials/Metal.mat", "position": [7.9, 0, -5.8], "rotation": [-90, 0, 0], "add_collider": true },
+
+    { "name": "Crate_A", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/crate.obj", "material_path": "Assets/Art/Sculta/Materials/Wood.mat", "position": [6.4, 0, 8.4], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Crate_A_Top", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/crate.obj", "material_path": "Assets/Art/Sculta/Materials/Wood.mat", "position": [6.4, 0.8, 8.4], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Crate_B", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/crate.obj", "material_path": "Assets/Art/Sculta/Materials/Wood.mat", "position": [-6.4, 0, -8.4], "rotation": [-90, 0, 0], "add_collider": true },
+
+    { "name": "Barrel_A", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/barrel.obj", "material_path": "Assets/Art/Sculta/Materials/Wood.mat", "position": [8.4, 0, 5.2], "rotation": [-90, 0, 0], "add_collider": true },
+    { "name": "Barrel_B", "parent": "ScultaArena", "mesh_path": "Assets/Art/Sculta/barrel.obj", "material_path": "Assets/Art/Sculta/Materials/Wood.mat", "position": [-8.4, 0, -5.2], "rotation": [-90, 0, 0], "add_collider": true }
+  ]
+}

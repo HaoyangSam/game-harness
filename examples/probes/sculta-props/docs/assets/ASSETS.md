@@ -16,3 +16,5 @@
 | Wood.mat | 材质 | 本机生成（`game_unity_editor create_material`，棕色 RGBA 0.55/0.33/0.16/1） | 自有 | 占位 | 纯色 Standard 材质，分配给木箱/木桶/门/叠放箱 |
 | Stone.mat | 材质 | 本机生成（`game_unity_editor create_material`，灰色 RGBA 0.48/0.50/0.52/1） | 自有 | 占位 | 纯色 Standard 材质，分配给平台/模块墙 |
 | Metal.mat | 材质 | 本机生成（`game_unity_editor create_material`，蓝灰 RGBA 0.36/0.46/0.58/1） | 自有 | 占位 | 纯色 Standard 材质，分配给路障/齿轮/管道 |
+
+场景（本机生成，自建探针）：`Assets/Art/ScultaShowcase.unity`（V0.7.6，14 个网格道具）与 `Assets/Game/ScultaArena.unity`（V0.7.7，`add_objects` 一次批量创建 18 个网格道具 + 空父对象 `ScultaArena`，设为唯一 Build Settings 场景并完成 Windows 构建/`-rb-smoke`）。两个场景只复用上表自有 OBJ/材质，不引入第三方游戏素材。

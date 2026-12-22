@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.6 更新）
+# Game Harness 项目方案（V0.7.7 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,7 +23,7 @@
 ## 3. 当前已验收（2026-12-22 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 48/48 通过（V0.7.6，在 V0.7.5 的 47 项上新增 Sculta 内置道具配方清单/校验/工具/CLI 测试 1 项）；`npm run check` 通过。
+- 单元测试 49/49 通过（V0.7.7，在 V0.7.6 的 48 项上新增 `add_objects` 批量载荷校验/格式化/模板同步测试 1 项）；`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -185,6 +185,16 @@
 - [x] 修正 `wall_module` 拓扑：旧版布尔开槽 n 边形在 Unity 重三角化为 276 三角（Sculta 316，首轮 job `job-mxytusk2-b110` 8/9）；改为上下横梁+三立柱框架脚本后 Sculta/Unity 均 228 三角
 - [x] Node 48/48 通过；更新 README、ART_PIPELINE、OPEN_SOURCE_REFERENCES、CROSS_PROJECT_VALIDATION、PLAN、NOTICE；版本号 0.7.6（未打 release 包）
 - [ ] 后续（未开始）：更多道具/有机或贴图路线、外部第三方工程或完整游戏场景验证；不把本次自建探针称作跨项目验证
+
+### V0.7.7 — 批量场景搭建与可玩 3D 竞技场验证（已完成）
+
+- [x] `game_unity_editor` 新增 `add_objects` 批量动作（1–200 个对象；`name/primitive/parent/position/rotation/scale/material_path/mesh_path/add_collider`）；按数组顺序解析父对象（已有对象或本批靠前对象），整批预校验名称/父路径/网格/材质/重复路径，失败不保存、成功只保存一次并返回 `object_paths`；Node 侧同步严格校验（`INVALID_INPUT`），工具描述与共享 skill 更新（工具总数仍 27，动作数 11）
+- [x] `templates/unity-slice` 与 `templates/rollball-3d` 的 `HarnessBridge.cs` 同步 `add_objects` 实现并保持单对象 `add_object` 兼容；探针工程桥同步
+- [x] 真实探针 `examples/probes/sculta-props`：`sculta-arena-kit.json` 通过 CLI `editor add_objects` 在 `Assets/Game/ScultaArena.unity` 一次创建 19 个对象（`ScultaArena` + 18 个网格，job `job-mxyugiee-9e7f`）；`get_hierarchy` job `job-mxyugtcc-6872` 读回 21 对象；缺失网格的批量请求被预校验拒绝且未写入场景（job `job-mxyuh4zm-feb3`）
+- [x] `ScultaArena.unity` 设为唯一 Build Settings 场景；新增 EditMode `PlayableArenaSceneHasBatchAssembledPropsAndClearSmokePath`；`unity_editmode_tests` job `job-mxyuhssn-28c4` **10/10 通过**（exit=0，result=Passed）
+- [x] `unity_build_windows` job `job-mxyuij8p-e62b` passed/exit=0；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0，日志 `rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`；`inspect` 错误 0/提醒 0、构建场景 1/1
+- [x] Node 49/49 通过；更新 README、ART_PIPELINE、WORKFLOW、CROSS_PROJECT_VALIDATION、OPEN_SOURCE_REFERENCES、探针 README/ASSETS；版本号 0.7.7（未打 release 包）
+- [ ] 后续（未开始）：`add_objects` 的删除/移动/组件属性修改等编辑动作、更多外部工程或完整游戏验证、贴图/有机美术路线
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

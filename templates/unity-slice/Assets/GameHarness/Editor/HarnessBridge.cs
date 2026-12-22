@@ -39,6 +39,21 @@ namespace GameHarness.Bridge
         public int segments;
         public int seed;
         public bool add_collider;
+        public BridgeObjectSpec[] objects;
+    }
+
+    [Serializable]
+    public class BridgeObjectSpec
+    {
+        public string name;
+        public string primitive;
+        public string parent;
+        public float[] position;
+        public float[] rotation;
+        public float[] scale;
+        public string material_path;
+        public string mesh_path;
+        public bool add_collider;
     }
 
     [Serializable]
@@ -77,6 +92,7 @@ namespace GameHarness.Bridge
         public string scene_path;
         public string asset_path;
         public string object_path;
+        public string[] object_paths;
         public string[] scene_paths;
         public int count;
         public int vertex_count;
@@ -98,6 +114,7 @@ namespace GameHarness.Bridge
             scene_path = "";
             asset_path = "";
             object_path = "";
+            object_paths = new string[0];
             scene_paths = new string[0];
             bounds_size = new float[0];
         }
@@ -157,6 +174,7 @@ namespace GameHarness.Bridge
                 case "get_hierarchy": GetHierarchy(request, response); break;
                 case "create_scene": CreateScene(request, response); break;
                 case "add_object": AddObject(request, response); break;
+            case "add_objects": AddObjects(request, response); break;
                 case "create_material": CreateMaterial(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
@@ -262,55 +280,137 @@ namespace GameHarness.Bridge
             Scene scene = ActiveSceneFor(request);
             if (string.IsNullOrEmpty(scene.path))
                 throw new Exception("active scene is untitled; create or open a saved scene first");
-            Transform parent = null;
-            if (!string.IsNullOrEmpty(request.parent))
+            var spec = new BridgeObjectSpec
             {
-                GameObject parentObject = FindByPath(scene, request.parent);
-                if (parentObject == null) throw new Exception("parent object not found: " + request.parent);
+                name = request.name,
+                primitive = request.primitive,
+                parent = request.parent,
+                position = request.position,
+                rotation = request.rotation,
+                scale = request.scale,
+                material_path = request.material_path,
+                mesh_path = request.mesh_path,
+                add_collider = request.add_collider,
+            };
+            string objectPath = CreateObjectInScene(scene, spec);
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
+            response.scene_path = scene.path ?? "";
+            response.object_path = objectPath;
+            response.message = "已创建对象。";
+        }
+
+        private static void AddObjects(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            if (string.IsNullOrEmpty(scene.path))
+                throw new Exception("active scene is untitled; create or open a saved scene first");
+            BridgeObjectSpec[] specs = request.objects ?? new BridgeObjectSpec[0];
+            if (specs.Length == 0) throw new Exception("objects must contain at least one object");
+            if (specs.Length > 200) throw new Exception("objects is limited to 200 entries per call");
+
+            // Pre-validate names, parents, assets and target paths before mutating the scene.
+            // If anything fails, no save happens and the Unity process exits without persisting changes.
+            var existingPaths = new HashSet<string>(StringComparer.Ordinal);
+            foreach (GameObject root in scene.GetRootGameObjects()) CollectObjectPaths(root.transform, "", existingPaths);
+            var plannedPaths = new HashSet<string>(existingPaths, StringComparer.Ordinal);
+            for (int i = 0; i < specs.Length; i++)
+            {
+                BridgeObjectSpec spec = specs[i];
+                if (spec == null) throw new Exception("objects[" + i + "] is null");
+                string name = (spec.name ?? "").Trim();
+                if (string.IsNullOrEmpty(name))
+                {
+                    if (!string.IsNullOrEmpty(spec.mesh_path))
+                        name = Path.GetFileNameWithoutExtension(NormalizeAssetPath(spec.mesh_path));
+                    else
+                    {
+                        PrimitiveType? primitive = ParsePrimitive(spec.primitive);
+                        name = primitive.HasValue ? primitive.Value.ToString() : "GameObject";
+                    }
+                }
+                if (name.IndexOf('/') >= 0 || name == "." || name == "..")
+                    throw new Exception("objects[" + i + "].name is invalid: " + spec.name);
+                string parent = NormalizeObjectPath(spec.parent);
+                if (!string.IsNullOrEmpty(parent) && !plannedPaths.Contains(parent))
+                    throw new Exception("objects[" + i + "].parent not found: " + spec.parent);
+                string path = string.IsNullOrEmpty(parent) ? name : parent + "/" + name;
+                if (plannedPaths.Contains(path))
+                    throw new Exception("objects[" + i + "] target path already exists or is duplicated: " + path);
+                if (!string.IsNullOrEmpty(spec.mesh_path))
+                {
+                    string meshPath = NormalizeAssetPath(spec.mesh_path);
+                    if (AssetDatabase.LoadAssetAtPath<Mesh>(meshPath) == null)
+                        throw new Exception("objects[" + i + "].mesh asset not found: " + spec.mesh_path);
+                }
+                if (!string.IsNullOrEmpty(spec.material_path))
+                {
+                    string materialPath = NormalizeAssetPath(spec.material_path);
+                    if (AssetDatabase.LoadAssetAtPath<Material>(materialPath) == null)
+                        throw new Exception("objects[" + i + "].material not found: " + spec.material_path);
+                }
+                spec.name = name;
+                spec.parent = parent;
+                plannedPaths.Add(path);
+            }
+
+            var created = new List<string>();
+            foreach (BridgeObjectSpec spec in specs) created.Add(CreateObjectInScene(scene, spec));
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
+            response.scene_path = scene.path ?? "";
+            response.object_paths = created.ToArray();
+            response.count = created.Count;
+            response.message = "已批量创建 " + created.Count + " 个对象。";
+        }
+
+        private static string CreateObjectInScene(Scene scene, BridgeObjectSpec spec)
+        {
+            Transform parent = null;
+            if (!string.IsNullOrEmpty(spec.parent))
+            {
+                GameObject parentObject = FindByPath(scene, spec.parent);
+                if (parentObject == null) throw new Exception("parent object not found: " + spec.parent);
                 parent = parentObject.transform;
             }
             GameObject go;
-            if (!string.IsNullOrEmpty(request.mesh_path))
+            if (!string.IsNullOrEmpty(spec.mesh_path))
             {
-                string meshAssetPath = NormalizeAssetPath(request.mesh_path);
+                string meshAssetPath = NormalizeAssetPath(spec.mesh_path);
                 Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath);
-                if (mesh == null) throw new Exception("mesh asset not found: " + request.mesh_path);
+                if (mesh == null) throw new Exception("mesh asset not found: " + spec.mesh_path);
                 go = new GameObject();
                 MeshFilter filter = go.AddComponent<MeshFilter>();
                 filter.sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>();
-                if (request.add_collider)
+                if (spec.add_collider)
                 {
                     MeshCollider meshCollider = go.AddComponent<MeshCollider>();
                     meshCollider.sharedMesh = mesh;
                 }
-                go.name = string.IsNullOrEmpty(request.name) ? Path.GetFileNameWithoutExtension(meshAssetPath) : request.name;
+                go.name = string.IsNullOrEmpty(spec.name) ? Path.GetFileNameWithoutExtension(meshAssetPath) : spec.name;
             }
             else
             {
-                PrimitiveType? primitive = ParsePrimitive(request.primitive);
+                PrimitiveType? primitive = ParsePrimitive(spec.primitive);
                 go = primitive.HasValue ? GameObject.CreatePrimitive(primitive.Value) : new GameObject();
-                go.name = string.IsNullOrEmpty(request.name) ? (primitive.HasValue ? primitive.Value.ToString() : "GameObject") : request.name;
+                go.name = string.IsNullOrEmpty(spec.name) ? (primitive.HasValue ? primitive.Value.ToString() : "GameObject") : spec.name;
             }
-            if (request.add_collider && go.GetComponent<Collider>() == null) go.AddComponent<BoxCollider>();
+            if (spec.add_collider && go.GetComponent<Collider>() == null) go.AddComponent<BoxCollider>();
             if (parent != null) go.transform.SetParent(parent, false);
-            go.transform.localPosition = ToVector3(request.position, Vector3.zero);
-            go.transform.localEulerAngles = ToVector3(request.rotation, Vector3.zero);
-            go.transform.localScale = ToVector3(request.scale, Vector3.one);
-            if (!string.IsNullOrEmpty(request.material_path))
+            go.transform.localPosition = ToVector3(spec.position, Vector3.zero);
+            go.transform.localEulerAngles = ToVector3(spec.rotation, Vector3.zero);
+            go.transform.localScale = ToVector3(spec.scale, Vector3.one);
+            if (!string.IsNullOrEmpty(spec.material_path))
             {
-                Material material = AssetDatabase.LoadAssetAtPath<Material>(NormalizeAssetPath(request.material_path));
-                if (material == null) throw new Exception("material not found: " + request.material_path);
+                Material material = AssetDatabase.LoadAssetAtPath<Material>(NormalizeAssetPath(spec.material_path));
+                if (material == null) throw new Exception("material not found: " + spec.material_path);
                 Renderer renderer = go.GetComponent<Renderer>();
                 if (renderer == null) throw new Exception("object has no Renderer; cannot assign material");
                 renderer.sharedMaterial = material;
             }
-            if (request.save) EditorSceneManager.SaveScene(scene);
-            AssetDatabase.Refresh();
-            string parentPath = string.IsNullOrEmpty(request.parent) ? "" : request.parent + "/";
-            response.scene_path = scene.path ?? "";
-            response.object_path = parentPath + go.name;
-            response.message = "已创建对象。";
+            string parentPath = string.IsNullOrEmpty(spec.parent) ? "" : spec.parent + "/";
+            return parentPath + go.name;
         }
 
         private static void CreateMaterial(BridgeRequest request, BridgeResponse response)
@@ -717,6 +817,20 @@ namespace GameHarness.Bridge
             if (list.All(s => s.path != scenePath))
                 list.Add(new EditorBuildSettingsScene(scenePath, true));
             EditorBuildSettings.scenes = list.ToArray();
+        }
+
+        private static void CollectObjectPaths(Transform transform, string parentPath, HashSet<string> paths)
+        {
+            string path = string.IsNullOrEmpty(parentPath) ? transform.name : parentPath + "/" + transform.name;
+            paths.Add(path);
+            foreach (Transform child in transform) CollectObjectPaths(child, path, paths);
+        }
+
+        private static string NormalizeObjectPath(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string[] parts = raw.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            return string.Join("/", parts);
         }
 
         private static GameObject FindByPath(Scene scene, string objectPath)

@@ -20,7 +20,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, PROCEDURAL_MESH_SHAPES } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
@@ -1540,6 +1540,76 @@ test('buildRequestPayload validates procedural mesh actions and mesh_path add_ob
   assert.equal(obj.mesh_path, 'Assets/Art/Rock.asset')
   assert.equal(obj.add_collider, true)
   assert.deepEqual(obj.position, [1, 0, 2])
+})
+
+test('buildRequestPayload validates add_objects batch payloads and formats created paths', () => {
+  const payload = buildRequestPayload('add_objects', {
+    scene_path: 'Assets/Game/ScultaArena.unity',
+    objects: [
+      { name: 'ScultaArena' },
+      {
+        name: 'Crate_A',
+        parent: 'ScultaArena',
+        mesh_path: 'Assets/Art/Sculta/crate.obj',
+        material_path: 'Assets/Art/Sculta/Materials/Wood.mat',
+        position: [1, 0, 2],
+        rotation: [-90, 0, 0],
+        scale: [1, 1, 1],
+        add_collider: true,
+      },
+    ],
+  })
+  assert.equal(payload.action, 'add_objects')
+  assert.equal(payload.save, true)
+  assert.equal(payload.objects.length, 2)
+  assert.deepEqual(payload.objects[1], {
+    name: 'Crate_A',
+    parent: 'ScultaArena',
+    mesh_path: 'Assets/Art/Sculta/crate.obj',
+    material_path: 'Assets/Art/Sculta/Materials/Wood.mat',
+    position: [1, 0, 2],
+    rotation: [-90, 0, 0],
+    scale: [1, 1, 1],
+    add_collider: true,
+  })
+  assert.equal(buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A' }], save: false }).save, false)
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { objects: [{ name: 'A' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.prefab', objects: [{ name: 'A' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: 'x' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', position: [1, 2] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', position: [1, NaN, 3] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', unexpected: 1 }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', primitive: 'pyramid' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', material_path: 'Assets/M.png' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: Array.from({ length: 201 }, (_, i) => ({ name: `O${i}` })) }), err => err.code === 'INVALID_INPUT')
+
+  const formatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-1', exit_code: 0 },
+    response: {
+      action: 'add_objects',
+      scene_path: 'Assets/Game/ScultaArena.unity',
+      object_paths: ['ScultaArena', 'ScultaArena/Crate_A'],
+      count: 2,
+      message: '已批量创建 2 个对象。',
+    },
+  })
+  assert.match(formatted, /add_objects/)
+  assert.match(formatted, /场景：Assets\/Game\/ScultaArena\.unity/)
+  assert.match(formatted, /创建对象数量：2/)
+  assert.match(formatted, /- ScultaArena\/Crate_A/)
+
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    assert.match(bridge, /case "add_objects": AddObjects\(request, response\); break;/)
+    assert.match(bridge, /private static void AddObjects\(BridgeRequest request, BridgeResponse response\)/)
+    assert.match(bridge, /case "add_object": AddObject\(request, response\); break;/)
+  }
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  assert.ok(editorTool.parameters.properties.action.enum.includes('add_objects'))
+  assert.equal(editorTool.parameters.properties.objects.maxItems, 200)
 })
 
 test('grid-content schema and validator accept the shipped template content and reject cross-field errors', () => {

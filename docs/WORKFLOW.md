@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.7.6）
+# AI 开发工作流（V0.7.7）
 
 ## 先看项目模式
 
@@ -26,7 +26,7 @@ game_preset_run(unity_compile|unity_editmode_tests|unity_build_windows)
 → game_unity_diagnose(job_id)              ← 文件/行号/错误码、失败测试、统计
 ```
 
-批处理每次启动新 Unity 进程：`add_object` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。
+批处理每次启动新 Unity 进程：`add_object` / `add_objects` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。一次布置多件道具/关卡模块用 `add_objects`（1–200 项，父对象放在数组靠前，整批预校验、失败不保存、成功只保存一次），别为每个对象各启动一次 Unity；固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。
 
 ## 数据内容与可选上下文（V0.7.4）
 
@@ -86,7 +86,7 @@ guided 规则：
 - 默认占位优先：Cube / Sphere / 纯色 / 程序化纹理 / UI 卡片；3D 低模优先用 `game_unity_editor(action=create_procedural_mesh)` 直接生成 `ramp / stairs / arch / column / disc / rock`；
 - 外部素材：先放 `ArtIncoming/` → `game_art_inspect` 检查 → 移入 `Assets/Art/...` → 记录 `docs/assets/ASSETS.md`（来源、作者、许可、状态）；
 - 免费 CC0 素材（Kenney / Quaternius / Poly Haven / ambientCG）、Blender 脚本路线见 `docs/ART_PIPELINE.md`；Blender 需用户先安装；
-- 硬表面低模可选 Sculta（外部 GPL-3.0-or-later 工具，不随 Game Harness 分发）：先 `game_sculta_status` 检查；优先用 `game_sculta_generate(recipe=...)` 的 8 个内置模板（`crate/barrel/platform/door/barrier/wall_module/pipe/gear`，也可 `sculta recipes` 查看），或传 `script`/`script_path` 自定义脚本生成 OBJ/PNG/源脚本并复制到 `Assets/Art/Sculta/`；脚本用 `align(z, min, 0)` 贴地，Unity `add_object` 用 `rotation: [-90, 0, 0]`；OBJ 无 UV/法线，只适合纯色低模原型；先 `game_art_inspect` 确认再入场景；
+- 硬表面低模可选 Sculta（外部 GPL-3.0-or-later 工具，不随 Game Harness 分发）：先 `game_sculta_status` 检查；优先用 `game_sculta_generate(recipe=...)` 的 8 个内置模板（`crate/barrel/platform/door/barrier/wall_module/pipe/gear`，也可 `sculta recipes` 查看），或传 `script`/`script_path` 自定义脚本生成 OBJ/PNG/源脚本并复制到 `Assets/Art/Sculta/`；脚本用 `align(z, min, 0)` 贴地，Unity `add_object` 用 `rotation: [-90, 0, 0]`（批量布置用 `add_objects` 并在 items 里逐项写同一旋转）；OBJ 无 UV/法线，只适合纯色低模原型；先 `game_art_inspect` 确认再入场景；
 - 不复制任何参考游戏的代码、素材、内部命名或界面。
 
 ## REA 参考拆解的位置（V0.7）
