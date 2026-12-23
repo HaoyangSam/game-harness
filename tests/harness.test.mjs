@@ -39,6 +39,8 @@ import { buildProjectContext, exportProjectContext, CONTEXT_JSON_FILE, CONTEXT_M
 import { createSnapshot, listSnapshots, restoreSnapshot, latestSnapshot, hashTree } from '../lib/snapshots.mjs'
 import { recordPlaytest, readPlaytests, addVersion, listVersions, diffVersions, latestVersion } from '../lib/playtests.mjs'
 import { startStudio } from '../lib/studio.mjs'
+import { doctorFix } from '../lib/doctor.mjs'
+import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherState, REPO_ROOT } from '../launcher/launcher-core.mjs'
 import { callTool } from '../lib/tools.mjs'
 import { apply, tools, skill } from '../index.mjs'
 
@@ -5494,4 +5496,185 @@ test('studio: CLI studio command serves the page on 127.0.0.1 and stops when kil
       await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 2000))])
     }
   }
+})
+
+// ---------- 一键启动器 v1 + runtime/manifest.json ----------
+
+const LAUNCHER_PATH = path.resolve(path.dirname(CLI_PATH), '..', 'launcher', 'launcher-core.mjs')
+
+test('launcher: runtime manifest pins Node sha256, Unity 6000.7.1f1, default flagship and no rea preinstall', () => {
+  const manifest = loadManifest(REPO_ROOT)
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'))
+  assert.equal(manifest.schema, 1)
+  assert.equal(manifest.harness.version, pkg.version)
+  assert.equal(manifest.unity.recommended, '6000.7.1f1')
+  assert.equal(manifest.unity.needs_login, true)
+  assert.equal(manifest.unity.auto_download, false)
+  assert.match(manifest.node.sha256, /^[0-9a-f]{64}$/)
+  assert.match(manifest.node.download_url, /^https:\/\/nodejs\.org\/dist\/v22\.\d+\.\d+\/node-v[\d.]+-x64\.msi$/)
+  assert.ok(manifest.node.size_bytes > 1000000)
+  assert.equal(manifest.templates.default, 'survivor')
+  for (const item of manifest.templates.items) {
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, ...item.dir.split('/'))), '缺少模板目录：' + item.dir)
+  }
+  assert.equal(manifest.rea_agents.preinstall, false)
+  assert.ok(Array.isArray(manifest.modules.builtin))
+
+  // .cmd 里的 Node 下载常量必须和清单一致，并真的做了指纹核对 + msiexec
+  const cmd = fs.readFileSync(path.join(REPO_ROOT, 'launcher', 'GameHarnessLauncher.cmd'), 'utf8')
+  assert.ok(cmd.includes(manifest.node.download_url))
+  assert.ok(cmd.includes(manifest.node.sha256))
+  assert.ok(cmd.includes('Get-FileHash'))
+  assert.ok(cmd.includes('msiexec'))
+  assert.ok(cmd.includes('launcher-core.mjs'))
+
+  // 小白文档：没有内部术语，入口写的是双击启动器
+  const quickstart = fs.readFileSync(path.join(REPO_ROOT, 'QUICKSTART.md'), 'utf8')
+  assert.ok(quickstart.includes('GameHarnessLauncher.cmd'))
+  assert.doesNotMatch(quickstart, STUDIO_BANNED)
+  const setup = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'ENGINE_SETUP.md'), 'utf8')
+  assert.ok(setup.includes('6000.7.1f1'))
+  assert.doesNotMatch(setup, /6000\.3\.x|6\.3 LTS/)
+
+  // sha256 校验函数
+  const blobDir = tempDir()
+  const blob = path.join(blobDir, 'blob.bin')
+  fs.writeFileSync(blob, 'hello')
+  assert.equal(verifySha256(blob, '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'), true)
+  assert.equal(verifySha256(blob, '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'.toUpperCase()), true)
+  assert.equal(verifySha256(blob, 'deadbeef'), false)
+  assert.equal(verifySha256(path.join(blobDir, 'missing.bin'), 'deadbeef'), false)
+})
+
+test('launcher: mcp config writer backs up, merges and never clobbers other entries', () => {
+  const home = tempDir()
+  const manifest = loadManifest(REPO_ROOT)
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
+  fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ theme: 'dark', mcpServers: { other: { command: 'x' } } }, null, 2))
+  let results = applyMcpConfigs({ repoRoot: REPO_ROOT, workspace: '/tmp/game', home, env: {}, manifest, now: '2026-12-23T00:00:00.000Z' })
+  const claude = results.find(r => r.id === 'claude_code')
+  assert.equal(claude.status, 'updated')
+  assert.ok(claude.backup && fs.existsSync(claude.backup))
+  assert.match(path.basename(claude.backup), /^\.claude\.json\.bak-/)
+  const merged = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'))
+  assert.equal(merged.theme, 'dark')
+  assert.equal(merged.mcpServers.other.command, 'x')
+  assert.equal(merged.mcpServers['game-harness'].command, 'node')
+  assert.deepEqual(merged.mcpServers['game-harness'].args, [path.join(REPO_ROOT, 'bin', 'game-harness.mjs'), 'mcp', '--workspace', '/tmp/game'])
+  for (const id of ['claude_desktop', 'cursor', 'dsh']) assert.equal(results.find(r => r.id === id).status, 'skipped')
+
+  // 再写一次：已是最新，不重写、不再多出备份
+  results = applyMcpConfigs({ repoRoot: REPO_ROOT, workspace: '/tmp/game', home, env: {}, manifest, now: '2026-12-23T00:00:01.000Z' })
+  assert.equal(results.find(r => r.id === 'claude_code').status, 'unchanged')
+  assert.equal(fs.readdirSync(home).filter(n => n.startsWith('.claude.json.bak-')).length, 1)
+
+  // Cursor / Claude Desktop / DSH 存在时：新建 JSON、坏 JSON 跳过不改、DSH 给官方插件命令
+  fs.mkdirSync(path.join(home, '.cursor'), { recursive: true })
+  fs.mkdirSync(path.join(home, '.dsh'), { recursive: true })
+  fs.mkdirSync(path.join(home, 'AppData', 'Roaming', 'Claude'), { recursive: true })
+  const badDesktop = path.join(home, 'AppData', 'Roaming', 'Claude', 'claude_desktop_config.json')
+  fs.writeFileSync(badDesktop, '{ broken json')
+  results = applyMcpConfigs({ repoRoot: REPO_ROOT, workspace: '/tmp/game', home, env: {}, manifest })
+  assert.equal(results.find(r => r.id === 'cursor').status, 'created')
+  assert.ok(fs.existsSync(path.join(home, '.cursor', 'mcp.json')))
+  assert.equal(results.find(r => r.id === 'claude_desktop').status, 'error')
+  assert.match(results.find(r => r.id === 'claude_desktop').message, /不是合法 JSON/)
+  assert.equal(fs.readFileSync(badDesktop, 'utf8'), '{ broken json')
+  const dsh = results.find(r => r.id === 'dsh')
+  assert.equal(dsh.status, 'plugin')
+  assert.ok(dsh.command.includes('@deepseek-ai/dsh'))
+  assert.ok(dsh.command.includes(REPO_ROOT))
+})
+
+test('launcher: new board uses the flagship survivor template, and doctor --fix fills what is missing', () => {
+  const home = tempDir()
+  const ws = path.join(tempDir(), 'my-game')
+  const board = ensureBoard({ workspace: ws, template: 'survivor', repoRoot: REPO_ROOT })
+  assert.equal(board.created, true)
+  assert.equal(board.name, '我的割草幸存者')
+  assert.ok(fs.existsSync(path.join(ws, '.game-harness', 'project.json')))
+  assert.ok(fs.existsSync(path.join(ws, 'UnityProject', 'Assets', 'Game', 'Runtime', 'Survivor.Runtime.asmdef')))
+  assert.ok(fs.existsSync(path.join(ws, 'UnityProject', 'Assets', 'Game', 'Resources', 'survivor-content.json')))
+  const again = ensureBoard({ workspace: ws, template: 'grid', repoRoot: REPO_ROOT })
+  assert.equal(again.created, false)
+
+  // doctor --fix：补删掉的桥文件
+  const bridge = path.join(ws, 'UnityProject', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
+  fs.rmSync(bridge)
+  const fix1 = doctorFix(ws, { home })
+  assert.ok(fix1.fixed.includes('bridge'))
+  assert.ok(fs.existsSync(bridge))
+  assert.match(fix1.text, /\[已修复\] 补齐了编辑器桥文件/)
+  assert.ok(fs.existsSync(path.join(home, '.game-harness')))
+
+  // doctor --fix：整个 Unity 工程缺失时套默认底板
+  const bare = path.join(tempDir(), 'bare')
+  fs.mkdirSync(bare, { recursive: true })
+  initDemo(bare)
+  const fix2 = doctorFix(bare, { home })
+  assert.ok(fix2.fixed.some(item => item.startsWith('scaffold:')))
+  assert.ok(fs.existsSync(path.join(bare, 'UnityProject', 'ProjectSettings', 'ProjectVersion.txt')))
+  assert.match(fix2.text, /已套用默认底板模板/)
+
+  // CLI 入口：doctor --fix 退出 0 并输出人话
+  const cli = spawnSync(process.execPath, [CLI_PATH, 'doctor', '--fix', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(cli.status, 0, cli.stderr)
+  assert.match(cli.stdout, /\[正常\] 编辑器桥文件在/)
+  assert.match(cli.stdout, /\[正常\] 打包脚本在/)
+})
+
+test('launcher: wizard --yes prepares a new board, wires detected clients and starts studio', async () => {
+  const home = tempDir()
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
+  fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ mcpServers: {} }))
+  const ws = path.join(tempDir(), 'first-game')
+  const child = spawn(process.execPath, [LAUNCHER_PATH, 'wizard', '--yes', '--no-open', '--home', home, '--workspace', ws], { stdio: ['ignore', 'pipe', 'pipe'] })
+  let out = ''
+  try {
+    const url = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('启动器没有按时打开 studio：' + out)), 30000)
+      child.stdout.on('data', chunk => {
+        out += chunk.toString()
+        const matched = out.match(/http:\/\/127\.0\.0\.1:\d+\//)
+        if (matched) { clearTimeout(timer); resolve(matched[0]) }
+      })
+      child.on('exit', code => { clearTimeout(timer); reject(new Error('启动器提前退出：' + code + ' ' + out)) })
+    })
+    const state = await (await fetch(url + 'api/state')).json()
+    assert.equal(state.ok, true)
+    assert.equal(state.game.name, '我的割草幸存者')
+    assert.equal(state.version_number, 0)
+    for (let i = 1; i <= 6; i += 1) assert.ok(out.includes(`[${i}/6]`), '缺少步骤 ' + i)
+    assert.match(out, /Claude Code：写好了/)
+    assert.doesNotMatch(out, STUDIO_BANNED)
+    const claude = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'))
+    const args = claude.mcpServers['game-harness'].args
+    assert.deepEqual(args.slice(-2), ['--workspace', ws])
+    assert.equal(fs.readdirSync(home).filter(n => n.startsWith('.claude.json.bak-')).length, 1)
+    assert.equal(readLauncherState(home).last_workspace, ws)
+  } finally {
+    if (child.exitCode === null) {
+      child.kill()
+      await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 2000))])
+    }
+  }
+})
+
+test('launcher: status/update/help entry points behave and update refuses non-git installs', () => {
+  const home = tempDir()
+  const status = spawnSync(process.execPath, [LAUNCHER_PATH, 'status', '--json', '--home', home], { encoding: 'utf8' })
+  assert.ok(status.status === 0 || status.status === 1)
+  const info = JSON.parse(status.stdout)
+  assert.equal(info.node.ok, true)
+  assert.equal(typeof info.unity.ok, 'boolean')
+  assert.equal(info.last_workspace, null)
+  const text = spawnSync(process.execPath, [LAUNCHER_PATH, 'status', '--home', home], { encoding: 'utf8' })
+  assert.match(text.stdout, /rea-agents 预下载：否/)
+  assert.doesNotMatch(text.stdout, STUDIO_BANNED)
+  const fakeRepo = tempDir()
+  const upd = spawnSync(process.execPath, [LAUNCHER_PATH, 'update', '--repo', fakeRepo], { encoding: 'utf8' })
+  assert.equal(upd.status, 1)
+  assert.match(upd.stdout, /不是 git 仓库安装/)
+  const help = spawnSync(process.execPath, [LAUNCHER_PATH, 'help'], { encoding: 'utf8' })
+  assert.match(help.stdout, /GameHarnessLauncher\.cmd/)
 })

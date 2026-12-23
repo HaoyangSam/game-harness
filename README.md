@@ -10,16 +10,19 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.7.23 之后 · 新旗舰「割草幸存者」+ 快照回退 / 试玩 / 版本摘要（2026-12-23）
+> **不会写代码？** 从 [QUICKSTART.md](QUICKSTART.md) 开始：双击 `launcher/GameHarnessLauncher.cmd`，按屏幕提示走完 6 步，就能在浏览器里看到自己的游戏并试玩。
+
+## 当前状态：V0.7.23 之后 · 新旗舰「割草幸存者」+ 快照回退 / 试玩 / 版本摘要 / 一键启动器（2026-12-23）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试与检查 | **81/81 通过**（`npm test`）；`npm run check` 通过（含 `lib/ledger.mjs`、`lib/snapshots.mjs`、`lib/playtests.mjs`、`lib/studio.mjs`、`lib/studio-page.mjs`） |
-| 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / snapshot / playtest / version / studio / mcp / tools` |
+| 单元测试与检查 | **86/86 通过**（`npm test`）；`npm run check` 通过（含 `lib/ledger.mjs`、`lib/snapshots.mjs`、`lib/playtests.mjs`、`lib/studio.mjs`、`lib/studio-page.mjs`、`lib/doctor.mjs`、`launcher/launcher-core.mjs`） |
+| 软件版 CLI | 已完成：`doctor [--fix] / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / snapshot / playtest / version / studio / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
 | DSH 插件 | 已完成；注册 **33** 个 `game_*` 工具（与软件版共用 `lib/tools.mjs`） |
+| 新旗舰第 5 步（V0.7.23 之后） | **一键启动器 v1**（`QUICKSTART.md`、`docs/launcher.md`、`runtime/manifest.json`）：`launcher/GameHarnessLauncher.cmd`（双击入口；有 Node 直接进向导，没 Node 先 `curl.exe` 下载 v22.23.2 MSI → `Get-FileHash` 对清单 sha256 → `msiexec` 安装；不静默装 Unity）+ `launcher/launcher-core.mjs`（`wizard` 六步：查 Node → 查 Unity/Hub → 许可提示 → 给检测到的 Claude Code / Claude Desktop / Cursor 写 `mcpServers["game-harness"]`（改前备份 `*.bak-<时间>`、坏 JSON 跳过不改、已一致不重写、没装跳过）+ DSH 给官方插件命令；`--yes` 免问答、`--dsh-plugin` 才尝试装插件 → 选底板（默认新旗舰 survivor，可改 grid 旧夹具）并建游戏 → 起 studio 打开浏览器；另有 `status` / `fix` / `update`（仅 git pull --ff-only））；`runtime/manifest.json` 钉住 Node 22.23.2 下载地址 + sha256 + 大小、Unity 6000.7.1f1（需登录、不自动下载）、模板与默认底板 survivor、`rea_agents.preinstall=false`；`doctor --fix`（`lib/doctor.mjs`）补 `~/.game-harness`、docs 目录、缺失的编辑器桥或打包脚本、缺失的整套默认底板；`docs/ENGINE_SETUP.md` 版本同步为 6000.7.1f1；新增 5 条 `launcher:` 单测（清单与 .cmd 常量一致、sha256 校验、MCP 合并/备份/坏 JSON/未装跳过、wizard 全流程、status/update/help）。**未在全新 Windows（无 Node/无 Unity）实机走下载安装**；DSH 插件命令、Claude Desktop 读取、`update` 真实 git pull 未实测；真人试玩未验证 |
 | 新旗舰第 1–4 步（V0.7.23 之后） | **Studio v1**（`docs/studio.md`）：`lib/studio.mjs` + `lib/studio-page.mjs` + CLI `studio [--port <端口>] [--no-open]`（127.0.0.1 单页，零依赖）：一屏显示「我的游戏 · 第 N 版」+ 五段人话阶段（刚起步→能玩了→有内容了→好玩了→可以分享了，不显示内部编号）+ 上次试玩分数 / 最新截图大图（可切上一版）/ 这一轮改了什么（≤3 条）/ [▶ 试玩][↩ 回到上一版][发给朋友 占位] / 已确认（能编译、测试 N/N、能打包、截图已看）/ 底部一句话输入 + 4 快捷词；试玩自动计时，回来弹 4 问写 `playtests.json` 并对比上次分数；出错一句人话 + [让 AI 修] + 折叠「给懂技术的人看」；API `GET /api/state|snapshots|doctor|shot`、`POST /api/snapshots/restore|playtests|launch|inbox`；单测断言页面文案无内部术语、回退后文件逐字节回到快照（81/81 中 6 条 studio 测试）；`examples/survivor-slice` 已记录第 1 版与快照并实拍页面核对排版；「发给朋友」为占位、收件箱 `inbox.jsonl` 由下一轮 AI 读取、试玩分数需真人上手（未验证）。**快照回退**：`lib/snapshots.mjs` + CLI `snapshot create/list/latest/restore` + 工具 `game_snapshot_create/list/restore`（存 `.game-harness/snapshots/<seq>/`，排除 Library/Builds 等；`game_unity_editor` 写动作与任务开工前自动快照；恢复前自动存“回退前”快照，摘要不一致拒恢复）。**试玩与版本**：`lib/playtests.mjs` + CLI `playtest add/list`、`version add/list/show` + 工具 `game_playtest_record`、`game_version_add/list`（写版本摘要自动快照，diff 上一版的 1–3 条人话变更与试玩分数）。**新旗舰**：`templates/survivor-slice/`（俯视角割草幸存者：4 武器 / 4 敌人 / 9 波次 / 10 升级 / 5 分钟；规则零引擎依赖；EditMode 13/13、Windows 构建、`-gh-smoke` 通过；截图 `docs/screenshots/`；选型报告 `docs/flagship.md`）；`scaffoldUnityProject` 默认模板改为 `survivor`，`grid` 降级为回归夹具；真人 10 分钟试玩**未验证** |
 | V0.7.23 UI 画布与布局构建 | `game_unity_editor` 新增 `create_ui_canvas` / `add_ui_element` / `get_ui_layout`（动作数 37）：`create_ui_canvas` 在已有场景创建 Screen Space Overlay Canvas（自动加 `CanvasScaler`、`GraphicRaycaster`，按需创建唯一 `EventSystem`；默认 `constant_pixel_size` / `ui_scale_factor=1` / `ui_sort_order=0` / `ui_pixel_perfect=false` / `ui_event_system=true`，缩放模式支持 `ui_reference_resolution` 与 `ui_match_width_or_height`，跨模式专属字段会被拒绝）；`add_ui_element` 批量添加 `empty / panel / image / text / button`（1–100 项，支持父子层级、9 点锚点与 stretch、`anchor_min/anchor_max/pivot/anchored_position/size_delta`、颜色、文本/字号/对齐、按钮 `interactable` 与 horizontal/vertical/grid 布局组，整批预校验失败不落盘、成功保存一次）；`get_ui_layout` 只读返回 Canvas/CanvasScaler/GraphicRaycaster 摘要、元素层级、RectTransform 锚点/偏移/rect、`world_corners`、`world_rect_*` 与 `screen_rect_*`（强制布局重建后采样，不保存场景）。新探针 `examples/probes/ui-canvas` 自建 `UiLab.unity`（2 Canvas、10 个 UI 元素、唯一 EventSystem）并用 `UiCanvasTests` 2 项验证层级持久化与布局数值；真实 EditMode `job-my097es9-4caa` **9/9 通过**（RollBall 7 + `UiCanvasTests` 2），`get_ui_layout` `job-my09768i-c816` 实测主 Canvas 640×480 与 ScaleCanvas/GridLayoutGroup 单元格坐标；整批重复路径、缺失父级、前置引用、重复 Canvas、常量模式传 ref 等负向均被拒且场景哈希不变；T1 done / G0 passed；外部 RedRunner 副本更新 0.7.23 复验 `Assets/Validation/V0723UiScene.unity`（1 Canvas/8 RectTransform/唯一 EventSystem，布局 `job-my09b0n6-ab72`，EditMode 2/2 `job-my09ba19-9036`，T13 done）；全部 15 份桥与 asmdef 同步 `0.7.23` + `GAME_HARNESS_UGUI` 条件编译（SHA256 `048006824CC0…`）；依赖工程已安装 `com.unity.ugui`，不生成美术/字体资产、不做 TextMeshPro 高级排版或运行时点击交互测试 |
 | V0.7.22 Play Mode 运行态预览 | `game_unity_editor` 新增 `capture_runtime_preview`（动作数 34）：按 `scene_path` 打开场景并进入真实 Play Mode，等待 `wait_frames`（0–600 整数，默认 30）帧后截图；`camera_path` 可选（省略时依次选 `Camera.main`、启用的场景相机、按包围盒临时创建自动相机），`width`/`height` 64–2048 默认 960×540，`output_path` 在 workspace 内且为 `.png`（默认 `.game-harness/previews/runtime-*.png`），`background_color` 仅用于无相机临时相机；返回预览路径/字节数与运行态快照 `runtime_scene_path / runtime_frames / runtime_time_seconds / runtime_realtime_seconds / runtime_object_count / runtime_console_error_count / runtime_console_errors / runtime_camera_path / runtime_camera_created`；桥以 `GAME_HARNESS_BRIDGE_KEEP_ALIVE=1` + 状态文件跨域重载恢复，省略 `-quit` 并以图形模式启动，写 PNG 后统计活动场景根对象后代 Transform 数、读取 Console 错误摘要（最多 20 条、过滤内部 Search 噪声），写响应后退出进程结束 Play Mode，不保存场景；失败写 `ok=false` 并 exit=1，90 秒看门狗。新探针 `examples/probes/runtime-preview` 用自建 `Mover`（逐帧移动/旋转并在运行时生成 `RuntimeMarker`）与 `RuntimeErrorProbe` 真实验证：`RuntimeLab.unity` 第 3 帧（480×270、57822 字节、18 对象、Console 0）与第 35 帧（56355 字节、18 对象）画面内容不同；`ErrorLab.unity` 第 4 帧（320×180、26670 字节、16 对象、Console 错误 1 条 `RuntimeErrorProbe expected error`）；缺失 `camera_path` 被拒 exit=1 且不生成 PNG；场景文件哈希运行前后一致；EditMode `job-my07zl8w-66a9` **9/9 通过**（RollBall 7 + `RuntimePreviewTests` 2），T1 done / G0 passed；外部 RedRunner 副本更新 0.7.22 复验 `Assets/Scenes/Play.unity` 第 5 帧（9877 字节、388 对象）与第 60 帧（9829 字节、284 对象、显式 `Main Camera`）均 exit=0、Console 0，`Play.unity` 哈希不变，T12 done；全部 14 份桥与 `package.json` 同步 `0.7.22`；无相机临时自动相机、`background_color` 与 `wait_frames=0` 分支尚未单独做真实 Unity 截图验证 |
@@ -102,6 +105,8 @@
 Set-Location "C:\Users\admin\Documents\game-harness"
 
 node bin/game-harness.mjs doctor
+node bin/game-harness.mjs doctor --fix --workspace "D:\MyGame"
+node launcher/launcher-core.mjs status            # 启动器体检（或双击 launcher\GameHarnessLauncher.cmd）
 node bin/game-harness.mjs init --workspace "D:\MyGame" --name "我的游戏" --genre "3D 物理" --core-loop "滚球收集"
 node bin/game-harness.mjs mode guided --workspace "D:\MyGame"   # 用户在终端切换模式
 node bin/game-harness.mjs scaffold --workspace "D:\MyGame" --template rollball
@@ -119,7 +124,7 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 
 | 命令 | 作用 |
 | --- | --- |
-| `doctor` | 探测 Unity Hub / Unity Editor 与项目路径（当前仅支持 Unity） |
+| `doctor [--fix] [--workspace <dir>]` | 探测 Unity Hub / Unity Editor 与项目路径；`--fix` 补齐缺的东西（`~/.game-harness`、docs 目录、编辑器桥/打包脚本、整套默认底板），不改已有文件 |
 | `init --name ... [--mode guided\|free]` | 由用户初始化 `.game-harness`、GDD、范围卡、AGENTS.md；模式后续由用户用 `mode` 切换 |
 | `mode <guided\|free>` | 仅用户：切换项目模式并刷新 `AGENTS.md`；工具不提供代理改模式入口 |
 | `scaffold [--template survivor\|grid\|rollball]` | 套用 Unity 模板（默认 `survivor` 新旗舰；`grid` 旧夹具；含 `HarnessBridge.cs` 与 `BuildGame.cs`，不覆盖已有文件） |
@@ -221,8 +226,8 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 81 个单元测试
-npm run check            # 语法检查（含 lib/ledger.mjs）
+npm test                 # 86 个单元测试
+npm run check            # 语法检查（含 lib/ledger.mjs、lib/doctor.mjs、launcher/launcher-core.mjs）
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
 ```
@@ -232,6 +237,11 @@ node scripts/doctor.mjs  # 探测 Unity
 ```text
 game-harness/
 ├─ index.mjs                 ← DSH 插件薄适配器
+├─ QUICKSTART.md             ← 编程小白 6 步上手（双击启动器）
+├─ launcher/                 ← 一键启动器
+│  ├─ GameHarnessLauncher.cmd ← Windows 双击入口（无 Node 时引导下载并校验 sha256）
+│  └─ launcher-core.mjs      ← 启动向导 + status / fix / update
+├─ runtime/manifest.json     ← 推荐 Node（含 sha256）/ Unity 版本 / 模板 / AI 工具接入清单
 ├─ bin/game-harness.mjs      ← 软件版 CLI + MCP 入口
 ├─ lib/
 │  ├─ tools.mjs              ← 33 个工具的唯一定义（DSH/MCP/CLI 共用）
@@ -252,7 +262,10 @@ game-harness/
 │  ├─ reference.mjs          ← REA 参考拆解（Unity 源码/构建、JS 应用、APK、报告渲染）
 │  ├─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
 │  ├─ content.mjs            ← grid-content.json 严格 token 校验与 schema 约束
-│  └─ context.mjs            ← 可选项目上下文快照（.game-harness/context/）
+│  ├─ context.mjs            ← 可选项目上下文快照（.game-harness/context/）
+│  ├─ doctor.mjs             ← 环境自检与修复（doctor --fix / 启动器 fix）
+│  ├─ studio.mjs             ← studio 本地网页控制台（状态推导 + API + 启停）
+│  └─ studio-page.mjs        ← studio 单页 HTML（零外部资源）
 ├─ templates/unity-slice/    ← GridRun 2D 模板（含 MetaProgress、HarnessBridge 0.7.23、BuildGame、grid-content）
 ├─ templates/rollball-3d/    ← RollBall 3D 物理模板（含 HarnessBridge 0.7.23、BuildGame、EditMode + PlayMode 测试）
 ├─ templates/sculta-props/   ← 8 个 MIT Sculta 道具模板脚本 + recipes.json + README
@@ -281,9 +294,11 @@ game-harness/
 ├─ docs/REFERENCE_STUDY.md   ← REA 参考拆解指南与合规边界
 ├─ docs/ART_PIPELINE.md      ← 3D 美术与资源管线（程序化/导入/CC0/Blender/Sculta）
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
+├─ docs/studio.md            ← studio 本地网页面板设计与实测
+├─ docs/launcher.md          ← 一键启动器设计与实测记录
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流、证据与任务纪律
-└─ tests/harness.test.mjs    ← 68 个单元测试（含模板同步守护、材质/网格/拓扑/参数化预览/网格复制与引用刷新/预制体资产/动画片段/运行态预览/UI 画布与布局动作校验、PlayMode 平台校验与二进制 inspect 边界）
+└─ tests/harness.test.mjs    ← 86 个单元测试（含模板同步守护、材质/网格/拓扑/参数化预览/网格复制与引用刷新/预制体资产/动画片段/运行态预览/UI 画布与布局动作校验、PlayMode 平台校验与二进制 inspect 边界）
 ```
 
 ## 许可与边界

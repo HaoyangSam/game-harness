@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "name": "Game Harness 启动清单",
+  "updated_at": "2026-12-23",
+  "harness": {
+    "version": "0.7.23",
+    "min_node": "22",
+    "cli": "bin/game-harness.mjs",
+    "studio_args": ["studio"],
+    "update": {
+      "kind": "git_pull_ff_only",
+      "note": "一键更新 = 在仓库里执行 git pull --ff-only，再重新跑 npm run check"
+    }
+  },
+  "node": {
+    "recommended": "v22.23.2",
+    "min_major": 22,
+    "platform": "win-x64",
+    "installer": "msi",
+    "download_url": "https://nodejs.org/dist/v22.23.2/node-v22.23.2-x64.msi",
+    "sha256": "ce9572ae220c345fbae2340bbb4d084e8ca5e0fe093ee7067d43094ae23be989",
+    "size_bytes": 31727616,
+    "needs_login": false,
+    "note": "只在本机找不到 Node 时由 launcher/GameHarnessLauncher.cmd 下载：先校验 sha256，再调用 msiexec 安装；已装 Node ≥ 22 就跳过"
+  },
+  "unity": {
+    "recommended": "6000.7.1f1",
+    "needs_login": true,
+    "auto_download": false,
+    "hub_download_url": "https://unity.com/download",
+    "archive_url": "https://unity.com/releases/editor/archive",
+    "note": "Unity 本体不镜像、不静默安装（要账号和许可）：只做检测 + 打开官方下载页/拉起 Unity Hub + 提示用户登录激活"
+  },
+  "templates": {
+    "default": "survivor",
+    "items": [
+      {
+        "id": "survivor",
+        "name": "割草幸存者（新旗舰）",
+        "version": "1.0.0",
+        "dir": "templates/survivor-slice",
+        "description": "俯视角自动攻击 + 波次 + 升级三选一，5 分钟一局"
+      },
+      {
+        "id": "grid",
+        "name": "格子肉鸽（旧夹具，回归用）",
+        "version": "0.7.10",
+        "dir": "templates/unity-slice",
+        "description": "走格子、选升级、打下一层；只做机制验证与回归"
+      }
+    ]
+  },
+  "modules": {
+    "dir": "modules",
+    "builtin": [],
+    "note": "第一批模块在后续步骤加入；当前为空"
+  },
+  "mcp": {
+    "server_name": "game-harness",
+    "entry": {
+      "command": "node",
+      "args": ["bin/game-harness.mjs", "mcp"]
+    },
+    "clients": [
+      { "id": "claude_code", "name": "Claude Code", "kind": "mcp_json", "config": "~/.claude.json", "detect": "~/.claude" },
+      { "id": "claude_desktop", "name": "Claude Desktop", "kind": "mcp_json", "config": "%APPDATA%/Claude/claude_desktop_config.json", "detect": "%APPDATA%/Claude" },
+      { "id": "cursor", "name": "Cursor", "kind": "mcp_json", "config": "~/.cursor/mcp.json", "detect": "~/.cursor" },
+      { "id": "dsh", "name": "DeepSeek Harness", "kind": "dsh_plugin", "detect": "~/.dsh", "plugin_command": ["npx", "-y", "@deepseek-ai/dsh", "plugin", "--profile", "web", "add", "<repo>"] }
+    ]
+  },
+  "rea_agents": {
+    "preinstall": false,
+    "note": "绝不预下载 rea-agents：它是可选高级功能，没网或没装都不影响主线"
+  }
+}

@@ -10,6 +10,7 @@ import { formatScultaRecipes } from '../lib/sculta.mjs'
 import { createSnapshot, listSnapshots, restoreSnapshot, formatSnapshotList, formatSnapshotRecord } from '../lib/snapshots.mjs'
 import { recordPlaytest, listPlaytests, addVersion, listVersions, diffVersions, formatPlaytest, formatVersion } from '../lib/playtests.mjs'
 import { startStudio } from '../lib/studio.mjs'
+import { doctorFix } from '../lib/doctor.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -57,7 +58,7 @@ function fail(error) {
 const HELP = `Game Harness CLI（也是 MCP 服务器）
 
 用法：
-  game-harness doctor [--workspace <dir>]                 检查 Unity 与项目环境
+  game-harness doctor [--fix] [--workspace <dir>]         检查 Unity 与项目环境；--fix 自动修能修的（缺的桥/打包脚本/目录/底板）
   game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--slice-minutes <5-30>] [--mode guided|free]
   game-harness mode <guided|free> [--workspace <dir>]     仅用户：切换项目运行模式（代理无权切换）
   game-harness status [--workspace <dir>]                 查看项目状态
@@ -119,6 +120,12 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   try {
     if (command === 'doctor') {
+      if (flags.fix) {
+        const report = doctorFix(workspace)
+        console.log(report.text)
+        if (!report.ok) process.exitCode = 1
+        return
+      }
       console.log(await callTool('game_engine_status', { workspace }, ctx))
       return
     }

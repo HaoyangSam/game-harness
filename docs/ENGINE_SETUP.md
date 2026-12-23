@@ -1,5 +1,7 @@
 # Unity 安装记录（已完成）
 
+> 2026-12-23 更新：小白一键启动器 `launcher/GameHarnessLauncher.cmd` 已就位（见 `QUICKSTART.md`、`docs/launcher.md`）；安装引导与推荐版本以 `runtime/manifest.json` 为准（**Unity 6000.7.1f1**）。本文下面“下一步”里的 Unity 版本已统一写成 6000.7.1f1。
+>
 > 2026-12-21 更新：已安装 **Unity 6000.7.1f1**（`C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe`），`node scripts/doctor.mjs` 可识别；V0.3 真实 EditMode 测试 11/11、Windows x64 构建与 `-gh-smoke` 冒烟测试均已跑通。下面是 LTSC 安装记录与备用方案。
 
 当前机器：Windows 10 IoT 企业版 LTSC（19044 / 21H2），i5-10400 / 16GB RAM / GT 730 2GB + UHD 630，C 盘剩余约 115GB。
@@ -19,7 +21,7 @@ powershell.exe -NoProfile -Command "Add-AppxPackage -Path 'C:\Users\admin\Downlo
 ## 下一步（需要你在已打开的 Hub 窗口里操作）
 
 1. **登录 / 注册 Unity 账号**，并在 License / 许可页激活免费的 **Personal** 许可。
-2. 进入 **Installs → Install Editor**，选 **Unity 6.3 LTS（6000.3.x）**；若列表加载失败，见下方“备用方案”。
+2. 进入 **Installs → Install Editor**，选 **Unity 6000.7.1f1**（本仓库验证过的版本，与 `runtime/manifest.json` 一致）；若列表加载失败，见下方“备用方案”。
 3. 模块保持默认即可：Windows 平台构建支持通常已内置在 Windows 版编辑器里，不需要 Android / iOS / WebGL / Documentation。若列表里单独出现 `Windows Build Support (Mono)` 可以勾选，没有也不用强求。
 4. 安装位置保持默认（`C:\Program Files\Unity\Hub\Editor\<版本>\Editor\Unity.exe`）最省事。
 5. 安装完成后在 `C:\Users\admin\Documents\game-harness` 运行：
@@ -31,9 +33,9 @@ node scripts/doctor.mjs
 期望输出包含：
 
 ```text
-Unity：已找到 6000.3.x
+Unity：已找到 6000.7.1f1
 - Unity Hub：C:\Users\admin\AppData\Local\Microsoft\WindowsApps\unityhub.exe
-- 6000.3.x: C:\Program Files\Unity\Hub\Editor\6000.3.x\Editor\Unity.exe
+- 6000.7.1f1: C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe
 ```
 
 ## 备用方案：Hub 里下载不了编辑器
@@ -41,7 +43,7 @@ Unity：已找到 6000.3.x
 当前 Hub 日志里有一次拉取编辑器列表 TLS 握手失败（`tls handshake eof`），可能是网络/代理导致。如果 Hub 界面一直刷不出可安装版本或下载失败，可以直接走官方独立安装器，不依赖 Hub 下载：
 
 1. 打开 Unity 下载存档：https://unity.com/releases/editor/archive
-2. 筛出 **Unity 6.3 LTS（6000.3.x）**，点 Downloads 列的 See all。
+2. 筛出 **Unity 6000.7.1f1**（或更新的 Unity 6 版本），点 Downloads 列的 See all。
 3. 在 **Manual installs → Windows** 下载 `UnitySetup64-<版本>.exe`（约 3–4 GB）。
 4. 运行 `.exe` 安装器，默认会装到 `C:\Program Files\Unity <版本>\Editor\Unity.exe`。
 5. 安装完成后先打开一次 Unity 编辑器，用 Unity 账号登录并激活 Personal 许可。
