@@ -169,7 +169,7 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.11";
+        public const string BridgeVersion = "0.7.12";
         private const int MaxAssets = 200;
 
         public static void Run()

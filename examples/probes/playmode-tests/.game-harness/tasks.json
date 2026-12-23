@@ -1,0 +1,129 @@
+{
+  "next_task": 3,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "运行真实 PlayMode 测试并回填证据",
+      "description": "用 unity_playmode_tests 在真实 Unity 6000.7.1f1 中跑 RollBall 运行时测试并核对隔离 XML 与任务证据。",
+      "acceptance": "PlayMode 测试覆盖并通过，XML 平台为 PlayMode",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzigb7h-945f passed；PlayMode 2/2 通过",
+          "at": "2026-12-23T02:26:04.479Z",
+          "verified": {
+            "text": "job-mxzigb7h-945f passed；PlayMode 2/2 通过",
+            "job_ids": [
+              "job-mxzigb7h-945f"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzigb7h-945f",
+                "preset": "unity_playmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T02:25:37.472Z",
+                "finished_at": "2026-12-23T02:25:47.988Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\playmode-tests\\.game-harness\\jobs\\job-mxzigb7h-945f.log",
+                "tests": {
+                  "total": 2,
+                  "passed": 2,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "PlayMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\playmode-tests\\.game-harness\\test-results\\playmode-job-mxzigb7h-945f.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 2,
+                  "total": 2,
+                  "raw": "2/2 通过"
+                },
+                {
+                  "passed": 2,
+                  "total": 2,
+                  "raw": "PlayMode 2/2"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T02:26:04.481Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T02:25:33.042Z",
+      "updated_at": "2026-12-23T02:26:04.482Z"
+    },
+    {
+      "id": "T2",
+      "title": "验证 EditMode 与 PlayMode 预设共存",
+      "description": "同一工程分别运行 EditMode 与 PlayMode 预设，确认按 job 隔离 XML 且验收门槛按平台区分。",
+      "acceptance": "EditMode 测试通过",
+      "area": "code",
+      "priority": "P1",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzigjgq-d3ba passed；EditMode 7/7 通过",
+          "at": "2026-12-23T02:26:04.658Z",
+          "verified": {
+            "text": "job-mxzigjgq-d3ba passed；EditMode 7/7 通过",
+            "job_ids": [
+              "job-mxzigjgq-d3ba"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzigjgq-d3ba",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T02:25:48.173Z",
+                "finished_at": "2026-12-23T02:25:57.598Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\playmode-tests\\.game-harness\\jobs\\job-mxzigjgq-d3ba.log",
+                "tests": {
+                  "total": 7,
+                  "passed": 7,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\playmode-tests\\.game-harness\\test-results\\editmode-job-mxzigjgq-d3ba.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 7,
+                  "total": 7,
+                  "raw": "7/7 通过"
+                },
+                {
+                  "passed": 7,
+                  "total": 7,
+                  "raw": "EditMode 7/7"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T02:26:04.661Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T02:25:33.204Z",
+      "updated_at": "2026-12-23T02:26:04.661Z"
+    }
+  ]
+}

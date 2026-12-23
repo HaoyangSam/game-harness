@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.11 更新）
+# Game Harness 项目方案（V0.7.12 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,6 +23,11 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
+- **V0.7.12 已验证部分（2026-12-23 · PlayMode 运行时测试预设）**：
+  - 新增 `unity_playmode_tests` 预设（`-batchmode -nographics -runTests -testPlatform PlayMode`），测试 XML 按 job 隔离为 `test-results/playmode-<jobId>.xml`；`parseNUnitXml` 读取 `<property name="platform">`，诊断与 `verifyEvidence` 在 XML 声明平台与预设不符时拒判（`EVIDENCE_TESTS_PLATFORM_MISMATCH` / 诊断未通过）。
+  - 任务验收文本点名 `EditMode` 时必须提供 `unity_editmode_tests`，点名 `PlayMode` 时必须提供 `unity_playmode_tests`，两个平台都点名则两项都要有，只写“测试”则任一平台通过即可；均要求本任务 XML 全部通过（`EVIDENCE_TESTS_REQUIRED`）。
+  - RollBall 模板补 `Assets/RollBall/Tests/PlayMode/` 测试夹具（2 项运行时测试），新探针 `examples/probes/playmode-tests` 真实 Unity 验证：首轮失败 `job-mxzieizl-14c0`（1/2，球速度被 `FixedUpdate` 覆盖）被正确诊断；修正夹具后 PlayMode `job-mxzifflm-f505` 2/2、`job-mxzigb7h-945f` 2/2 回填 T1，同工程 EditMode `job-mxzigjgq-d3ba` 7/7 回填 T2；用 EditMode job 给验收含 PlayMode 的 T1 标 done 被 `EVIDENCE_TESTS_REQUIRED` 拒绝；G0 passed。
+  - 全量 **58/58** 单测通过（新增 PlayMode 命令/XML 快照/平台诊断/验收平台校验），`npm run check` 通过；模板与 7 份探针桥及 `package.json` 同步 `0.7.12`；未打 release 包。
 - **V0.7.11 已验证部分（2026-12-23 · 外部验证 E 与真实 MCP 客户端）**：
   - 陌生开源 Unity 6 游戏工程 `BayatGames/RedRunner`（MIT，master `0d96182b…`，声明 6000.2.6f2）在仓库外副本由 6000.7.1f1 打开（包 43→50、Test Framework 1.6.0→1.9.0）：`inspect`、`reference-study`（120 类 / 17 类设计信号）、`unity_compile`（`job-mxzh5qqb-2c28`）、自建 EditMode 夹具 **2/2**（`job-mxzh6lx8-2b5d`，真实 `OpenScene` 二进制 `Play.unity`）、Windows 构建（`job-mxzh7a6n-77b8`，`set_build_scenes` 显式设为 `Play.unity`，只打包 1 个场景）全部通过。
   - **18 个编辑器桥动作**在 RedRunner 验证副本逐项通过（T4，18 个 job 全 exit=0）；任务 T1–T5 全 `done`、G0 `passed`（`job-mxzheavw-ae37`）、G1–G5 `pending`；负向实测旧 job `EVIDENCE_JOB_STALE`、跨任务复用 `EVIDENCE_JOB_REUSED` 均被拒。
@@ -35,7 +40,7 @@
   - 桥与场景：`HarnessBridge.cs` 加 `BridgeVersion = "0.7.10"`，Node 侧按 `MIN_BRIDGE_VERSION` 拒绝缺失/过旧桥；`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建显式启用且存在的场景，缺失/空直接失败并输出场景清单，诊断校验清单数量；两份模板与 8 个 BuildGame 副本、7 份桥文件同步。
   - Sculta / APK：原生 sculta 必须 `--version` 报告 `0.4.7`（PATH 不兼容回退 npx，显式不兼容报错）；`script_path` 限 workspace 内 realpath 且 `.sculta` 后缀；同名输出默认拒绝覆盖（`SCULTA_TARGET_EXISTS`），`overwrite: true` 先备份 `.bak-<时间戳>` 并移除本次未生成的旧 PNG/GLB；APK 中央目录/条目数设上限，条目改为 64 KB 分块流式解压并硬截断输出（`uncompSize=0` zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），`libunity.so` 版本检测流式扫描不保留双份大内存。
   - 同步与文档：新增模板桥/构建脚本/示例副本/package 版本同步守护测试；`listJobs` 过滤遗留 `*.spec.json`；README 去掉状态表与历史小节双重记账；`npm run check` 纳入 `lib/ledger.mjs`；`npm test` 55/55 通过（含宿主 Windows 真实环境运行）；V0.7.9 的 4 个旧探针桥已同步为 0.7.10（旧桥拒绝由单测桩覆盖）。
-- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界），`npm run check` 通过。
+- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收），`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -250,7 +255,16 @@
 - [x] 修复 `inspect` 对 Unity 二进制序列化场景/预制体/Build Settings 误报 0 对象/0 场景：`binary_serialized` 显式未解析、计数与提醒、上下文透传；新增单测 56/56 通过
 - [x] 真实 Claude Code 2.1.337 用临时 `--mcp-config` 验证 `game_project_get` / `game_unity_inspect` 与非法 job id 错误返回；未改全局配置
 - [x] 文档更新（README、CROSS_PROJECT_VALIDATION、WORKFLOW、MCP_SETUP、REFERENCE_STUDY、PLAN）；桥与 package 版本同步 0.7.11（未打 release 包）
-- [ ] 后续：第二款二进制序列化外部工程复验；真实 MCP 客户端的写动作/长任务/资源与提示；PlayMode/覆盖率；G3 真人试玩仍 2/5
+- [ ] 后续：第二款二进制序列化外部工程复验；真实 MCP 客户端的写动作/长任务/资源与提示；测试过滤/覆盖率；G3 真人试玩仍 2/5
+
+### V0.7.12 — PlayMode 运行时测试预设与平台证据门槛（已完成）
+
+- [x] `lib/engines.mjs` / `lib/job-runner.mjs` / `lib/unity-parsers.mjs`：新增 `unity_playmode_tests`，XML 按 job 隔离为 `playmode-<jobId>.xml`，解析并记录 NUnit XML `platform` 属性与摘要
+- [x] `lib/evidence.mjs` / `lib/unity-diagnostics.mjs`：证据回查与诊断校验 XML 平台，不匹配拒判（`EVIDENCE_TESTS_PLATFORM_MISMATCH`）；`formatDiagnosis` 输出 PlayMode 统计
+- [x] `lib/harness.mjs`：验收测试门槛按平台解析——点名 EditMode/PlayMode 分别要求对应预设，两者都点名要求同时具备，只写“测试”任选其一；拒绝信息含所需预设
+- [x] 工具描述/CLI 帮助同步；RollBall 模板与 `examples/probes/playmode-tests` 同步 PlayMode 测试夹具；新增单测（58/58）覆盖命令、XML 快照、平台误配、任务验收拒判
+- [x] 真实 Unity 6000.7.1f1 探针：失败/通过/同工程 EditMode 共存/平台错配拒判/签名证据回填 T1+T2/G0 均验证；文档更新；桥与包版本 0.7.12（未打 release 包）
+- [ ] 后续：测试过滤/覆盖率；外部工程 PlayMode 复验；渲染画面/输入验证仍不在 PlayMode 批处理范围内
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 
@@ -274,7 +288,7 @@
 | GT 730 性能有限 | 2D/轻量 3D、1280×720、关闭重后处理；先占位美术 |
 | AI 写散工程（弱模型） | guided 模式：一次一个 P0、证据闭环、阶段门 |
 | 强模型被规则束缚 | free 模式（用户切换）+ `game_custom_run` + 只用原语；规则仅写入 AGENTS.md 建议；`done` 仍保留可回查证据，不放宽真实性 |
-| 代理伪造/夸大验证 | evidence 强制真实 job_id，工具回查 HMAC 签名、状态/退出码、日志/XML 摘要、时间顺序、跨任务复用与数字声明，对不上就拒；验收提到测试时强制 `unity_editmode_tests` 通过；无 XML 或 `tests === null` 判未验证；这属于防误改/防直接手写（密钥在本机），不是 OS 权限隔离，不宣称挡住能读密钥的本机攻击者；模式切换入口只在用户 CLI，靠流程约束 |
+| 代理伪造/夸大验证 | evidence 强制真实 job_id，工具回查 HMAC 签名、状态/退出码、日志/XML 摘要、XML 平台、时间顺序、跨任务复用与数字声明，对不上就拒；验收点名测试平台时强制对应 `unity_editmode_tests` / `unity_playmode_tests` 通过；无 XML 或 `tests === null` 判未验证；这属于防误改/防直接手写（密钥在本机），不是 OS 权限隔离，不宣称挡住能读密钥的本机攻击者；模式切换入口只在用户 CLI，靠流程约束 |
 | Unity 版本/网络差异 | `scaffold` 动态读取内置 Test Framework 版本；`inspect` 在 manifest 缺失时回退 `packages-lock.json`；构建预设用 `-executeMethod`，缺 `BuildGame.cs` 时自动补装通用脚本；外部工程被更高版本编辑器打开会自动升级包并改写设置，外部 git 包依赖也可能因网络失败，必须在隔离副本/VCS 上运行、记录 diff；用同版本本地包替换依赖时须标注“依赖本地化” |
 | 版权/许可 | 不复制参考游戏素材/代码；只用 CC0/许可清晰素材并记录；不做破解/绕过授权组件；Sculta 为 GPL-3.0-or-later 外部可选工具，不捆绑源码/二进制、不加入 npm 依赖，只以独立进程调用并保留许可说明 |
 | REA 版本与 Windows 自检 | 本机锁定 `rea-agents@6.0.0`；6.5+/6.7+ 实测原生 DACL 自检失败，7.x 还要求更高 Node 小版本；通过 `GAME_HARNESS_REA_PACKAGE` 可覆盖并重跑探针 |

@@ -52,12 +52,13 @@ function initDemo(ws) {
   })
 }
 
-function sampleTestXml({ total = 7, passed = 7, failed = 0, skipped = 0, inconclusive = 0, result } = {}) {
+function sampleTestXml({ total = 7, passed = 7, failed = 0, skipped = 0, inconclusive = 0, result, platform = '' } = {}) {
   const finalResult = result || (failed > 0 ? 'Failed' : 'Passed')
   const failedCase = failed > 0
     ? `<test-case name="Fails" fullname="Tests.Fails" result="Failed"><failure><message>boom</message><stack-trace>at Tests.Fails</stack-trace></failure></test-case>`
     : ''
-  return `<test-run total="${total}" passed="${passed}" failed="${failed}" skipped="${skipped}" inconclusive="${inconclusive}" result="${finalResult}">${failedCase}</test-run>`
+  const platformBlock = platform ? `<properties><property name="platform" value="${platform}" /></properties>` : ''
+  return `<test-run total="${total}" passed="${passed}" failed="${failed}" skipped="${skipped}" inconclusive="${inconclusive}" result="${finalResult}">${platformBlock}${failedCase}</test-run>`
 }
 
 async function quickJob(ws, spec) {
@@ -66,7 +67,8 @@ async function quickJob(ws, spec) {
 }
 
 async function passedJob(ws, { preset = 'unity_compile', log = 'job ok', xml = null } = {}) {
-  const xmlTemplate = xml ? path.join(ws, '.game-harness', 'test-results', 'editmode-{{jobId}}.xml') : ''
+  const resultsPrefix = preset === 'unity_playmode_tests' ? 'playmode' : 'editmode'
+  const xmlTemplate = xml ? path.join(ws, '.game-harness', 'test-results', `${resultsPrefix}-{{jobId}}.xml`) : ''
   const script = xml
     ? `const fs=require('fs'),path=require('path'); console.log(${JSON.stringify(log)}); const p=process.argv[1]; fs.mkdirSync(path.dirname(p),{recursive:true}); fs.writeFileSync(p, ${JSON.stringify(xml)});`
     : `console.log(${JSON.stringify(log)})`
@@ -223,6 +225,15 @@ test('buildPresetCommand builds Unity compile/test/open commands and validates p
   assert.ok(tests.test_results_path.endsWith('editmode-{{jobId}}.xml'))
   assert.ok(tests.lock.startsWith('unity:'))
   assert.ok(tests.args.includes(tests.test_results_path))
+  const playTests = buildPresetCommand(current, ws, 'unity_playmode_tests')
+  assert.ok(playTests.args.includes('-runTests'))
+  assert.ok(playTests.args.includes('PlayMode'))
+  assert.equal(playTests.args[playTests.args.indexOf('-testPlatform') + 1], 'PlayMode')
+  assert.ok(playTests.args.some(a => a.endsWith('playmode-{{jobId}}.xml')))
+  assert.ok(playTests.test_results_path.endsWith('playmode-{{jobId}}.xml'))
+  assert.equal(playTests.label, 'Unity PlayMode 测试')
+  assert.ok(playTests.args.includes(playTests.test_results_path))
+  assert.equal(playTests.lock, tests.lock)
   const open = buildPresetCommand(current, ws, 'unity_open')
   assert.equal(open.args.includes('-batchmode'), false)
   assert.equal(open.timeout_ms, 0)
@@ -377,6 +388,7 @@ test('scaffoldUnityProject supports the rollball 3D template and rejects unknown
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'RollBall', 'Runtime', 'RollBallRules.cs')))
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'RollBall', 'Presentation', 'RollBallGame.cs')))
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'RollBall', 'Tests', 'EditMode', 'RollBallRulesTests.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'RollBall', 'Tests', 'PlayMode', 'RollBallPlayModeTests.cs')))
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Editor', 'BuildGame.cs')))
   assert.equal(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'GridRun.cs')), false)
   assert.equal(scaffoldUnityProject(ws, { template: 'grid' }).alreadyInitialized, true)
@@ -984,6 +996,105 @@ test('diagnoseUnityJob requires build success marker and checks skipped tests', 
   assert.equal(fallbackDiag.content.status, 'fallback')
   assert.ok(fallbackDiag.reasons.some(reason => /内容回退到内置默认/.test(reason)))
   assert.match(formatDiagnosis(fallbackDiag), /内容：回退内置默认/)
+})
+
+test('unity_playmode_tests snapshots XML, diagnoses platform, and rejects mismatched platform', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const playJob = await passedJob(ws, {
+    preset: 'unity_playmode_tests',
+    log: 'PlayMode 2/2 passed',
+    xml: sampleTestXml({ total: 2, passed: 2, platform: 'PlayMode' }),
+  })
+  assert.equal(playJob.tests.total, 2)
+  assert.equal(playJob.tests.platform, 'PlayMode')
+  assert.ok(playJob.test_results_path.endsWith(`playmode-${playJob.id}.xml`))
+  const diag = diagnoseUnityJob(ws, playJob.id)
+  assert.equal(diag.ok, true)
+  assert.equal(diag.job.test_platform, 'PlayMode')
+  assert.equal(diag.tests.platform, 'PlayMode')
+  assert.match(formatDiagnosis(diag), /PlayMode 测试：2\/2 通过/)
+  const verified = verifyEvidence(ws, `${playJob.id} passed；PlayMode 2/2 通过`)
+  assert.equal(verified.checks[0].tests.platform, 'PlayMode')
+
+  const wrongPlatformJob = await passedJob(ws, {
+    preset: 'unity_editmode_tests',
+    log: 'EditMode 2/2 passed',
+    xml: sampleTestXml({ total: 2, passed: 2, platform: 'PlayMode' }),
+  })
+  const wrongDiag = diagnoseUnityJob(ws, wrongPlatformJob.id)
+  assert.equal(wrongDiag.ok, false)
+  assert.ok(wrongDiag.reasons.some(reason => /测试 XML 平台为 PlayMode，不是 EditMode/.test(reason)))
+  assert.throws(
+    () => verifyEvidence(ws, `${wrongPlatformJob.id} passed`),
+    err => err.code === 'EVIDENCE_TESTS_PLATFORM_MISMATCH',
+  )
+})
+
+test('task acceptance requires matching test platform and accepts either for generic test wording', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const editTask = createTask(ws, { title: 'EditMode 任务', acceptance: 'EditMode 测试通过' })
+  const playTask = createTask(ws, { title: 'PlayMode 任务', acceptance: 'PlayMode 测试覆盖并通过' })
+  const genericTask = createTask(ws, { title: '通用测试任务', acceptance: '自动化测试通过' })
+  const bothTask = createTask(ws, { title: '双平台测试任务', acceptance: 'EditMode 与 PlayMode 测试都通过' })
+
+  const compileJob = await passedJob(ws, { log: 'compile ok' })
+  for (const task of [editTask, playTask, genericTask, bothTask]) {
+    assert.throws(
+      () => updateTask(ws, task.id, { evidence: `${compileJob.id} passed`, status: 'done' }),
+      err => err.code === 'EVIDENCE_TESTS_REQUIRED',
+      `${task.id} should reject compile-only evidence`,
+    )
+  }
+
+  const playForEdit = await passedJob(ws, {
+    preset: 'unity_playmode_tests',
+    xml: sampleTestXml({ total: 1, passed: 1, platform: 'PlayMode' }),
+  })
+  assert.throws(
+    () => updateTask(ws, editTask.id, { evidence: `${playForEdit.id} passed；PlayMode 1/1 通过`, status: 'done' }),
+    err => err.code === 'EVIDENCE_TESTS_REQUIRED',
+  )
+
+  const playForPlay = await passedJob(ws, {
+    preset: 'unity_playmode_tests',
+    xml: sampleTestXml({ total: 1, passed: 1, platform: 'PlayMode' }),
+  })
+  const donePlay = updateTask(ws, playTask.id, { evidence: `${playForPlay.id} passed；PlayMode 1/1 通过`, status: 'done' })
+  assert.equal(donePlay.status, 'done')
+
+  const playForGeneric = await passedJob(ws, {
+    preset: 'unity_playmode_tests',
+    xml: sampleTestXml({ total: 1, passed: 1, platform: 'PlayMode' }),
+  })
+  const doneGeneric = updateTask(ws, genericTask.id, { evidence: `${playForGeneric.id} passed；PlayMode 1/1 通过`, status: 'done' })
+  assert.equal(doneGeneric.status, 'done')
+
+  const editForBoth = await passedJob(ws, {
+    preset: 'unity_editmode_tests',
+    xml: sampleTestXml({ total: 1, passed: 1, platform: 'EditMode' }),
+  })
+  assert.throws(
+    () => updateTask(ws, bothTask.id, { evidence: `${editForBoth.id} passed`, status: 'done' }),
+    err => err.code === 'EVIDENCE_TESTS_REQUIRED',
+  )
+  const playForBoth = await passedJob(ws, {
+    preset: 'unity_playmode_tests',
+    xml: sampleTestXml({ total: 1, passed: 1, platform: 'PlayMode' }),
+  })
+  const doneBoth = updateTask(ws, bothTask.id, {
+    evidence: `${editForBoth.id} passed；EditMode 1/1 通过\n${playForBoth.id} passed；PlayMode 1/1 通过`,
+    status: 'done',
+  })
+  assert.equal(doneBoth.status, 'done')
+
+  const editForEdit = await passedJob(ws, {
+    preset: 'unity_editmode_tests',
+    xml: sampleTestXml({ total: 1, passed: 1, platform: 'EditMode' }),
+  })
+  const doneEdit = updateTask(ws, editTask.id, { evidence: `${editForEdit.id} passed；EditMode 1/1 通过`, status: 'done' })
+  assert.equal(doneEdit.status, 'done')
 })
 
 test('jobs track pid, enforce startup lock, support cancel and timeout', async () => {
@@ -2120,10 +2231,10 @@ test('buildRequestPayload validates component actions, properties and batch pref
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'), err => err.code === 'BRIDGE_OUTDATED' && /BridgeVersion/.test(err.message))
   fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.9"; switch (request.action) { case "get_component": break; }', 'utf8')
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /0\.7\.9/.test(err.message))
-  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.11"; switch (request.action) { case "get_hierarchy": break; }', 'utf8')
+  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.12"; switch (request.action) { case "get_hierarchy": break; }', 'utf8')
   assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'))
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /get_component/.test(err.message))
-  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.11"; case "get_component":', 'utf8')
+  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.12"; case "get_component":', 'utf8')
   assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_component'))
   fs.rmSync(temp, { recursive: true, force: true })
 })
@@ -2382,6 +2493,8 @@ test('template bridges, build scripts, content runtime and package version stay 
   const paired = [
     ['templates/unity-slice/Assets/Game/Presentation/GridGameApp.cs', 'examples/first-slice/UnityProject/Assets/Game/Presentation/GridGameApp.cs'],
     ['templates/unity-slice/Assets/Game/Tests/EditMode/GridContentTests.cs', 'examples/first-slice/UnityProject/Assets/Game/Tests/EditMode/GridContentTests.cs'],
+    ['templates/rollball-3d/Assets/RollBall/Tests/PlayMode/RollBall.Tests.PlayMode.asmdef', 'examples/probes/playmode-tests/UnityProject/Assets/RollBall/Tests/PlayMode/RollBall.Tests.PlayMode.asmdef'],
+    ['templates/rollball-3d/Assets/RollBall/Tests/PlayMode/RollBallPlayModeTests.cs', 'examples/probes/playmode-tests/UnityProject/Assets/RollBall/Tests/PlayMode/RollBallPlayModeTests.cs'],
   ]
   for (const [a, b] of paired) {
     assert.equal(fs.readFileSync(path.join(root, a), 'utf8'), fs.readFileSync(path.join(root, b), 'utf8'), `copy out of sync: ${b}`)
@@ -2706,3 +2819,4 @@ test('Sculta built-in prop recipes are listed, validated and passed through gene
   assert.equal(cliStatus.status, 0, cliStatus.stderr)
   assert.match(cliStatus.stdout, /内置道具配方：8 个/)
 })
+

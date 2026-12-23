@@ -65,7 +65,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  用 REA/静态扫描拆解 Unity 工程、Unity Mono 构建、JS 应用或 APK（APK 仅只读清点）
   game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]  用 REA 生成参考 JS 应用的证据摘要
   game-harness tool <工具名> [--json '<参数JSON>']        调用任意工具（也可从 stdin 读 JSON）
-  game-harness preset <预设名>                            启动 unity_compile / unity_editmode_tests / unity_build_windows / unity_open
+  game-harness preset <预设名>                            启动 unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows / unity_open
   game-harness wait <jobId> [--timeout-ms 120000]         等待后台任务结束并输出日志尾部
   game-harness cancel <jobId>                             取消运行中的后台任务并释放启动锁
   game-harness jobs [--limit 20]                          列出最近后台任务

@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.7.11）
+# AI 开发工作流（V0.7.12）
 
 ## 先看项目模式
 
@@ -8,13 +8,13 @@
 - **free（强代理 / 想自由发挥）**：阶段门、范围卡、P0 上限只是可选账本，可并行任务、自由扩展、跳过流程；但任务标 `done` 仍必须引用真实通过、可由工具回查的 job 证据。
 - **模式切换由用户执行 CLI**：初始化时由用户选择，之后由用户运行 `game-harness mode guided|free --workspace <dir>`。工具不提供代理改模式的入口：`game_project_update` 不含 `mode`，`game_project_init` 对非用户传 `free` 会报 `MODE_USER_ONLY`，错误文案不会教代理切 `free`。`project.json` 位于工作区，`mode_policy: "user_only"` 是流程约束和工具侧校验，不是操作系统权限隔离。
 
-## 证据与后台任务纪律（V0.7.11）
+## 证据与后台任务纪律（V0.7.12）
 
 - `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）。job 记录由独立监管进程写入并带 HMAC-SHA256 签名（密钥默认 `~/.game-harness/ledger.key`，可用 `GAME_HARNESS_LEDGER_KEY_FILE` 覆盖），同时记录日志与测试 XML 的 SHA256。工具回查签名、`status/exit_code`、日志非空、摘要一致性、本任务测试 XML 与测试数，并核对 evidence 里的 `7/7 通过`、`passed=7`、`failed=1` 等数字，对不上就拒绝。这是防误改/防直接手写 job 的证据校验（tamper-evident），不是 OS 权限隔离；有本机文件权限且能读取密钥的人仍可重签。
-- 时效与归属：job 必须晚于任务的工作基线（创建、标 `doing`、修改标题/验收/领域/优先级时刷新）或阶段门上次更新时间；一个 job 不能同时给多个任务当完成证据；任务标 `done` 时会重验全部已存证据。验收文本提到“测试 / 用例 / EditMode / test”等时，标 `done` 必须包含 `unity_editmode_tests` 且 XML 全部通过的证据，不能用编译 job 顶替。
-- EditMode 测试结果按 job 隔离为 `.game-harness/test-results/editmode-<jobId>.xml`；缺本任务 XML、XML 无效、`tests === null`、有失败或跳过都判“未验证/失败”，不再读共享 `editmode.xml`。
+- 时效与归属：job 必须晚于任务的工作基线（创建、标 `doing`、修改标题/验收/领域/优先级时刷新）或阶段门上次更新时间；一个 job 不能同时给多个任务当完成证据；任务标 `done` 时会重验全部已存证据。验收文本提到“测试 / 用例 / test”等时，标 `done` 必须包含测试 job 且本任务 XML 全部通过，不能用编译 job 顶替；若验收点名 `EditMode` 则必须有 `unity_editmode_tests`，点名 `PlayMode` 则必须有 `unity_playmode_tests`，两个平台都点名则两项都要有，只写“测试”时任一平台通过即可。
+- 测试结果按 job 隔离为 `.game-harness/test-results/editmode-<jobId>.xml` 或 `playmode-<jobId>.xml`；缺本任务 XML、XML 无效、`platform` 与预设不符、`tests === null`、有失败或跳过都判“未验证/失败”，不再读共享 `editmode.xml`。旧版 XML 若不含 `platform` 属性则跳过平台一致性比对（兼容）。
 - 每个 job 由独立监管进程管理，记录 `pid`、`timeout_ms` 与测试快照；`game_job_cancel` / `game-harness cancel <jobId>` 会终止进程树并释放锁；超时任务标 `timed_out`，取消任务标 `cancelled`。
-- 启动锁只覆盖 harness 自己发起的引擎任务：`unity_compile / unity_editmode_tests / unity_build_windows / unity_open` 与编辑器桥使用同一把 `unity:<工程路径>` 锁，冲突时返回 `JOB_LOCKED` 并提示正在运行的 job/pid；`game_custom_run` 直接调用 Unity 不经过该锁。先等待或取消，再启动。
+- 启动锁只覆盖 harness 自己发起的引擎任务：`unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows / unity_open` 与编辑器桥使用同一把 `unity:<工程路径>` 锁，冲突时返回 `JOB_LOCKED` 并提示正在运行的 job/pid；`game_custom_run` 直接调用 Unity 不经过该锁。先等待或取消，再启动。
 - 默认超时：`game_preset_run` 批任务与 `game_custom_run` 为 30 分钟，可用 `timeout_ms` 覆盖；`unity_open` 默认不超时。CLI 启动任务后立即返回，后台继续执行。
 - 当前仅支持 Unity；Unreal 探测与预设已移除。
 
@@ -23,8 +23,8 @@
 ```text
 game_unity_inspect                         ← 看版本/包/场景/预制体/材质/asmdef/构建场景 + 静态诊断（缺失脚本/未解析 GUID/结构/构建配置）
 game_unity_editor(action=...)              ← 列资源、读层级、建场景/对象/材质/预制体、赋材质、设构建场景
-game_preset_run(unity_compile|unity_editmode_tests|unity_build_windows)
-→ game_unity_diagnose(job_id)              ← 文件/行号/错误码、失败测试、统计
+game_preset_run(unity_compile|unity_editmode_tests|unity_playmode_tests|unity_build_windows)
+→ game_unity_diagnose(job_id)              ← 文件/行号/错误码、失败测试、统计与测试平台
 ```
 
 批处理每次启动新 Unity 进程：`add_object` / `add_objects` / `set_object` / `delete_object` / `instantiate_prefab` / `get_component` / `add_component` / `set_component` / `remove_component` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。一次布置多件道具/关卡模块用 `add_objects`（1–200 项，父对象放在数组靠前，整批预校验、失败不保存、成功只保存一次；每项可用 `primitive` / `mesh_path` / `prefab_path` 之一，`prefab_path` 批量实例化已有 `.prefab` 并保留链接），别为每个对象各启动一次 Unity；调整已有对象用 `set_object`（只改传入的 `new_name`/`parent`/`position`/`rotation`/`scale`/`active`，空 `parent` 移到场景根），删除用 `delete_object`，复制已有预制体用 `instantiate_prefab`（保留预制体链接，缺失预制体或重复路径会拒绝）。配置组件时先用 `get_component` 按 `object_path` + `component_type`（重名组件加 `component_index`）查看准确字段名/类型/是否可编辑，再用 `add_component` / `set_component` 的 `properties` 写入（支持 float / int / bool / string / enum / vector2 / vector3 / vector4 / color / object；object 支持场景对象路径与 `Assets/` 资产路径；任一字段失败整批不保存），用 `remove_component` 移除组件，禁止增删 `Transform`/`RectTransform`。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。旧工作区自带旧版 `HarnessBridge.cs` 不会被自动覆盖，调用新动作会在启动 Unity 前收到 `BRIDGE_OUTDATED`，先从 `templates/rollball-3d/Assets/GameHarness/Editor/HarnessBridge.cs` 更新（两份模板哈希一致）。
@@ -48,16 +48,16 @@ game_project_get
 → game_task_create（写清 acceptance）
 → game_task_update(status=doing)
 → 实现代码（能用 game_unity_editor 的动作优先用）
-→ game_preset_run(unity_compile / unity_editmode_tests / unity_build_windows) 或 game_custom_run
+→ game_preset_run(unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows) 或 game_custom_run
 → game_job_status / game_job_wait / game_job_log / game_unity_diagnose
 → 需要中止：game_job_cancel(job_id)（终止进程树并释放启动锁）
-→ 成功：game_task_update(evidence="job-xxxx-xxxx passed，EditMode 7/7 通过", status=done)  ← 工具回查 job 与数字
+→ 成功：game_task_update(evidence="job-xxxx-xxxx passed，EditMode 7/7 通过" 或 "…PlayMode 2/2 通过", status=done)  ← 工具回查 job、平台与数字
 → 失败：按结构化错误继续修；修不了：status=blocked + note 写清需要人类做什么
 ```
 
 guided 规则：
 
-- 没有真实 job id、或 job 未通过/缺本任务 XML/数字对不上/签名或时效不符，任务不能标 `done`；验收提到测试时必须提供通过的 `unity_editmode_tests` 证据；
+- 没有真实 job id、或 job 未通过/缺本任务 XML/平台不符/数字对不上/签名或时效不符，任务不能标 `done`；验收提到测试时必须提供对应平台（EditMode/PlayMode，未点名则任一平台）的通过测试证据；
 - 同时最多一个 `doing` 的 P0 任务；
 - 当前 P0 没通过编译/测试前不新增机制；
 - 机制上限 3 个；G3 前默认只使用占位美术。
@@ -65,7 +65,7 @@ guided 规则：
 ## free 模式（强代理）
 
 - 直接编辑文件、跑自己的 shell、调用 `game_custom_run` 都允许；`game_custom_run` 没有命令白名单，command + args 直接启动，需要 shell 时用 `cmd /c` 或 `powershell`。
-- `game_preset_run` 仍然可用：`unity_compile`、`unity_editmode_tests`、`unity_build_windows`、`unity_open`；需要更自由的操作直接写代码/Editor 脚本或 `game_custom_run`。
+- `game_preset_run` 仍然可用：`unity_compile`、`unity_editmode_tests`、`unity_playmode_tests`、`unity_build_windows`、`unity_open`；PlayMode 用 `-batchmode -nographics` 跑运行时测试，不验证渲染画面/输入；需要更自由的操作直接写代码/Editor 脚本或 `game_custom_run`。
 - `game_unity_inspect` / `game_unity_editor` / `game_unity_diagnose` 也完全可用，属于可选的效率工具而非强制流程。
 - 阶段门和任务板可按节奏使用；`free` 不放宽任务 `done` 的真实性要求——仍必须提供可回查的通过 job 证据。
 - 模式切换由用户执行 CLI（`game-harness mode free|guided`）；工具不提供代理改模式的入口。
@@ -77,7 +77,7 @@ guided 规则：
 | --- | --- | --- |
 | G0 | 环境就绪 | Unity 已找到且许可可用；guided 下 `passed` 需引用一个真实通过 job（例如用 `game_custom_run` 跑的探测命令），或由用户切到 free 后无证据通过 |
 | G1 | 垂直切片定义 | GDD 写完：1 个核心循环、≤3 个机制、胜负条件；guided 下仍需引用可回查 job 证据 |
-| G2 | 核心循环可玩 | 编译 + EditMode 测试 job 通过 |
+| G2 | 核心循环可玩 | 编译 + EditMode 或 PlayMode 测试 job 通过（运行时机制用 PlayMode 更有意义） |
 | G3 | 10 分钟切片 | 10–15 分钟可玩；`game_playtest_add` ≥ 5 次 |
 | G4 | 内容管线 | 数据驱动扩展后自动测试仍通过 |
 | G5 | 发布候选 | `unity_build_windows` 构建成功、存档/设置检查、素材许可记录完成 |
