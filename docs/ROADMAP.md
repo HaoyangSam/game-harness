@@ -1,6 +1,6 @@
 # Game Harness 下一阶段路线图（V0.7.19 – V0.7.23）
 
-> 当前进度：V0.7.22 已完成（2026-12-23），下一步 V0.7.23 UI 画布与布局构建。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
+> 当前进度：V0.7.23 已完成（2026-12-23），V0.7.19–V0.7.23 五版路线图全部收口。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
 
 ## 总览
 
@@ -85,7 +85,7 @@
 - 单元测试 **66/66 通过**、`npm run check` 通过；13 份仓库内桥（2 模板 + 11 探针）与 `package.json` 同步 `0.7.21`；文档同步；未打 release 包。
 - 边界与取舍：只处理 Transform 标量曲线，不评估 Animator Controller 状态/脚本属性绑定、骨骼/BlendShape/事件轨道；`smooth`（ClampedAuto）在真实 Unity 中两关键帧切线读回为 0，采样按曲线求值（中点平滑过渡），不承诺复杂曲线的自动切线重建；未做 Animator 集成。
 
-## V0.7.22 Play Mode 运行态验证（已完成，下一步 V0.7.23）
+## V0.7.22 Play Mode 运行态验证（已完成）
 
 **目标**：把预览从“编辑态静态截图”扩展到“进入 Play Mode 运行若干帧后的运行态截图与状态快照”。
 
@@ -105,7 +105,7 @@
 - 单元测试 **67/67 通过**、`npm run check` 通过；14 份仓库内桥（2 模板 + 12 探针）与 `package.json` 同步 `0.7.22`；文档同步；未打 release 包。
 - 边界与取舍：批处理模式不模拟键鼠/UI 点击、联网或音频输出，不录制视频，不替代真人试玩；Play Mode 退出日志仍含 Unity 自身内存/UDS 噪声，工具只用 Job 状态、exit code、响应与场景快照判断；无相机临时自动相机、`background_color` 与 `wait_frames=0` 分支仅由 Node 单测覆盖，未单独做真实 Unity 截图验证（探针与 RedRunner 场景均有 Main Camera）；RedRunner 的 `Time.time` 为 0 属其自身时间设置，`runtime_time_seconds` 按差值采样。
 
-## V0.7.23 UI 画布与布局构建
+## V0.7.23 UI 画布与布局构建（已完成）
 
 **目标**：为常见游戏 HUD/菜单提供受控的 UI 搭建与布局检查，不要求 AI 手写 UGUI 层级细节。
 
@@ -118,6 +118,13 @@
 **验收**：真实 Unity EditMode 全绿；布局数值与预期一致；单测覆盖 UI 参数与负向输入。
 
 **边界**：只支持 UGUI 基础元素，不生成美术贴图/字体资产、不处理 TextMeshPro 高级排版、不做运行时交互点击测试；依赖工程已安装 `com.unity.ugui`。
+
+**完成结果（2026-12-23）**：
+- 新增 `create_ui_canvas` / `add_ui_element` / `get_ui_layout`（动作数 37，桥 `0.7.23`）：`create_ui_canvas` 创建 Screen Space Overlay Canvas + CanvasScaler + GraphicRaycaster 并按需创建唯一 EventSystem，支持 `constant_pixel_size`（`ui_scale_factor` 0.01–100）与 `scale_with_screen_size`（`ui_reference_resolution` + `ui_match_width_or_height`）两种缩放模式并拒绝跨模式字段；`add_ui_element` 批量添加 empty/panel/image/text/button（1–100 项，整批校验失败不保存，父级须为画布或已有/本批靠前元素），支持锚点预设/显式锚点、stretch、pivot/anchored_position/size_delta、颜色、文本/字号/对齐、按钮 `interactable` 与 horizontal/vertical/grid 布局组；`get_ui_layout` 只读重建布局并返回 Canvas 配置、元素 RectTransform 数值、`world_corners`、世界/屏幕矩形，拒绝 `save`。
+- 新探针 `examples/probes/ui-canvas`：自建 `UiLab.unity`（2 Canvas、10 个 UI 元素、唯一 EventSystem）与 `UiCanvasTests` 2 项（重开场景层级/组件持久化、布局矩形与网格单元格位置），真实 EditMode `job-my097es9-4caa` **9/9 通过**（RollBall 7 + `UiCanvasTests` 2），`get_ui_layout` `job-my09768i-c816` 实测 640×480 屏幕下主 Canvas、TitleBar、SettingsButton、ListPanel/RowA/RowB、ScaleCanvas/GridPanel/CellA/CellB 位置；整批重复路径、批内前置引用、缺失 Canvas、重复 Canvas 与非法参数均被拒且场景哈希不变；T1 done / G0 passed。
+- 外部 RedRunner 验证副本更新 `0.7.23` 并复验 `Assets/Validation/V0723UiScene.unity`：1 Canvas / 8 RectTransform / 唯一 EventSystem，布局 `job-my09b0n6-ab72` 实测 TopBar/ScoreText/PauseButton/ItemList/Slot1/Slot2 位置与 4 单位间距，EditMode 2/2 `job-my09ba19-9036`，T13 done；`Play.unity` 与 `Creation.unity` 哈希未变。
+- 单测全量 **68/68 通过**、`npm run check` 通过；模板与探针共 15 份 `HarnessBridge.cs` + asmdef 同步 `0.7.23` 与 `GAME_HARNESS_UGUI` 条件编译（统一 SHA256 `048006824CC04EA89EC9791D225500A85C69EEE1682DBC2A57EE2E9B7CEBFDB0`），脚手架自动写 `com.unity.ugui: 2.7.0`；文档同步；未打 release 包。
+- 边界与取舍：只覆盖 UGUI 基础元素与布局组，不生成美术贴图/字体资产，不做 TextMeshPro 高级排版、动画/交互事件绑定或运行时点击测试；依赖工程已安装 `com.unity.ugui`，旧桥缺包时以 `GAME_HARNESS_UGUI` 降级并报错；缩放模式相关字段由 Node 与桥双侧校验，GridPanel 锚点与 anchored_position 仍需按画布尺寸设置（否则可能落在画布外）。
 
 ## 依赖与推进顺序
 

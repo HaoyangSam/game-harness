@@ -10,6 +10,10 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+#if GAME_HARNESS_UGUI
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+#endif
 
 namespace GameHarness.Bridge
 {
@@ -95,6 +99,122 @@ namespace GameHarness.Bridge
         public BridgeAnimationCurveSpec[] curves;
         public int wait_frames;
         public string camera_path;
+        public string canvas_path;
+        public string ui_scale_mode;
+        public float ui_scale_factor;
+        public int[] ui_reference_resolution;
+        public float ui_match_width_or_height;
+        public int ui_sort_order;
+        public bool ui_pixel_perfect;
+        public bool ui_event_system;
+        public BridgeUiElementSpec[] elements;
+    }
+
+    [Serializable]
+    public class BridgeUiLayoutSpec
+    {
+        public string type;
+        public float[] padding;
+        public float[] spacing;
+        public float[] cell_size;
+        public string child_alignment;
+        public string constraint;
+        public int constraint_count;
+        public bool child_control_width;
+        public bool child_control_height;
+        public bool child_force_expand_width;
+        public bool child_force_expand_height;
+    }
+
+    [Serializable]
+    public class BridgeUiElementSpec
+    {
+        public string name;
+        public string type;
+        public string parent;
+        public float[] anchor_min;
+        public float[] anchor_max;
+        public float[] pivot;
+        public float[] anchored_position;
+        public float[] size_delta;
+        public float[] color;
+        public bool raycast_target;
+        public bool has_raycast_target;
+        public string text;
+        public int font_size;
+        public string alignment;
+        public bool interactable;
+        public bool has_interactable;
+        public BridgeUiLayoutSpec layout;
+    }
+
+    [Serializable]
+    public class BridgeUiCanvasInfo
+    {
+        public string path;
+        public bool active;
+        public string render_mode;
+        public int sort_order;
+        public bool pixel_perfect;
+        public string scaler_ui_scale_mode;
+        public float scaler_scale_factor;
+        public float[] scaler_reference_resolution;
+        public float scaler_match_width_or_height;
+        public float canvas_scale_factor;
+        public float canvas_pixel_rect_x;
+        public float canvas_pixel_rect_y;
+        public float canvas_pixel_rect_width;
+        public float canvas_pixel_rect_height;
+        public bool has_graphic_raycaster;
+    }
+
+    [Serializable]
+    public class BridgeUiElementInfo
+    {
+        public string path;
+        public string name;
+        public int depth;
+        public string canvas_path;
+        public string parent_path;
+        public bool active;
+        public string[] components;
+        public string graphic_type;
+        public float[] color;
+        public bool raycast_target;
+        public bool has_text;
+        public string text;
+        public int font_size;
+        public string alignment;
+        public bool has_button;
+        public bool button_interactable;
+        public string layout_type;
+        public float[] layout_padding;
+        public float[] layout_spacing;
+        public float[] layout_cell_size;
+        public string layout_constraint;
+        public int layout_constraint_count;
+        public string layout_child_alignment;
+        public bool layout_child_control_width;
+        public bool layout_child_control_height;
+        public bool layout_child_force_expand_width;
+        public bool layout_child_force_expand_height;
+        public float[] anchor_min;
+        public float[] anchor_max;
+        public float[] pivot;
+        public float[] anchored_position;
+        public float[] size_delta;
+        public float[] offset_min;
+        public float[] offset_max;
+        public float[] rect;
+        public float[] world_corners;
+        public float world_rect_x;
+        public float world_rect_y;
+        public float world_rect_width;
+        public float world_rect_height;
+        public float screen_rect_x;
+        public float screen_rect_y;
+        public float screen_rect_width;
+        public float screen_rect_height;
     }
 
     [Serializable]
@@ -371,6 +491,23 @@ namespace GameHarness.Bridge
         public string[] runtime_console_errors;
         public string runtime_camera_path;
         public bool runtime_camera_created;
+        public string canvas_path;
+        public string canvas_render_mode;
+        public int canvas_sort_order;
+        public bool canvas_pixel_perfect;
+        public string canvas_scaler_ui_scale_mode;
+        public float canvas_scaler_scale_factor;
+        public float[] canvas_scaler_reference_resolution;
+        public float canvas_scaler_match_width_or_height;
+        public bool event_system_created;
+        public string event_system_path;
+        public string[] element_paths;
+        public int ui_canvas_count;
+        public BridgeUiCanvasInfo[] ui_canvases;
+        public int ui_element_count;
+        public BridgeUiElementInfo[] ui_elements;
+        public int ui_event_system_count;
+        public string[] ui_event_system_paths;
 
         public BridgeResponse()
         {
@@ -428,6 +565,15 @@ namespace GameHarness.Bridge
             runtime_scene_path = "";
             runtime_console_errors = new string[0];
             runtime_camera_path = "";
+            canvas_path = "";
+            canvas_render_mode = "";
+            canvas_scaler_ui_scale_mode = "";
+            canvas_scaler_reference_resolution = new float[0];
+            event_system_path = "";
+            element_paths = new string[0];
+            ui_canvases = new BridgeUiCanvasInfo[0];
+            ui_elements = new BridgeUiElementInfo[0];
+            ui_event_system_paths = new string[0];
         }
     }
 
@@ -438,7 +584,7 @@ namespace GameHarness.Bridge
     [InitializeOnLoad]
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.22";
+        public const string BridgeVersion = "0.7.23";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
@@ -905,6 +1051,9 @@ namespace GameHarness.Bridge
                 case "set_animation_clip": SetAnimationClip(request, response); break;
                 case "capture_preview": CapturePreview(request, response); break;
                 case "capture_runtime_preview": throw new Exception("capture_runtime_preview is handled asynchronously by Run");
+                case "create_ui_canvas": CreateUiCanvas(request, response); break;
+                case "add_ui_element": AddUiElements(request, response); break;
+                case "get_ui_layout": GetUiLayout(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
                 case "get_renderer_materials": GetRendererMaterials(request, response); break;
@@ -4987,6 +5136,704 @@ namespace GameHarness.Bridge
             response.message = "已生成" + (hasScene ? "场景" : "资产") + "预览截图：" + response.preview_kind + " / " + response.preview_asset_type + " · " + width + "×" + height + "（" + response.preview_bytes + " 字节）。" + (hasScene ? "场景：" + source : "资源：" + source) + (settings.transparentBackground ? " · 透明背景（RGBA）" : "");
         }
 
+        private const string MissingUguiMessage = "com.unity.ugui package is required for UI actions (create_ui_canvas / add_ui_element / get_ui_layout)";
+
+#if GAME_HARNESS_UGUI
+        private static void CreateUiCanvas(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            string canvasName = NormalizeUiName(request.name, "create_ui_canvas.name", "Canvas");
+            if (FindRootObject(scene, canvasName) != null)
+                throw new Exception("scene root object already exists: " + canvasName);
+            if (request.ui_sort_order < -32768 || request.ui_sort_order > 32767)
+                throw new Exception("create_ui_canvas.ui_sort_order must be between -32768 and 32767");
+            string scaleMode = NormalizeUiScaleMode(request.ui_scale_mode);
+            float scaleFactor = 1f;
+            float[] referenceResolution = new[] { 1920f, 1080f };
+            float matchWidthOrHeight = 0.5f;
+            if (scaleMode == "constant_pixel_size")
+            {
+                if (float.IsNaN(request.ui_scale_factor) || float.IsInfinity(request.ui_scale_factor) || request.ui_scale_factor < 0.01f || request.ui_scale_factor > 100f)
+                    throw new Exception("create_ui_canvas.ui_scale_factor must be between 0.01 and 100");
+                scaleFactor = request.ui_scale_factor;
+            }
+            else
+            {
+                if (request.ui_reference_resolution == null || request.ui_reference_resolution.Length != 2)
+                    throw new Exception("create_ui_canvas.ui_reference_resolution must contain 2 integers");
+                for (int i = 0; i < 2; i++)
+                {
+                    int v = request.ui_reference_resolution[i];
+                    if (v < 1 || v > 16384) throw new Exception("create_ui_canvas.ui_reference_resolution values must be between 1 and 16384");
+                }
+                referenceResolution = new[] { (float)request.ui_reference_resolution[0], (float)request.ui_reference_resolution[1] };
+                if (float.IsNaN(request.ui_match_width_or_height) || float.IsInfinity(request.ui_match_width_or_height) || request.ui_match_width_or_height < 0f || request.ui_match_width_or_height > 1f)
+                    throw new Exception("create_ui_canvas.ui_match_width_or_height must be between 0 and 1");
+                matchWidthOrHeight = request.ui_match_width_or_height;
+            }
+
+            GameObject canvasObject = new GameObject(canvasName, typeof(RectTransform));
+            canvasObject.transform.SetParent(null, false);
+            Canvas canvas = canvasObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = request.ui_sort_order;
+            canvas.pixelPerfect = request.ui_pixel_perfect;
+            CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+            if (scaleMode == "scale_with_screen_size")
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(referenceResolution[0], referenceResolution[1]);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                scaler.matchWidthOrHeight = matchWidthOrHeight;
+            }
+            else
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                scaler.scaleFactor = scaleFactor;
+            }
+            canvasObject.AddComponent<GraphicRaycaster>();
+
+            response.event_system_created = false;
+            response.event_system_path = "";
+            if (request.ui_event_system)
+            {
+                EventSystem existing = UnityEngine.Object.FindFirstObjectByType<EventSystem>();
+                if (existing != null)
+                {
+                    response.event_system_path = PathOf(existing.transform);
+                }
+                else
+                {
+                    if (FindRootObject(scene, "EventSystem") != null)
+                        throw new Exception("scene root object already exists but has no EventSystem component: EventSystem");
+                    GameObject eventSystemObject = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                    response.event_system_created = true;
+                    response.event_system_path = PathOf(eventSystemObject.transform);
+                }
+            }
+
+            if (request.save && !EditorSceneManager.SaveScene(scene))
+                throw new Exception("failed to save scene: " + scene.path);
+
+            response.scene_path = scene.path ?? "";
+            response.canvas_path = PathOf(canvasObject.transform);
+            response.canvas_render_mode = "ScreenSpaceOverlay";
+            response.canvas_sort_order = canvas.sortingOrder;
+            response.canvas_pixel_perfect = canvas.pixelPerfect;
+            response.canvas_scaler_ui_scale_mode = scaleMode;
+            response.canvas_scaler_scale_factor = scaler.scaleFactor;
+            response.canvas_scaler_reference_resolution = new[] { scaler.referenceResolution.x, scaler.referenceResolution.y };
+            response.canvas_scaler_match_width_or_height = scaler.matchWidthOrHeight;
+            response.saved = request.save;
+            response.message = "已创建 UI Canvas（" + response.canvas_path + "）并配置 CanvasScaler / GraphicRaycaster。";
+        }
+
+        private static void AddUiElements(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            string canvasPath = NormalizeUiPath(request.canvas_path, "add_ui_element.canvas_path", false);
+            GameObject canvasObject = FindByPath(scene, canvasPath);
+            if (canvasObject == null) throw new Exception("canvas not found: " + canvasPath);
+            Canvas canvas = canvasObject.GetComponent<Canvas>();
+            if (canvas == null) throw new Exception("object is not a Canvas: " + canvasPath);
+            if (request.elements == null || request.elements.Length == 0)
+                throw new Exception("add_ui_element requires a non-empty elements array");
+            if (request.elements.Length > 100)
+                throw new Exception("add_ui_element supports at most 100 elements per call");
+
+            Transform canvasTransform = canvas.transform;
+            var availableParents = new HashSet<string> { canvasPath };
+            foreach (RectTransform existing in canvasTransform.GetComponentsInChildren<RectTransform>(true))
+            {
+                string existingPath = PathOf(existing);
+                if (existingPath != canvasPath) availableParents.Add(existingPath);
+            }
+            var plannedPaths = new HashSet<string>();
+            for (int i = 0; i < request.elements.Length; i++)
+                ValidateUiElementSpec(request.elements[i], i, canvasPath, scene, availableParents, plannedPaths);
+
+            var createdPaths = new List<string>();
+            foreach (BridgeUiElementSpec spec in request.elements)
+            {
+                GameObject parentObject = FindByPath(scene, spec.parent);
+                if (parentObject == null) throw new Exception("UI parent not found: " + spec.parent);
+                GameObject go = new GameObject(spec.name, typeof(RectTransform));
+                go.transform.SetParent(parentObject.transform, false);
+                RectTransform rt = go.GetComponent<RectTransform>();
+                rt.localScale = Vector3.one;
+                rt.localRotation = Quaternion.identity;
+                rt.anchorMin = new Vector2(spec.anchor_min[0], spec.anchor_min[1]);
+                rt.anchorMax = new Vector2(spec.anchor_max[0], spec.anchor_max[1]);
+                rt.pivot = new Vector2(spec.pivot[0], spec.pivot[1]);
+                rt.anchoredPosition = new Vector2(spec.anchored_position[0], spec.anchored_position[1]);
+                rt.sizeDelta = new Vector2(spec.size_delta[0], spec.size_delta[1]);
+
+                if (spec.type == "panel" || spec.type == "image")
+                {
+                    Image image = go.AddComponent<Image>();
+                    image.color = ToUiColor(spec.color);
+                    image.raycastTarget = spec.raycast_target;
+                }
+                else if (spec.type == "text")
+                {
+                    Text text = go.AddComponent<Text>();
+                    text.font = LoadUiFont();
+                    text.text = spec.text ?? "Text";
+                    text.fontSize = spec.font_size;
+                    text.alignment = ParseUiTextAnchor(spec.alignment, "middle_center");
+                    text.color = ToUiColor(spec.color);
+                    text.raycastTarget = spec.raycast_target;
+                }
+                else if (spec.type == "button")
+                {
+                    Image image = go.AddComponent<Image>();
+                    image.color = ToUiColor(spec.color);
+                    image.raycastTarget = spec.raycast_target;
+                    Button button = go.AddComponent<Button>();
+                    button.targetGraphic = image;
+                    button.interactable = spec.interactable;
+                }
+                if (spec.layout != null) ApplyUiLayout(go, spec.layout);
+                createdPaths.Add(PathOf(go.transform));
+            }
+
+            if (request.save && !EditorSceneManager.SaveScene(scene))
+                throw new Exception("failed to save scene: " + scene.path);
+
+            response.scene_path = scene.path ?? "";
+            response.canvas_path = canvasPath;
+            response.element_paths = createdPaths.ToArray();
+            response.count = createdPaths.Count;
+            response.saved = request.save;
+            response.message = "已创建 " + createdPaths.Count + " 个 UI 元素。";
+        }
+
+        private static void GetUiLayout(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            string canvasFilter = "";
+            if (!string.IsNullOrWhiteSpace(request.canvas_path))
+                canvasFilter = NormalizeUiPath(request.canvas_path, "get_ui_layout.canvas_path", false);
+
+            var canvases = new List<Canvas>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+                canvases.AddRange(root.GetComponentsInChildren<Canvas>(true));
+            if (canvasFilter.Length > 0)
+            {
+                canvases = canvases.Where(c => PathOf(c.transform) == canvasFilter).ToList();
+                if (canvases.Count == 0)
+                {
+                    if (FindByPath(scene, canvasFilter) == null) throw new Exception("canvas not found: " + canvasFilter);
+                    throw new Exception("object is not a Canvas: " + canvasFilter);
+                }
+            }
+
+            Canvas.ForceUpdateCanvases();
+            foreach (Canvas canvas in canvases)
+            {
+                RectTransform canvasRect = canvas.GetComponent<RectTransform>();
+                if (canvasRect != null) LayoutRebuilder.ForceRebuildLayoutImmediate(canvasRect);
+            }
+            Canvas.ForceUpdateCanvases();
+
+            var eventSystemPaths = new List<string>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (EventSystem eventSystem in root.GetComponentsInChildren<EventSystem>(true))
+                    eventSystemPaths.Add(PathOf(eventSystem.transform));
+            }
+            eventSystemPaths.Sort(StringComparer.Ordinal);
+
+            var canvasInfos = new List<BridgeUiCanvasInfo>();
+            var elementInfos = new List<BridgeUiElementInfo>();
+            foreach (Canvas canvas in canvases)
+            {
+                string canvasPath = PathOf(canvas.transform);
+                CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
+                Rect pixelRect = canvas.pixelRect;
+                string scalerMode = "";
+                float scalerScaleFactor = 0f;
+                float[] scalerReference = new float[0];
+                float scalerMatch = 0f;
+                if (scaler != null)
+                {
+                    scalerMode = scaler.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize ? "scale_with_screen_size" : "constant_pixel_size";
+                    scalerScaleFactor = scaler.scaleFactor;
+                    scalerReference = new[] { scaler.referenceResolution.x, scaler.referenceResolution.y };
+                    scalerMatch = scaler.matchWidthOrHeight;
+                }
+                canvasInfos.Add(new BridgeUiCanvasInfo
+                {
+                    path = canvasPath,
+                    active = canvas.gameObject.activeInHierarchy,
+                    render_mode = canvas.renderMode.ToString(),
+                    sort_order = canvas.sortingOrder,
+                    pixel_perfect = canvas.pixelPerfect,
+                    scaler_ui_scale_mode = scalerMode,
+                    scaler_scale_factor = scalerScaleFactor,
+                    scaler_reference_resolution = scalerReference,
+                    scaler_match_width_or_height = scalerMatch,
+                    canvas_scale_factor = canvas.scaleFactor,
+                    canvas_pixel_rect_x = pixelRect.x,
+                    canvas_pixel_rect_y = pixelRect.y,
+                    canvas_pixel_rect_width = pixelRect.width,
+                    canvas_pixel_rect_height = pixelRect.height,
+                    has_graphic_raycaster = canvas.GetComponent<GraphicRaycaster>() != null,
+                });
+                foreach (RectTransform rectTransform in canvas.transform.GetComponentsInChildren<RectTransform>(true))
+                    elementInfos.Add(BuildUiElementInfo(canvas, canvasPath, rectTransform));
+            }
+
+            response.scene_path = scene.path ?? "";
+            response.ui_canvases = canvasInfos.ToArray();
+            response.ui_canvas_count = canvasInfos.Count;
+            response.ui_elements = elementInfos.ToArray();
+            response.ui_element_count = elementInfos.Count;
+            response.ui_event_system_paths = eventSystemPaths.ToArray();
+            response.ui_event_system_count = eventSystemPaths.Count;
+            response.message = "已读取 " + canvasInfos.Count + " 个 UI Canvas / " + elementInfos.Count + " 个 RectTransform 元素；只读，未保存场景。";
+        }
+
+        private static BridgeUiElementInfo BuildUiElementInfo(Canvas canvas, string canvasPath, RectTransform rt)
+        {
+            GameObject go = rt.gameObject;
+            int depth = 0;
+            Transform cursor = rt;
+            while (cursor != null && cursor != canvas.transform)
+            {
+                depth++;
+                cursor = cursor.parent;
+            }
+            string[] components = go.GetComponents<Component>()
+                .Where(c => c != null)
+                .Select(c => c.GetType().Name)
+                .ToArray();
+            BridgeUiElementInfo info = new BridgeUiElementInfo
+            {
+                path = PathOf(rt),
+                name = rt.name,
+                depth = depth,
+                canvas_path = canvasPath,
+                parent_path = rt == canvas.transform ? "" : PathOf(rt.parent),
+                active = go.activeInHierarchy,
+                components = components,
+                graphic_type = "",
+                color = new float[0],
+                layout_type = "",
+                layout_padding = new float[0],
+                layout_spacing = new float[0],
+                layout_cell_size = new float[0],
+                layout_constraint = "",
+                layout_child_alignment = "",
+            };
+            Graphic graphic = go.GetComponent<Graphic>();
+            if (graphic != null)
+            {
+                info.graphic_type = graphic.GetType().Name;
+                info.color = new[] { graphic.color.r, graphic.color.g, graphic.color.b, graphic.color.a };
+                info.raycast_target = graphic.raycastTarget;
+            }
+            Text text = go.GetComponent<Text>();
+            if (text != null)
+            {
+                info.has_text = true;
+                info.text = text.text;
+                info.font_size = text.fontSize;
+                info.alignment = UiAlignmentFromTextAnchor(text.alignment);
+            }
+            Button button = go.GetComponent<Button>();
+            if (button != null)
+            {
+                info.has_button = true;
+                info.button_interactable = button.interactable;
+            }
+            LayoutGroup layout = go.GetComponent<LayoutGroup>();
+            if (layout != null)
+            {
+                RectOffset p = layout.padding;
+                info.layout_padding = new[] { (float)p.left, (float)p.right, (float)p.top, (float)p.bottom };
+                info.layout_child_alignment = UiAlignmentFromTextAnchor(layout.childAlignment);
+                GridLayoutGroup grid = layout as GridLayoutGroup;
+                if (grid != null)
+                {
+                    info.layout_type = "grid";
+                    info.layout_spacing = new[] { grid.spacing.x, grid.spacing.y };
+                    info.layout_cell_size = new[] { grid.cellSize.x, grid.cellSize.y };
+                    info.layout_constraint = grid.constraint == GridLayoutGroup.Constraint.FixedColumnCount ? "fixed_column_count"
+                        : grid.constraint == GridLayoutGroup.Constraint.FixedRowCount ? "fixed_row_count" : "flexible";
+                    info.layout_constraint_count = grid.constraintCount;
+                }
+                else
+                {
+                    HorizontalOrVerticalLayoutGroup hv = layout as HorizontalOrVerticalLayoutGroup;
+                    if (hv != null)
+                    {
+                        info.layout_type = layout is HorizontalLayoutGroup ? "horizontal" : "vertical";
+                        info.layout_spacing = new[] { hv.spacing, 0f };
+                        info.layout_cell_size = new[] { 0f, 0f };
+                        info.layout_constraint = "";
+                        info.layout_constraint_count = 0;
+                        info.layout_child_control_width = hv.childControlWidth;
+                        info.layout_child_control_height = hv.childControlHeight;
+                        info.layout_child_force_expand_width = hv.childForceExpandWidth;
+                        info.layout_child_force_expand_height = hv.childForceExpandHeight;
+                    }
+                }
+            }
+
+            info.anchor_min = new[] { rt.anchorMin.x, rt.anchorMin.y };
+            info.anchor_max = new[] { rt.anchorMax.x, rt.anchorMax.y };
+            info.pivot = new[] { rt.pivot.x, rt.pivot.y };
+            info.anchored_position = new[] { rt.anchoredPosition.x, rt.anchoredPosition.y };
+            info.size_delta = new[] { rt.sizeDelta.x, rt.sizeDelta.y };
+            info.offset_min = new[] { rt.offsetMin.x, rt.offsetMin.y };
+            info.offset_max = new[] { rt.offsetMax.x, rt.offsetMax.y };
+            Rect localRect = rt.rect;
+            info.rect = new[] { localRect.x, localRect.y, localRect.width, localRect.height };
+
+            Vector3[] corners = new Vector3[4];
+            rt.GetWorldCorners(corners);
+            float[] worldCorners = new float[12];
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+            float screenMinX = float.MaxValue, screenMaxX = float.MinValue, screenMinY = float.MaxValue, screenMaxY = float.MinValue;
+            Camera worldCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null
+                : (canvas.worldCamera != null ? canvas.worldCamera : Camera.main);
+            for (int i = 0; i < 4; i++)
+            {
+                worldCorners[i * 3] = corners[i].x;
+                worldCorners[i * 3 + 1] = corners[i].y;
+                worldCorners[i * 3 + 2] = corners[i].z;
+                minX = Mathf.Min(minX, corners[i].x);
+                maxX = Mathf.Max(maxX, corners[i].x);
+                minY = Mathf.Min(minY, corners[i].y);
+                maxY = Mathf.Max(maxY, corners[i].y);
+                Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(worldCamera, corners[i]);
+                screenMinX = Mathf.Min(screenMinX, screenPoint.x);
+                screenMaxX = Mathf.Max(screenMaxX, screenPoint.x);
+                screenMinY = Mathf.Min(screenMinY, screenPoint.y);
+                screenMaxY = Mathf.Max(screenMaxY, screenPoint.y);
+            }
+            info.world_corners = worldCorners;
+            info.world_rect_x = minX;
+            info.world_rect_y = minY;
+            info.world_rect_width = maxX - minX;
+            info.world_rect_height = maxY - minY;
+            info.screen_rect_x = screenMinX;
+            info.screen_rect_y = screenMinY;
+            info.screen_rect_width = screenMaxX - screenMinX;
+            info.screen_rect_height = screenMaxY - screenMinY;
+            return info;
+        }
+
+        private static void ValidateUiElementSpec(BridgeUiElementSpec spec, int index, string canvasPath, Scene scene, HashSet<string> availableParents, HashSet<string> plannedPaths)
+        {
+            string where = "add_ui_element.elements[" + index + "]";
+            if (spec == null) throw new Exception(where + " must be an object");
+            string name = NormalizeUiName(spec.name, where + ".name", null);
+            string type = (spec.type ?? "").Trim().ToLowerInvariant();
+            if (type != "empty" && type != "panel" && type != "image" && type != "text" && type != "button")
+                throw new Exception(where + ".type must be empty / panel / image / text / button");
+            string parent = NormalizeUiPath(spec.parent, where + ".parent", true);
+            if (parent.Length == 0) parent = canvasPath;
+            if (parent != canvasPath && !parent.StartsWith(canvasPath + "/", StringComparison.Ordinal))
+                throw new Exception(where + ".parent must be canvas_path or a descendant of it");
+            if (!availableParents.Contains(parent))
+                throw new Exception(where + ".parent does not exist, is not an earlier element, or is not a RectTransform: " + parent);
+            ValidateUiFloatArray(spec.anchor_min, where + ".anchor_min", 2, 0f, 1f, false);
+            ValidateUiFloatArray(spec.anchor_max, where + ".anchor_max", 2, 0f, 1f, false);
+            if (spec.anchor_min[0] > spec.anchor_max[0] || spec.anchor_min[1] > spec.anchor_max[1])
+                throw new Exception(where + ".anchor_min must not exceed anchor_max");
+            ValidateUiFloatArray(spec.pivot, where + ".pivot", 2, 0f, 1f, false);
+            ValidateUiFloatArray(spec.anchored_position, where + ".anchored_position", 2, -1000000f, 1000000f, false);
+            ValidateUiFloatArray(spec.size_delta, where + ".size_delta", 2, -1000000f, 1000000f, false);
+
+            if (type == "empty")
+            {
+                spec.color = null;
+                spec.raycast_target = false;
+            }
+            else
+            {
+                if (spec.color == null || (spec.color.Length != 3 && spec.color.Length != 4))
+                    throw new Exception(where + ".color must contain 3 or 4 numbers between 0 and 1");
+                for (int i = 0; i < spec.color.Length; i++)
+                {
+                    float v = spec.color[i];
+                    if (float.IsNaN(v) || float.IsInfinity(v) || v < 0f || v > 1f)
+                        throw new Exception(where + ".color values must be between 0 and 1");
+                }
+                if (spec.color.Length == 3) spec.color = new[] { spec.color[0], spec.color[1], spec.color[2], 1f };
+                if (!spec.has_raycast_target) spec.raycast_target = type != "text";
+            }
+
+            if (type == "text")
+            {
+                if (spec.text == null) spec.text = "Text";
+                if (spec.text.Length > 2000) throw new Exception(where + ".text must be at most 2000 characters");
+                if (spec.font_size < 1 || spec.font_size > 512)
+                    throw new Exception(where + ".font_size must be between 1 and 512");
+                spec.alignment = NormalizeUiAlignment(spec.alignment, where + ".alignment", "middle_center");
+            }
+            else
+            {
+                spec.text = null;
+                spec.font_size = 0;
+                spec.alignment = "";
+            }
+            if (type == "button")
+            {
+                if (!spec.has_interactable) spec.interactable = true;
+            }
+            else
+            {
+                spec.interactable = false;
+                spec.has_interactable = false;
+            }
+            if (spec.layout != null && string.IsNullOrWhiteSpace(spec.layout.type)) spec.layout = null;
+            if (spec.layout != null) ValidateUiLayoutSpec(spec.layout, where + ".layout");
+
+            spec.name = name;
+            spec.type = type;
+            spec.parent = parent;
+            string fullPath = parent + "/" + name;
+            if (FindByPath(scene, fullPath) != null)
+                throw new Exception(where + " target already exists: " + fullPath);
+            if (!plannedPaths.Add(fullPath))
+                throw new Exception("duplicate UI element path in batch: " + fullPath);
+            availableParents.Add(fullPath);
+        }
+
+        private static string ValidateUiLayoutSpec(BridgeUiLayoutSpec layout, string label)
+        {
+            if (layout == null) return "";
+            string type = (layout.type ?? "").Trim().ToLowerInvariant();
+            if (type != "horizontal" && type != "vertical" && type != "grid")
+                throw new Exception(label + ".type must be horizontal / vertical / grid");
+            layout.type = type;
+            if (layout.padding == null) layout.padding = new[] { 0f, 0f, 0f, 0f };
+            ValidateUiFloatArray(layout.padding, label + ".padding", 4, 0f, 4096f, true);
+            if (layout.spacing == null) layout.spacing = new[] { 0f, 0f };
+            ValidateUiFloatArray(layout.spacing, label + ".spacing", 2, 0f, 10000f, false);
+            layout.child_alignment = NormalizeUiAlignment(layout.child_alignment, label + ".child_alignment", "upper_left");
+            if (type == "grid")
+            {
+                if (layout.cell_size == null) layout.cell_size = new[] { 100f, 100f };
+                ValidateUiFloatArray(layout.cell_size, label + ".cell_size", 2, 0.01f, 100000f, false);
+                string constraint = (layout.constraint ?? "").Trim().ToLowerInvariant();
+                if (constraint.Length == 0) constraint = "flexible";
+                if (constraint != "flexible" && constraint != "fixed_column_count" && constraint != "fixed_row_count")
+                    throw new Exception(label + ".constraint must be flexible / fixed_column_count / fixed_row_count");
+                layout.constraint = constraint;
+                if (layout.constraint_count == 0) layout.constraint_count = 2;
+                if (layout.constraint_count < 1 || layout.constraint_count > 100)
+                    throw new Exception(label + ".constraint_count must be between 1 and 100");
+                layout.child_control_width = false;
+                layout.child_control_height = false;
+                layout.child_force_expand_width = false;
+                layout.child_force_expand_height = false;
+            }
+            else
+            {
+                layout.cell_size = layout.cell_size ?? new[] { 0f, 0f };
+                if (layout.cell_size.Length != 2) throw new Exception(label + ".cell_size must contain 2 numbers");
+                layout.constraint = "";
+                layout.constraint_count = 0;
+            }
+            return type;
+        }
+
+        private static void ApplyUiLayout(GameObject go, BridgeUiLayoutSpec layout)
+        {
+            float[] padding = layout.padding ?? new[] { 0f, 0f, 0f, 0f };
+            RectOffset rectOffset = new RectOffset(
+                (int)Mathf.Round(padding[0]),
+                (int)Mathf.Round(padding[1]),
+                (int)Mathf.Round(padding[2]),
+                (int)Mathf.Round(padding[3]));
+            float[] spacing = layout.spacing ?? new[] { 0f, 0f };
+            TextAnchor alignment = ParseUiTextAnchor(layout.child_alignment, "upper_left");
+            if (layout.type == "horizontal" || layout.type == "vertical")
+            {
+                HorizontalOrVerticalLayoutGroup group = layout.type == "horizontal"
+                    ? (HorizontalOrVerticalLayoutGroup)go.AddComponent<HorizontalLayoutGroup>()
+                    : (HorizontalOrVerticalLayoutGroup)go.AddComponent<VerticalLayoutGroup>();
+                group.padding = rectOffset;
+                group.spacing = spacing[0];
+                group.childAlignment = alignment;
+                group.childControlWidth = layout.child_control_width;
+                group.childControlHeight = layout.child_control_height;
+                group.childForceExpandWidth = layout.child_force_expand_width;
+                group.childForceExpandHeight = layout.child_force_expand_height;
+            }
+            else if (layout.type == "grid")
+            {
+                GridLayoutGroup grid = go.AddComponent<GridLayoutGroup>();
+                grid.padding = rectOffset;
+                grid.spacing = new Vector2(spacing[0], spacing[1]);
+                grid.cellSize = new Vector2(layout.cell_size[0], layout.cell_size[1]);
+                grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+                grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+                grid.childAlignment = alignment;
+                grid.constraint = layout.constraint == "fixed_column_count" ? GridLayoutGroup.Constraint.FixedColumnCount
+                    : layout.constraint == "fixed_row_count" ? GridLayoutGroup.Constraint.FixedRowCount : GridLayoutGroup.Constraint.Flexible;
+                grid.constraintCount = layout.constraint_count;
+            }
+        }
+
+        private static string NormalizeUiName(string raw, string label, string fallback)
+        {
+            string value = raw == null ? "" : raw.Trim();
+            if (value.Length == 0) value = fallback ?? "";
+            if (value.Length == 0) throw new Exception(label + " must be a non-empty string");
+            if (value.Length > 128) throw new Exception(label + " must be at most 128 characters");
+            if (value.IndexOf('/') >= 0 || value.IndexOf('\\') >= 0 || value == "." || value == "..")
+                throw new Exception(label + " must not contain / or \\ or be . / ..");
+            return value;
+        }
+
+        private static string NormalizeUiPath(string raw, string label, bool allowEmpty)
+        {
+            string value = (raw ?? "").Trim().Replace('\\', '/');
+            if (value.Length == 0)
+            {
+                if (allowEmpty) return "";
+                throw new Exception(label + " must be a non-empty object path");
+            }
+            string[] parts = value.Split('/');
+            foreach (string part in parts)
+            {
+                if (string.IsNullOrEmpty(part) || part == "." || part == "..")
+                    throw new Exception(label + " has an invalid path segment: " + raw);
+            }
+            return string.Join("/", parts);
+        }
+
+        private static string NormalizeUiScaleMode(string raw)
+        {
+            string value = (raw ?? "").Trim().ToLowerInvariant();
+            if (value.Length == 0) return "constant_pixel_size";
+            if (value != "constant_pixel_size" && value != "scale_with_screen_size")
+                throw new Exception("ui_scale_mode must be constant_pixel_size / scale_with_screen_size");
+            return value;
+        }
+
+        private static void ValidateUiFloatArray(float[] values, string label, int length, float min, float max, bool requireInteger)
+        {
+            if (values == null || values.Length != length)
+                throw new Exception(label + " must contain " + length + " numbers");
+            for (int i = 0; i < values.Length; i++)
+            {
+                float v = values[i];
+                if (float.IsNaN(v) || float.IsInfinity(v) || v < min || v > max)
+                    throw new Exception(label + " values must be between " + min + " and " + max);
+                if (requireInteger && Mathf.Abs(v - Mathf.Round(v)) > 0.0001f)
+                    throw new Exception(label + " values must be integers");
+            }
+        }
+
+        private static string NormalizeUiAlignment(string raw, string label, string fallback)
+        {
+            string value = (raw ?? "").Trim().ToLowerInvariant();
+            if (value.Length == 0) value = fallback;
+            if (value == "center") value = "middle_center";
+            switch (value)
+            {
+                case "upper_left":
+                case "upper_center":
+                case "upper_right":
+                case "middle_left":
+                case "middle_center":
+                case "middle_right":
+                case "lower_left":
+                case "lower_center":
+                case "lower_right":
+                    return value;
+                default:
+                    throw new Exception(label + " must be one of upper_left / upper_center / upper_right / middle_left / middle_center / middle_right / lower_left / lower_center / lower_right");
+            }
+        }
+
+        private static TextAnchor ParseUiTextAnchor(string raw, string fallback)
+        {
+            string value = NormalizeUiAlignment(raw, "alignment", fallback);
+            switch (value)
+            {
+                case "upper_left": return TextAnchor.UpperLeft;
+                case "upper_center": return TextAnchor.UpperCenter;
+                case "upper_right": return TextAnchor.UpperRight;
+                case "middle_left": return TextAnchor.MiddleLeft;
+                case "middle_center": return TextAnchor.MiddleCenter;
+                case "middle_right": return TextAnchor.MiddleRight;
+                case "lower_left": return TextAnchor.LowerLeft;
+                case "lower_center": return TextAnchor.LowerCenter;
+                case "lower_right": return TextAnchor.LowerRight;
+                default: return TextAnchor.MiddleCenter;
+            }
+        }
+
+        private static string UiAlignmentFromTextAnchor(TextAnchor anchor)
+        {
+            switch (anchor)
+            {
+                case TextAnchor.UpperLeft: return "upper_left";
+                case TextAnchor.UpperCenter: return "upper_center";
+                case TextAnchor.UpperRight: return "upper_right";
+                case TextAnchor.MiddleLeft: return "middle_left";
+                case TextAnchor.MiddleCenter: return "middle_center";
+                case TextAnchor.MiddleRight: return "middle_right";
+                case TextAnchor.LowerLeft: return "lower_left";
+                case TextAnchor.LowerCenter: return "lower_center";
+                case TextAnchor.LowerRight: return "lower_right";
+                default: return "middle_center";
+            }
+        }
+
+        private static Color ToUiColor(float[] values)
+        {
+            if (values == null || values.Length < 3) return Color.white;
+            return new Color(values[0], values[1], values[2], values.Length >= 4 ? values[3] : 1f);
+        }
+
+        private static Font LoadUiFont()
+        {
+            Font font = null;
+            try { font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch { }
+            if (font == null)
+            {
+                try { font = Resources.GetBuiltinResource<Font>("Arial.ttf"); } catch { }
+            }
+            if (font == null)
+                throw new Exception("failed to load builtin UI font (LegacyRuntime.ttf / Arial.ttf)");
+            return font;
+        }
+
+        private static GameObject FindRootObject(Scene scene, string name)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name == name) return root;
+            }
+            return null;
+        }
+#else
+        private static void CreateUiCanvas(BridgeRequest request, BridgeResponse response)
+        {
+            throw new Exception(MissingUguiMessage);
+        }
+
+        private static void AddUiElements(BridgeRequest request, BridgeResponse response)
+        {
+            throw new Exception(MissingUguiMessage);
+        }
+
+        private static void GetUiLayout(BridgeRequest request, BridgeResponse response)
+        {
+            throw new Exception(MissingUguiMessage);
+        }
+#endif
         private static Scene ActiveSceneFor(BridgeRequest request)
         {
             if (!string.IsNullOrEmpty(request.scene_path))

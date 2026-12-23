@@ -2397,7 +2397,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.22/)
+  assert.match(skill.content, /版本低于 0\.7\.23/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2544,7 +2544,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.22/)
+  assert.match(skill.content, /版本低于 0\.7\.23/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2714,7 +2714,7 @@ test('buildRequestPayload validates mesh attribute and vertex replacement action
     for (const fragment of ['SetMeshAttributes(', 'SetMeshVertices(', 'ValidateSubmeshSpecs(', 'MaxMeshVertices', 'mesh.Clear(false)', 'mesh_normals', 'mesh_tangents', 'mesh_uvs', 'mesh_colors', 'dropped_attributes', 'RequireFinite(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /BridgeVersion = "0\.7\.22"/)
+    assert.match(bridge, /BridgeVersion = "0\.7\.23"/)
   }
 
   const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
@@ -2978,7 +2978,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.match(skill.content, /capture_preview/)
   assert.match(skill.content, /camera_position/)
   assert.match(skill.content, /transparent_background/)
-  assert.match(skill.content, /版本低于 0\.7\.22/)
+  assert.match(skill.content, /版本低于 0\.7\.23/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2988,7 +2988,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
     for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'ParsePreviewSettings(', 'ApplyExplicitPreviewCamera(', 'ApplySceneCameraOverrides(', 'ComputePreviewOrthoSize(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'preview_transparent', 'transparent_background', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /public const string BridgeVersion = "0\.7\.22"/)
+    assert.match(bridge, /public const string BridgeVersion = "0\.7\.23"/)
   }
 
   const wsCmd = tempDir()
@@ -3182,7 +3182,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
   assert.match(schema.asset_path.description, /copy_mesh_to_asset/)
   assert.match(schema.mesh_path.description, /sync_mesh_references/)
   assert.match(schema.save.description, /sync_mesh_references/)
-  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0.7.22']) {
+  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0.7.23']) {
     assert.ok(skill.content.includes(fragment.replace(/\\/g, '')) || new RegExp(fragment).test(skill.content), `skill missing ${fragment}`)
   }
 
@@ -3191,7 +3191,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
     for (const action of ['copy_mesh_to_asset', 'sync_mesh_references']) {
       assert.match(bridge, new RegExp(`case "${action}"`))
     }
-    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.22"']) {
+    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.23"']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
   }
@@ -3365,7 +3365,7 @@ test('prefab asset actions validate payloads, formatting, schema and bridge impl
   assert.equal(schema.steps.items.additionalProperties, false)
   assert.deepEqual(schema.steps.items.properties.primitive.enum, ['empty', 'cube', 'sphere', 'capsule', 'cylinder', 'plane', 'quad'])
   assert.equal(schema.steps.items.properties.properties.items.properties.type.enum.includes('object'), true)
-  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 0.7.22']) {
+  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 0.7.23']) {
     assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
   }
   assert.match(skill.content, /不落盘|不保存/)
@@ -3373,7 +3373,7 @@ test('prefab asset actions validate payloads, formatting, schema and bridge impl
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
     for (const action of ['get_prefab', 'edit_prefab']) assert.match(bridge, new RegExp(`case "${action}"`))
-    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "0.7.22"']) {
+    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "0.7.23"']) {
       assert.ok(bridge.includes(fragment), `${template} bridge is missing ${fragment}`)
     }
   }
@@ -3687,6 +3687,9 @@ test('template bridges, build scripts, content runtime and package version stay 
   assert.match(referenceBridge, /primitive and mesh_path are mutually exclusive/)
   for (const rel of bridges) {
     assert.equal(fs.readFileSync(path.join(root, rel), 'utf8'), referenceBridge, `bridge out of sync: ${rel}`)
+    const asmdef = fs.readFileSync(path.join(root, rel.replace(/HarnessBridge\.cs$/, 'GameHarness.Bridge.Editor.asmdef')), 'utf8')
+    assert.match(asmdef, /GAME_HARNESS_UGUI/, `bridge asmdef missing UGUI versionDefine: ${rel}`)
+    assert.match(asmdef, /com\.unity\.ugui/, `bridge asmdef missing UGUI package: ${rel}`)
   }
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
   assert.equal(pkg.version, MIN_BRIDGE_VERSION, 'package version must match MIN_BRIDGE_VERSION')
@@ -4274,7 +4277,7 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
   assert.equal(schema.curves.items.properties.keys.maxItems, 256)
   assert.deepEqual(schema.curves.items.properties.keys.items.required, ['time', 'value'])
   assert.deepEqual(schema.curves.items.properties.keys.items.properties.interpolation.enum, ANIMATION_INTERPOLATIONS)
-  for (const fragment of ['get_animation_clip', 'set_animation_clip', 'animation_object_path', '版本低于 0.7.22']) {
+  for (const fragment of ['get_animation_clip', 'set_animation_clip', 'animation_object_path', '版本低于 0.7.23']) {
     assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
   }
 
@@ -4285,7 +4288,7 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
     'AnimationPoseBackup', 'LoadPreviewAnimationClip(', 'ResolveAssetAnimationTarget(', 'FindRelativeTransform(', 'NormalizeAnimationBindingPath(',
     'MapAnimationPropertyName(', 'AnimationKeyInterpolation(', 'ClampForever', 'preview_animation_applied', 'has_animation_time',
     'animation_clip_created', 'request.curves', 'm_LocalRotation.', 'exceeds clip length', 'animation target object not found',
-    'animation_object_path', 'animation_clip_path', 'BridgeVersion = "0.7.22"',
+    'animation_object_path', 'animation_clip_path', 'BridgeVersion = "0.7.23"',
   ]) {
     assert.ok(templateBridge.includes(fragment), `unity-slice bridge is missing ${fragment}`)
   }
@@ -4298,7 +4301,7 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
     const probeBridge = path.join(root, 'examples', 'probes', entry.name, 'UnityProject', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
     if (fs.existsSync(probeBridge)) bridgePaths.push(probeBridge)
   }
-  assert.equal(bridgePaths.length, 14, 'expected 2 template bridges + 12 probe bridges')
+  assert.equal(bridgePaths.length, 15, 'expected 2 template bridges + 13 probe bridges')
   for (const bridgePath of bridgePaths) {
     assert.ok(fs.existsSync(bridgePath), `${bridgePath} missing`)
     const hash = createHash('sha256').update(fs.readFileSync(bridgePath)).digest('hex')
@@ -4448,7 +4451,7 @@ test('capture_runtime_preview validates inputs, formats runtime snapshots and ke
   assert.match(editorTool.description, /capture_runtime_preview/)
   assert.match(editorTool.description, /runtime_console_error_count/)
   assert.match(skill.content, /capture_runtime_preview/)
-  assert.match(skill.content, /版本低于 0\.7\.22/)
+  assert.match(skill.content, /版本低于 0\.7\.23/)
   assert.equal(schema.wait_frames.type, 'integer')
   assert.equal(schema.wait_frames.minimum, 0)
   assert.equal(schema.wait_frames.maximum, 600)
@@ -4482,7 +4485,7 @@ test('capture_runtime_preview validates inputs, formats runtime snapshots and ke
   const templatePath = path.join(root, 'templates', 'unity-slice', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
   const templateBridge = fs.readFileSync(templatePath, 'utf8')
   for (const fragment of [
-    '[InitializeOnLoad]', 'BridgeVersion = "0.7.22"', 'RuntimePreviewState', 'TryLoadRuntimeState(', 'HookRuntimePreview(',
+    '[InitializeOnLoad]', 'BridgeVersion = "0.7.23"', 'RuntimePreviewState', 'TryLoadRuntimeState(', 'HookRuntimePreview(',
     'OnRuntimePreviewLog(', 'StartRuntimePreview(', 'FailRuntimePreview(', 'RuntimePreviewUpdate(', 'CaptureRuntimePreviewNow(',
     'EditorApplication.EnterPlaymode()', 'EditorApplication.Exit(0)', 'EditorApplication.Exit(1)', 'GAME_HARNESS_BRIDGE_KEEP_ALIVE',
     'GAME_HARNESS_BRIDGE_STATE', 'UnityEditor.Search.SearchDatabase', 'runtime_console_error_count', 'runtime_console_errors',
@@ -4531,3 +4534,404 @@ test('capture_runtime_preview validates inputs, formats runtime snapshots and ke
   assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')
 })
 
+
+test('UI canvas and layout actions validate payloads, formatting, schema and keep ui-canvas probe in sync', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const ws = tempDir()
+  const scenePath = 'Assets/UiLab/UiLab.unity'
+
+  const defaults = buildRequestPayload('create_ui_canvas', { scene_path: scenePath }, { workspace: ws })
+  assert.equal(defaults.action, 'create_ui_canvas')
+  assert.equal(defaults.scene_path, scenePath)
+  assert.equal(defaults.name, 'Canvas')
+  assert.equal(defaults.ui_scale_mode, 'constant_pixel_size')
+  assert.equal(defaults.ui_scale_factor, 1)
+  assert.deepEqual(defaults.ui_reference_resolution, [1920, 1080])
+  assert.equal(defaults.ui_match_width_or_height, 0.5)
+  assert.equal(defaults.ui_sort_order, 0)
+  assert.equal(defaults.ui_pixel_perfect, false)
+  assert.equal(defaults.ui_event_system, true)
+  assert.equal(defaults.save, true)
+
+  const scaled = buildRequestPayload('create_ui_canvas', {
+    scene_path: scenePath,
+    name: ' HUD ',
+    ui_scale_mode: 'scale_with_screen_size',
+    ui_reference_resolution: [1280, 720],
+    ui_match_width_or_height: 0,
+    ui_sort_order: -3,
+    ui_pixel_perfect: true,
+    ui_event_system: false,
+    save: false,
+  }, { workspace: ws })
+  assert.equal(scaled.name, 'HUD')
+  assert.equal(scaled.ui_scale_mode, 'scale_with_screen_size')
+  assert.equal(scaled.ui_scale_factor, 1)
+  assert.deepEqual(scaled.ui_reference_resolution, [1280, 720])
+  assert.equal(scaled.ui_match_width_or_height, 0)
+  assert.equal(scaled.ui_sort_order, -3)
+  assert.equal(scaled.ui_pixel_perfect, true)
+  assert.equal(scaled.ui_event_system, false)
+  assert.equal(scaled.save, false)
+
+  for (const [args, pattern] of [
+    [{}, /scene_path/],
+    [{ scene_path: 'Assets/Ui.txt' }, /scene_path/],
+    [{ scene_path: 'Assets/../Ui.unity' }, /scene_path/],
+        [{ scene_path: scenePath, ui_scale_mode: 'world' }, /ui_scale_mode/],
+    [{ scene_path: scenePath, ui_reference_resolution: [1920, 1080] }, /ui_reference_resolution 只能用于 scale_with_screen_size/],
+    [{ scene_path: scenePath, ui_match_width_or_height: 0.5 }, /ui_match_width_or_height 只能用于 scale_with_screen_size/],
+    [{ scene_path: scenePath, ui_scale_factor: 0 }, /ui_scale_factor/],
+    [{ scene_path: scenePath, ui_scale_factor: 101 }, /ui_scale_factor/],
+    [{ scene_path: scenePath, ui_scale_factor: '2' }, /ui_scale_factor/],
+    [{ scene_path: scenePath, ui_scale_mode: 'scale_with_screen_size', ui_scale_factor: 2 }, /ui_scale_factor 只能用于 constant_pixel_size/],
+    [{ scene_path: scenePath, ui_scale_mode: 'scale_with_screen_size', ui_reference_resolution: [1280] }, /ui_reference_resolution/],
+    [{ scene_path: scenePath, ui_scale_mode: 'scale_with_screen_size', ui_reference_resolution: [0, 720] }, /ui_reference_resolution/],
+    [{ scene_path: scenePath, ui_scale_mode: 'scale_with_screen_size', ui_reference_resolution: [1280.5, 720] }, /ui_reference_resolution/],
+    [{ scene_path: scenePath, ui_scale_mode: 'scale_with_screen_size', ui_reference_resolution: [20000, 720] }, /ui_reference_resolution/],
+    [{ scene_path: scenePath, ui_scale_mode: 'scale_with_screen_size', ui_match_width_or_height: 1.1 }, /ui_match_width_or_height/],
+    [{ scene_path: scenePath, ui_scale_mode: 'scale_with_screen_size', ui_match_width_or_height: -0.1 }, /ui_match_width_or_height/],
+    [{ scene_path: scenePath, ui_scale_mode: 'scale_with_screen_size', ui_match_width_or_height: '0.5' }, /ui_match_width_or_height/],
+    [{ scene_path: scenePath, ui_sort_order: 1.5 }, /ui_sort_order/],
+    [{ scene_path: scenePath, ui_sort_order: 40000 }, /ui_sort_order/],
+    [{ scene_path: scenePath, ui_pixel_perfect: 'yes' }, /ui_pixel_perfect/],
+    [{ scene_path: scenePath, ui_event_system: 1 }, /ui_event_system/],
+    [{ scene_path: scenePath, name: 'A/B' }, /name/],
+    [{ scene_path: scenePath, name: '   ' }, /name/],
+    [{ scene_path: scenePath, save: 'yes' }, /save/],
+    [{ scene_path: scenePath, color: [1, 0, 0] }, /create_ui_canvas 不接受 color/],
+  ]) {
+    assert.throws(
+      () => buildRequestPayload('create_ui_canvas', args, { workspace: ws }),
+      err => err.code === 'INVALID_INPUT' && pattern.test(err.message),
+      JSON.stringify(args),
+    )
+  }
+
+  assert.throws(() => buildRequestPayload('create_scene', { scene_path: scenePath, ui_sort_order: 3 }, { workspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /ui_sort_order 只能用于 create_ui_canvas/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: scenePath, object_path: 'X', canvas_path: 'Canvas' }, { workspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /canvas_path 只能用于 add_ui_element \/ get_ui_layout/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: scenePath, object_path: 'X', elements: [] }, { workspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /elements 只能用于 add_ui_element/.test(err.message))
+  assert.throws(() => buildRequestPayload('create_scene', { scene_path: scenePath, anchor_preset: 'top_left' }, { workspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /anchor_preset 只能用于 add_ui_element/.test(err.message))
+  assert.throws(() => buildRequestPayload('create_scene', { scene_path: scenePath, text: 'x' }, { workspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /text 只能用于 add_ui_element/.test(err.message))
+
+  const added = buildRequestPayload('add_ui_element', {
+    scene_path: scenePath,
+    canvas_path: ' Canvas ',
+    elements: [
+      { name: ' Panel ', type: 'panel', anchor_preset: 'stretch' },
+      { name: 'Label', type: 'text', parent: 'Canvas/Panel', text: 'Hi', font_size: 30, alignment: 'center' },
+      { name: 'Btn', type: 'button', color: [0.2, 0.3, 0.4], interactable: false },
+      { name: 'Empty', type: 'empty' },
+      { name: 'List', type: 'panel', layout: { type: 'vertical', padding: [1, 2, 3, 4], spacing: 6, child_control_width: true } },
+      { name: 'Grid', type: 'panel', layout: { type: 'grid', spacing: [4, 6], cell_size: [80, 40], constraint: 'fixed_column_count', constraint_count: 2 } },
+    ],
+  }, { workspace: ws })
+  assert.equal(added.action, 'add_ui_element')
+  assert.equal(added.canvas_path, 'Canvas')
+  assert.equal(added.save, true)
+  assert.equal(added.elements.length, 6)
+  const panelSpec = added.elements[0]
+  assert.equal(panelSpec.name, 'Panel')
+  assert.equal(panelSpec.type, 'panel')
+  assert.equal(panelSpec.parent, 'Canvas')
+  assert.deepEqual(panelSpec.anchor_min, [0, 0])
+  assert.deepEqual(panelSpec.anchor_max, [1, 1])
+  assert.deepEqual(panelSpec.pivot, [0.5, 0.5])
+  assert.deepEqual(panelSpec.size_delta, [0, 0])
+  assert.deepEqual(panelSpec.color, [1, 1, 1, 1])
+  assert.equal(panelSpec.raycast_target, true)
+  assert.equal(panelSpec.has_raycast_target, true)
+  const textSpec = added.elements[1]
+  assert.equal(textSpec.parent, 'Canvas/Panel')
+  assert.equal(textSpec.text, 'Hi')
+  assert.equal(textSpec.font_size, 30)
+  assert.equal(textSpec.alignment, 'middle_center')
+  assert.equal(textSpec.raycast_target, false)
+  assert.equal(textSpec.has_raycast_target, true)
+  assert.equal('interactable' in textSpec, false)
+  const buttonSpec = added.elements[2]
+  assert.deepEqual(buttonSpec.color, [0.2, 0.3, 0.4, 1])
+  assert.equal(buttonSpec.interactable, false)
+  assert.equal(buttonSpec.has_interactable, true)
+  assert.equal(buttonSpec.raycast_target, true)
+  const emptySpec = added.elements[3]
+  assert.equal(emptySpec.raycast_target, false)
+  assert.equal(emptySpec.has_raycast_target, false)
+  assert.equal('color' in emptySpec, false)
+  assert.equal('has_interactable' in emptySpec, false)
+  const vertical = added.elements[4].layout
+  assert.deepEqual(vertical.padding, [1, 2, 3, 4])
+  assert.deepEqual(vertical.spacing, [6, 0])
+  assert.equal(vertical.child_alignment, 'upper_left')
+  assert.equal(vertical.child_control_width, true)
+  assert.equal(vertical.child_control_height, false)
+  assert.equal(vertical.child_force_expand_width, false)
+  assert.equal(vertical.child_force_expand_height, false)
+  assert.deepEqual(vertical.cell_size, [0, 0])
+  const grid = added.elements[5].layout
+  assert.equal(grid.type, 'grid')
+  assert.deepEqual(grid.spacing, [4, 6])
+  assert.deepEqual(grid.cell_size, [80, 40])
+  assert.equal(grid.constraint, 'fixed_column_count')
+  assert.equal(grid.constraint_count, 2)
+  assert.equal(grid.child_control_width, false)
+  assert.equal(grid.child_control_height, false)
+
+  const gridDefaults = buildRequestPayload('add_ui_element', {
+    scene_path: scenePath,
+    canvas_path: 'Canvas',
+    elements: [{ name: 'Grid', type: 'panel', layout: { type: 'grid' } }],
+  }, { workspace: ws })
+  assert.deepEqual(gridDefaults.elements[0].layout.cell_size, [100, 100])
+  assert.equal(gridDefaults.elements[0].layout.constraint, 'flexible')
+  assert.equal(gridDefaults.elements[0].layout.constraint_count, 2)
+  assert.deepEqual(gridDefaults.elements[0].layout.spacing, [0, 0])
+
+  const defaultText = buildRequestPayload('add_ui_element', {
+    scene_path: scenePath,
+    canvas_path: 'Canvas',
+    elements: [{ name: 'Label', type: 'text' }, { name: 'Btn', type: 'button' }],
+  }, { workspace: ws })
+  assert.equal(defaultText.elements[0].text, 'Text')
+  assert.equal(defaultText.elements[0].font_size, 24)
+  assert.equal(defaultText.elements[0].alignment, 'middle_center')
+  assert.equal(defaultText.elements[1].interactable, true)
+
+  for (const [args, pattern] of [
+    [{ scene_path: scenePath, canvas_path: 'Canvas' }, /elements/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [] }, /elements/],
+    [{ scene_path: scenePath, elements: [{ name: 'A', type: 'panel' }] }, /canvas_path/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas/Bad//Path', elements: [{ name: 'A', type: 'panel' }] }, /canvas_path/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: Array.from({ length: 101 }, (_, i) => ({ name: `E${i}`, type: 'empty' })) }, /最多 100/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', name: 'TopLevel', elements: [{ name: 'A', type: 'panel' }] }, /不接受顶层 name/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', save: 'yes', elements: [{ name: 'A', type: 'panel' }] }, /save/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', bogus: 1 }] }, /bogus 不是支持的字段/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'slider' }] }, /\.type 只能是/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ type: 'panel' }] }, /\.name/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A/B', type: 'panel' }] }, /不能包含 \/ 或/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', parent: 'Other/Panel' }] }, /parent 必须是 canvas_path/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', parent: 'Canvas/../Bad' }] }, /parent 路径格式非法/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', anchor_preset: 'top' }] }, /anchor_preset/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', anchor_min: [0.8, 0], anchor_max: [0.2, 1] }] }, /anchor_min 不能大于 anchor_max/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', anchor_min: [0, 1.2] }] }, /anchor_min/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', pivot: [-0.1, 0] }] }, /pivot/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', anchored_position: [0, 1000001] }] }, /anchored_position/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', size_delta: '100' }] }, /size_delta/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', color: [1, 0] }] }, /color/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', color: [1, 0, 2] }] }, /color/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'empty', color: [1, 0, 0] }] }, /color 只能用于带 Graphic/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'empty', raycast_target: true }] }, /raycast_target 只能用于带 Graphic/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', raycast_target: 'yes' }] }, /raycast_target 必须是布尔值/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', text: 'x' }] }, /text 只能用于 text/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', font_size: 20 }] }, /font_size 只能用于 text/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', alignment: 'center' }] }, /alignment 只能用于 text/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'text', font_size: 0 }] }, /font_size/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'text', font_size: 513 }] }, /font_size/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'text', font_size: 1.5 }] }, /font_size/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'text', alignment: 'top' }] }, /alignment/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', interactable: true }] }, /interactable 只能用于 button/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'button', interactable: 'no' }] }, /interactable 必须是布尔值/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'grid', bogus: 1 } }] }, /bogus 不是支持的字段/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'flow' } }] }, /layout\.type 只能是/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'grid', spacing: 4 } }] }, /spacing/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'vertical', spacing: [1, 0] } }] }, /spacing/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'grid', cell_size: [80] } }] }, /cell_size/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'grid', constraint: 'dense' } }] }, /constraint/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'grid', constraint_count: 0 } }] }, /constraint_count/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'grid', constraint_count: 1.5 } }] }, /constraint_count/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'grid', child_control_width: true } }] }, /child_control_width/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'vertical', cell_size: [10, 10] } }] }, /cell_size 只能用于 grid/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'vertical', constraint: 'flexible' } }] }, /constraint 只能用于 grid/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'vertical', padding: [1, 2, 3] } }] }, /padding/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'vertical', padding: [-1, 0, 0, 0] } }] }, /padding/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'A', type: 'panel', layout: { type: 'vertical', padding: [1.5, 0, 0, 0] } }] }, /padding/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas', elements: [{ name: 'Dup', type: 'panel' }, { name: 'Dup', type: 'image' }] }, /重复的对象路径/],
+  ]) {
+    assert.throws(
+      () => buildRequestPayload('add_ui_element', args, { workspace: ws }),
+      err => err.code === 'INVALID_INPUT' && pattern.test(err.message),
+      JSON.stringify(args).slice(0, 300),
+    )
+  }
+
+  const layoutAll = buildRequestPayload('get_ui_layout', { scene_path: scenePath }, { workspace: ws })
+  assert.equal(layoutAll.action, 'get_ui_layout')
+  assert.equal(layoutAll.scene_path, scenePath)
+  assert.equal('canvas_path' in layoutAll, false)
+  assert.equal('save' in layoutAll, false)
+  const layoutOne = buildRequestPayload('get_ui_layout', { scene_path: scenePath, canvas_path: ' Canvas/Sub ' }, { workspace: ws })
+  assert.equal(layoutOne.canvas_path, 'Canvas/Sub')
+  assert.equal('save' in layoutOne, false)
+  for (const [args, pattern] of [
+    [{ scene_path: scenePath, save: true }, /只读动作，不接受 save/],
+    [{ scene_path: scenePath, canvas_path: 'Canvas//Sub' }, /canvas_path/],
+    [{ scene_path: scenePath, elements: [] }, /elements 只能用于 add_ui_element/],
+    [{ scene_path: scenePath, ui_sort_order: 1 }, /ui_sort_order 只能用于 create_ui_canvas/],
+    [{ scene_path: scenePath, text: 'x' }, /text 只能用于 add_ui_element/],
+    [{ scene_path: scenePath, layout: { type: 'vertical' } }, /layout 只能用于 add_ui_element/],
+    [{}, /scene_path/],
+  ]) {
+    assert.throws(
+      () => buildRequestPayload('get_ui_layout', args, { workspace: ws }),
+      err => err.code === 'INVALID_INPUT' && pattern.test(err.message),
+      JSON.stringify(args),
+    )
+  }
+
+  const formattedCreate = formatEditorResult({
+    job: { id: 'job-test-ui', exit_code: 0 },
+    response: {
+      action: 'create_ui_canvas',
+      canvas_path: 'Canvas',
+      canvas_render_mode: 'ScreenSpaceOverlay',
+      canvas_sort_order: 3,
+      canvas_pixel_perfect: false,
+      canvas_scaler_ui_scale_mode: 'constant_pixel_size',
+      canvas_scaler_scale_factor: 1,
+      canvas_scaler_reference_resolution: [1920, 1080],
+      canvas_scaler_match_width_or_height: 0.5,
+      event_system_created: true,
+      event_system_path: 'EventSystem',
+      saved: true,
+    },
+  })
+  assert.match(formattedCreate, /编辑器动作完成：create_ui_canvas · job job-test-ui \(exit=0\)/)
+  assert.match(formattedCreate, /UI Canvas：Canvas · ScreenSpaceOverlay · sort=3 · pixelPerfect=否/)
+  assert.match(formattedCreate, /CanvasScaler：constant_pixel_size · scaleFactor=1 · reference=1920×1080 · match=0\.5/)
+  assert.match(formattedCreate, /事件系统：已创建 · EventSystem/)
+  assert.match(formattedCreate, /保存：已保存场景/)
+
+  const formattedAdd = formatEditorResult({
+    job: { id: 'job-test-ui', exit_code: 0 },
+    response: {
+      action: 'add_ui_element',
+      canvas_path: 'Canvas',
+      count: 2,
+      element_paths: ['Canvas/Hud', 'Canvas/Hud/Title'],
+      saved: false,
+    },
+  })
+  assert.match(formattedAdd, /Canvas：Canvas/)
+  assert.match(formattedAdd, /新增 UI 元素数量：2 · 未保存场景/)
+  assert.match(formattedAdd, /- Canvas\/Hud/)
+  assert.match(formattedAdd, /- Canvas\/Hud\/Title/)
+
+  const formattedLayout = formatEditorResult({
+    job: { id: 'job-test-ui', exit_code: 0 },
+    response: {
+      action: 'get_ui_layout',
+      ui_canvas_count: 1,
+      ui_event_system_count: 1,
+      ui_canvases: [{
+        path: 'Canvas', render_mode: 'ScreenSpaceOverlay', sort_order: 3, pixel_perfect: false,
+        canvas_scale_factor: 1, canvas_pixel_rect_x: 0, canvas_pixel_rect_y: 0,
+        canvas_pixel_rect_width: 640, canvas_pixel_rect_height: 480, has_graphic_raycaster: true,
+      }],
+      ui_element_count: 2,
+      ui_elements: [
+        {
+          path: 'Canvas/Hud', depth: 0, active: true, components: ['RectTransform', 'CanvasRenderer', 'Image'],
+          graphic_type: 'Image', color: [0.05, 0.06, 0.1, 0.85], raycast_target: true,
+          anchor_min: [0, 0], anchor_max: [1, 1], anchored_position: [0, 0], size_delta: [0, 0],
+          world_rect_x: 0, world_rect_y: 0, world_rect_width: 640, world_rect_height: 480,
+          screen_rect_x: 0, screen_rect_y: 0, screen_rect_width: 640, screen_rect_height: 480,
+          layout_type: 'vertical', layout_padding: [16, 16, 12, 12], layout_spacing: [6, 0], layout_cell_size: [0, 0],
+        },
+        {
+          path: 'Canvas/Hud/Title', depth: 1, active: true, components: ['RectTransform', 'CanvasRenderer', 'Text'],
+          graphic_type: 'Text', color: [1, 0.85, 0.2, 1], raycast_target: false,
+          has_text: true, text: 'RUNNER HUD', font_size: 30, alignment: 'middle_left',
+          anchor_min: [0, 0.5], anchor_max: [0, 0.5], anchored_position: [16, 0], size_delta: [320, 40],
+          world_rect_x: 16, world_rect_y: 428, world_rect_width: 320, world_rect_height: 40,
+          screen_rect_x: 16, screen_rect_y: 428, screen_rect_width: 320, screen_rect_height: 40,
+          has_button: true, button_interactable: false,
+        },
+      ],
+    },
+  })
+  assert.match(formattedLayout, /UI Canvas 数量：1 · 事件系统：1/)
+  assert.match(formattedLayout, /- Canvas · ScreenSpaceOverlay · sort=3 · pixelPerfect=否 · scale=1 · rect=0,0 640×480 · GraphicRaycaster/)
+  assert.match(formattedLayout, /UI 元素数量：2/)
+  assert.match(formattedLayout, /- Canvas\/Hud \[RectTransform, CanvasRenderer, Image\] · graphic=Image rgba\(0\.05,0\.06,0\.1,0\.85\) raycast · layout=vertical padding=16,16,12,12 spacing=6,0/)
+  assert.match(formattedLayout, /world=0,0 640×480 · screen=0,0 640×480/)
+  assert.match(formattedLayout, /  - Canvas\/Hud\/Title \[RectTransform, CanvasRenderer, Text\] · graphic=Text rgba\(1,0\.85,0\.2,1\) · text="RUNNER HUD" fontSize=30 align=middle_left · button interactable=否/)
+  assert.match(formattedLayout, /anchors=0,0\.5→0,0\.5 · pos=16,0 size=320,40 · world=16,428 320×40 · screen=16,428 320×40/)
+
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  const schema = editorTool.parameters.properties
+  for (const action of ['create_ui_canvas', 'add_ui_element', 'get_ui_layout']) {
+    assert.ok(schema.action.enum.includes(action), `action missing: ${action}`)
+  }
+  assert.match(editorTool.description, /create_ui_canvas/)
+  assert.match(editorTool.description, /add_ui_element/)
+  assert.match(editorTool.description, /get_ui_layout/)
+  assert.match(editorTool.description, /Screen Space Overlay/)
+  assert.match(skill.content, /create_ui_canvas/)
+  assert.match(skill.content, /get_ui_layout/)
+  assert.match(skill.content, /版本低于 0\.7\.23/)
+  assert.deepEqual(schema.ui_scale_mode.enum, ['constant_pixel_size', 'scale_with_screen_size'])
+  assert.equal(schema.ui_scale_factor.type, 'number')
+  assert.equal(schema.ui_reference_resolution.type, 'array')
+  assert.equal(schema.element_count, undefined)
+  assert.equal(schema.elements.type, 'array')
+  assert.ok(schema.elements.items.properties.name)
+  assert.ok(schema.elements.items.properties.layout.properties.type.enum.includes('grid'))
+  assert.ok(schema.layout === undefined)
+
+  const templatePath = path.join(root, 'templates', 'unity-slice', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
+  const templateAsmdefPath = path.join(root, 'templates', 'unity-slice', 'Assets', 'GameHarness', 'Editor', 'GameHarness.Bridge.Editor.asmdef')
+  const templateBridge = fs.readFileSync(templatePath, 'utf8')
+  const templateAsmdef = fs.readFileSync(templateAsmdefPath, 'utf8')
+  assert.match(templateAsmdef, /"name": "com\.unity\.ugui"/)
+  assert.match(templateAsmdef, /"expression": "1\.0\.0"/)
+  assert.match(templateAsmdef, /"define": "GAME_HARNESS_UGUI"/)
+  for (const fragment of [
+    '#if GAME_HARNESS_UGUI', 'BridgeVersion = "0.7.23"', 'using UnityEngine.UI;', 'using UnityEngine.EventSystems;',
+    'case "create_ui_canvas":', 'case "add_ui_element":', 'case "get_ui_layout":',
+    'CreateUiCanvas(', 'AddUiElements(', 'GetUiLayout(', 'ValidateUiElementSpec(', 'ValidateUiLayoutSpec(', 'ApplyUiLayout(',
+    'BuildUiElementInfo(', 'MissingUguiMessage', 'StandaloneInputModule', 'CanvasScaler', 'GraphicRaycaster',
+    'HorizontalLayoutGroup', 'VerticalLayoutGroup', 'GridLayoutGroup', 'LegacyRuntime.ttf', 'Arial.ttf',
+    'ForceRebuildLayoutImmediate', 'Canvas.ForceUpdateCanvases()', 'WorldToScreenPoint', 'has_raycast_target', 'has_interactable',
+    'if (spec.layout != null && string.IsNullOrWhiteSpace(spec.layout.type)) spec.layout = null;',
+  ]) {
+    assert.ok(templateBridge.includes(fragment), `unity-slice bridge is missing ${fragment}`)
+  }
+  assert.match(templateBridge, /#else[\s\S]*MissingUguiMessage/)
+
+  const scaffoldSource = fs.readFileSync(path.join(root, 'lib', 'scaffold.mjs'), 'utf8')
+  assert.match(scaffoldSource, /com\.unity\.ugui/)
+  assert.match(scaffoldSource, /builtinUguiVersion/)
+
+  const probeRoot = path.join(root, 'examples', 'probes', 'ui-canvas')
+  const probeTest = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'UiLab', 'Tests', 'Editor', 'UiCanvasTests.cs'), 'utf8')
+  const probeAsmdef = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'UiLab', 'Tests', 'Editor', 'GameHarness.UiLab.Tests.EditMode.asmdef'), 'utf8')
+  for (const fragment of ['UiCanvasHierarchyPersistsAcrossReopen', 'UiLayoutMatchesExpectedRects', 'GridLayoutGroup', 'EditorSceneManager.OpenScene']) {
+    assert.ok(probeTest.includes(fragment), `ui-canvas probe test is missing ${fragment}`)
+  }
+  assert.match(probeAsmdef, /UnityEngine\.UI/)
+  const probeManifest = JSON.parse(fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Packages', 'manifest.json'), 'utf8'))
+  assert.equal(probeManifest.dependencies['com.unity.ugui'], '2.7.0')
+  const probeScene = path.join(probeRoot, 'UnityProject', 'Assets', 'UiLab', 'UiLab.unity')
+  assert.ok(fs.existsSync(probeScene))
+  assert.equal(createHash('sha256').update(fs.readFileSync(probeScene)).digest('hex').toUpperCase(), '97C7F046181C714EFCA3C3D54FFE936A284F35301AABEDAA1051868479119158')
+  assert.ok(fs.existsSync(path.join(probeRoot, 'README.md')))
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  assert.equal(probeTasks.tasks[0].id, 'T1')
+  assert.equal(probeTasks.tasks[0].status, 'done')
+  const latestEvidence = probeTasks.tasks[0].evidence.at(-1)
+  const editModeCheck = latestEvidence.verified.checks.find(check => check.tests && check.tests.platform === 'EditMode')
+  assert.ok(editModeCheck, 'EditMode check missing from ui-canvas probe evidence')
+  assert.equal(editModeCheck.tests.passed, 9)
+  assert.equal(editModeCheck.tests.total, 9)
+  const layoutCheck = latestEvidence.verified.checks.find(check => check.job_id === 'job-my09768i-c816')
+  assert.ok(layoutCheck, 'layout check missing from ui-canvas probe evidence')
+  assert.ok(latestEvidence.verified.checks.some(check => check.job_id === 'job-my097es9-4caa'))
+  const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')
+})

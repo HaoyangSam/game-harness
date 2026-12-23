@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "name": "UI Canvas Probe",
+  "engine": "unity",
+  "mode": "free",
+  "mode_policy": "user_only",
+  "genre": "Unity UI 画布与布局",
+  "core_loop": "用 create_ui_canvas / add_ui_element / get_ui_layout 搭建并检查 UGUI HUD 与布局",
+  "art_tier": "placeholder-only",
+  "target_slice_minutes": 5,
+  "unity_project": "UnityProject",
+  "editor_path": "",
+  "scope_limits": {
+    "max_mechanics": 3,
+    "max_p0_in_progress": 1,
+    "placeholder_art_until_gate": "G3"
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "环境就绪",
+      "status": "passed",
+      "evidence": [
+        {
+          "note": "job-my094k51-d73f passed EditMode 9/9（含 UiCanvasTests 2 项）；job-my093om4-30b6 passed get_ui_layout；场景 SHA256 97C7F046181C714EFCA3C3D54FFE936A284F35301AABEDAA1051868479119158 在负向测试前后一致",
+          "at": "2026-12-23T14:54:14.798Z",
+          "verified": {
+            "text": "job-my094k51-d73f passed EditMode 9/9（含 UiCanvasTests 2 项）；job-my093om4-30b6 passed get_ui_layout；场景 SHA256 97C7F046181C714EFCA3C3D54FFE936A284F35301AABEDAA1051868479119158 在负向测试前后一致",
+            "job_ids": [
+              "job-my094k51-d73f",
+              "job-my093om4-30b6"
+            ],
+            "checks": [
+              {
+                "job_id": "job-my094k51-d73f",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T14:52:18.808Z",
+                "finished_at": "2026-12-23T14:52:30.632Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\jobs\\job-my094k51-d73f.log",
+                "tests": {
+                  "total": 9,
+                  "passed": 9,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\test-results\\editmode-job-my094k51-d73f.xml"
+                }
+              },
+              {
+                "job_id": "job-my093om4-30b6",
+                "preset": "unity_bridge",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T14:51:37.950Z",
+                "finished_at": "2026-12-23T14:51:48.166Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\jobs\\job-my093om4-30b6.log",
+                "tests": null
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "EditMode 9/9"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T14:54:14.797Z"
+          }
+        },
+        {
+          "note": "job-my09768i-c816 passed get_ui_layout；job-my097es9-4caa passed EditMode 9/9（含 UiCanvasTests 2 项）；场景哈希未变",
+          "at": "2026-12-23T14:55:02.705Z",
+          "verified": {
+            "text": "job-my09768i-c816 passed get_ui_layout；job-my097es9-4caa passed EditMode 9/9（含 UiCanvasTests 2 项）；场景哈希未变",
+            "job_ids": [
+              "job-my09768i-c816",
+              "job-my097es9-4caa"
+            ],
+            "checks": [
+              {
+                "job_id": "job-my09768i-c816",
+                "preset": "unity_bridge",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T14:54:20.757Z",
+                "finished_at": "2026-12-23T14:54:31.396Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\jobs\\job-my09768i-c816.log",
+                "tests": null
+              },
+              {
+                "job_id": "job-my097es9-4caa",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T14:54:31.836Z",
+                "finished_at": "2026-12-23T14:54:41.955Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\jobs\\job-my097es9-4caa.log",
+                "tests": {
+                  "total": 9,
+                  "passed": 9,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\test-results\\editmode-job-my097es9-4caa.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "EditMode 9/9"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T14:55:02.705Z"
+          }
+        }
+      ],
+      "updated_at": "2026-12-23T14:55:02.705Z"
+    },
+    {
+      "id": "G1",
+      "name": "垂直切片定义",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T14:44:56.186Z"
+    },
+    {
+      "id": "G2",
+      "name": "核心循环可玩",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T14:44:56.186Z"
+    },
+    {
+      "id": "G3",
+      "name": "10 分钟切片",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T14:44:56.186Z"
+    },
+    {
+      "id": "G4",
+      "name": "内容管线",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T14:44:56.186Z"
+    },
+    {
+      "id": "G5",
+      "name": "发布候选",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T14:44:56.186Z"
+    }
+  ],
+  "created_at": "2026-12-23T14:44:56.186Z",
+  "updated_at": "2026-12-23T14:55:02.705Z"
+}

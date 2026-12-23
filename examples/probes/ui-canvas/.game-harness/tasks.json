@@ -1,0 +1,73 @@
+{
+  "next_task": 2,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "新建 ui-canvas 探针并真实 Unity 验证 V0.7.23",
+      "description": "在独立探针工程中通过真实编辑器动作创建两个 Canvas、EventSystem 与 10 个 UI 元素，验证垂直/网格布局、get_ui_layout 数值、整批校验失败不落盘，并补 EditMode 场景与布局断言。",
+      "acceptance": "UiCanvasTests 及探针 EditMode 全部通过；布局数值符合预期；负向输入返回错误且场景哈希不变",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-my09768i-c816 passed get_ui_layout（2 Canvas / 12 RectTransform / 1 EventSystem）；job-my097es9-4caa passed EditMode 9/9（含 UiCanvasTests 2 项）；负向整批重复路径返回 BRIDGE_ACTION_FAILED 且场景 SHA256 97C7F046181C714EFCA3C3D54FFE936A284F35301AABEDAA1051868479119158 不变",
+          "at": "2026-12-23T14:55:08.686Z",
+          "verified": {
+            "text": "job-my09768i-c816 passed get_ui_layout（2 Canvas / 12 RectTransform / 1 EventSystem）；job-my097es9-4caa passed EditMode 9/9（含 UiCanvasTests 2 项）；负向整批重复路径返回 BRIDGE_ACTION_FAILED 且场景 SHA256 97C7F046181C714EFCA3C3D54FFE936A284F35301AABEDAA1051868479119158 不变",
+            "job_ids": [
+              "job-my09768i-c816",
+              "job-my097es9-4caa"
+            ],
+            "checks": [
+              {
+                "job_id": "job-my09768i-c816",
+                "preset": "unity_bridge",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T14:54:20.757Z",
+                "finished_at": "2026-12-23T14:54:31.396Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\jobs\\job-my09768i-c816.log",
+                "tests": null
+              },
+              {
+                "job_id": "job-my097es9-4caa",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T14:54:31.836Z",
+                "finished_at": "2026-12-23T14:54:41.955Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\jobs\\job-my097es9-4caa.log",
+                "tests": {
+                  "total": 9,
+                  "passed": 9,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\ui-canvas\\.game-harness\\test-results\\editmode-job-my097es9-4caa.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "EditMode 9/9"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T14:55:08.690Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T14:54:14.451Z",
+      "updated_at": "2026-12-23T14:55:08.691Z"
+    }
+  ]
+}
