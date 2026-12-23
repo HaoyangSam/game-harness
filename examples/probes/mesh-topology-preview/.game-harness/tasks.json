@@ -1,0 +1,72 @@
+{
+  "next_task": 2,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "验证网格拓扑编辑与预览截图（set_mesh_topology / capture_preview）",
+      "description": "在独立 mesh-topology-preview 探针里用真实 Unity 验证 Mesh 子网格/拓扑重建、场景预览截图、资产预览截图与负向拒绝。",
+      "acceptance": "EditMode 测试覆盖并通过网格拓扑编辑与预览截图校验（MeshTopologyTests 断言子网格数量、拓扑与索引，PreviewTests 校验生成 PNG 尺寸/文件头，XML 平台为 EditMode）",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzklkwd-8392 passed；EditMode 12/12 通过",
+          "at": "2026-12-23T03:26:07.202Z",
+          "verified": {
+            "text": "job-mxzklkwd-8392 passed；EditMode 12/12 通过",
+            "job_ids": [
+              "job-mxzklkwd-8392"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzklkwd-8392",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T03:25:42.544Z",
+                "finished_at": "2026-12-23T03:25:53.935Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\jobs\\job-mxzklkwd-8392.log",
+                "tests": {
+                  "total": 12,
+                  "passed": 12,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\test-results\\editmode-job-mxzklkwd-8392.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 12,
+                  "total": 12,
+                  "raw": "12/12 通过"
+                },
+                {
+                  "passed": 12,
+                  "total": 12,
+                  "raw": "EditMode 12/12"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T03:26:07.205Z"
+          }
+        }
+      ],
+      "notes": [
+        {
+          "text": "真实 Unity 6000.7.1f1 验证 set_mesh_topology（混合拓扑 6 子网格、全三角重算法线/切线、越界拒绝）与 capture_preview（场景、网格资产、材质资产预览 PNG）。",
+          "at": "2026-12-23T03:26:07.196Z"
+        }
+      ],
+      "created_at": "2026-12-23T03:16:24.946Z",
+      "updated_at": "2026-12-23T03:26:07.205Z"
+    }
+  ]
+}

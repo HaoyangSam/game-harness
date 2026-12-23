@@ -57,6 +57,19 @@ namespace GameHarness.Bridge
         public bool recalculate_normals;
         public bool recalculate_tangents;
         public bool include_geometry;
+        public BridgeSubmeshSpec[] submeshes;
+        public string asset_path;
+        public string output_path;
+        public int width;
+        public int height;
+        public float[] background_color;
+    }
+
+    [Serializable]
+    public class BridgeSubmeshSpec
+    {
+        public string topology;
+        public int[] indices;
     }
 
     [Serializable]
@@ -180,6 +193,12 @@ namespace GameHarness.Bridge
         public float[] mesh_vertices;
         public int[] mesh_triangles;
         public BridgeMeshSubmeshInfo[] mesh_submeshes;
+        public string preview_path;
+        public string preview_kind;
+        public string preview_asset_type;
+        public int preview_width;
+        public int preview_height;
+        public int preview_bytes;
 
         public BridgeResponse()
         {
@@ -210,6 +229,9 @@ namespace GameHarness.Bridge
             mesh_vertices = new float[0];
             mesh_triangles = new int[0];
             mesh_submeshes = new BridgeMeshSubmeshInfo[0];
+            preview_path = "";
+            preview_kind = "";
+            preview_asset_type = "";
         }
     }
 
@@ -219,11 +241,15 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.14";
+        public const string BridgeVersion = "0.7.15";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
         private const int MaxMeshGeometryTriangles = 128;
+        private const int MaxMeshTopologySubmeshes = 16;
+        private const int MaxMeshTopologyIndices = 131072;
+        private const int MinPreviewSize = 64;
+        private const int MaxPreviewSize = 2048;
 
         public static void Run()
         {
@@ -284,6 +310,8 @@ namespace GameHarness.Bridge
                 case "set_material": SetMaterial(request, response); break;
                 case "get_mesh": GetMesh(request, response); break;
                 case "set_mesh": SetMesh(request, response); break;
+                case "set_mesh_topology": SetMeshTopology(request, response); break;
+                case "capture_preview": CapturePreview(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
                 case "set_build_scenes": SetBuildScenes(request, response); break;
@@ -1508,7 +1536,9 @@ namespace GameHarness.Bridge
             for (int i = 0; i < mesh.subMeshCount; i++)
             {
                 SubMeshDescriptor descriptor = mesh.GetSubMesh(i);
-                int triangles = descriptor.topology == MeshTopology.Triangles ? descriptor.indexCount / 3 : 0;
+                int triangles = 0;
+                if (descriptor.topology == MeshTopology.Triangles) triangles = descriptor.indexCount / 3;
+                else if (descriptor.topology == MeshTopology.Quads) triangles = (descriptor.indexCount / 4) * 2;
                 totalTriangles += triangles;
                 submeshes.Add(new BridgeMeshSubmeshInfo
                 {
@@ -1715,6 +1745,115 @@ namespace GameHarness.Bridge
             if (recalcNormals) operations.Add("recalculate_normals");
             if (recalcTangents) operations.Add("recalculate_tangents");
             response.message = "已更新网格：" + string.Join(", ", operations.ToArray()) + "。";
+        }
+
+        private static MeshTopology? ParseMeshTopologyLabel(string raw)
+        {
+            switch ((raw ?? "").Trim().ToLowerInvariant())
+            {
+                case "triangles": return MeshTopology.Triangles;
+                case "quads": return MeshTopology.Quads;
+                case "lines": return MeshTopology.Lines;
+                case "line_strip": return MeshTopology.LineStrip;
+                case "points": return MeshTopology.Points;
+                default: return null;
+            }
+        }
+
+        private static void SetMeshTopology(BridgeRequest request, BridgeResponse response)
+        {
+            Mesh mesh = LoadMeshAsset(request);
+            string meshPath = NormalizeAssetPath(request.mesh_path);
+            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (request.include_geometry) throw new Exception("set_mesh_topology does not accept include_geometry; use get_mesh");
+            if (request.translate != null && request.translate.Length > 0) throw new Exception("set_mesh_topology does not accept translate; use set_mesh");
+            if (request.scale != null && request.scale.Length > 0) throw new Exception("set_mesh_topology does not accept scale; use set_mesh");
+            if (request.flip_winding) throw new Exception("set_mesh_topology does not accept flip_winding; use set_mesh");
+            int vertexCount = mesh.vertexCount;
+            if (vertexCount <= 0) throw new Exception("mesh has no vertices: " + meshPath);
+            if (request.submeshes == null || request.submeshes.Length == 0)
+                throw new Exception("submeshes must be a non-empty array");
+            if (request.submeshes.Length > MaxMeshTopologySubmeshes)
+                throw new Exception("submeshes supports at most " + MaxMeshTopologySubmeshes + " entries");
+
+            var topologies = new MeshTopology[request.submeshes.Length];
+            var indicesList = new int[request.submeshes.Length][];
+            var labels = new string[request.submeshes.Length];
+            int totalIndices = 0;
+            bool allTriangles = true;
+            for (int i = 0; i < request.submeshes.Length; i++)
+            {
+                BridgeSubmeshSpec spec = request.submeshes[i];
+                if (spec == null) throw new Exception("submeshes[" + i + "] is null");
+                MeshTopology? parsed = ParseMeshTopologyLabel(spec.topology);
+                if (!parsed.HasValue)
+                    throw new Exception("submeshes[" + i + "].topology must be triangles / quads / lines / line_strip / points");
+                MeshTopology topology = parsed.Value;
+                if (spec.indices == null || spec.indices.Length == 0)
+                    throw new Exception("submeshes[" + i + "].indices must be a non-empty array");
+                if (spec.indices.Length > MaxMeshTopologyIndices)
+                    throw new Exception("submeshes[" + i + "].indices exceeds " + MaxMeshTopologyIndices + " entries");
+                totalIndices += spec.indices.Length;
+                if (totalIndices > MaxMeshTopologyIndices)
+                    throw new Exception("total submesh indices exceeds " + MaxMeshTopologyIndices + " entries");
+                int count = spec.indices.Length;
+                if (topology == MeshTopology.Triangles && count % 3 != 0)
+                    throw new Exception("submeshes[" + i + "].indices must be divisible by 3 for triangles");
+                if (topology == MeshTopology.Quads && count % 4 != 0)
+                    throw new Exception("submeshes[" + i + "].indices must be divisible by 4 for quads");
+                if (topology == MeshTopology.Lines && count % 2 != 0)
+                    throw new Exception("submeshes[" + i + "].indices must be divisible by 2 for lines");
+                if (topology == MeshTopology.LineStrip && count < 2)
+                    throw new Exception("submeshes[" + i + "].indices needs at least 2 indices for line_strip");
+                for (int j = 0; j < count; j++)
+                {
+                    int index = spec.indices[j];
+                    if (index < 0 || index >= vertexCount)
+                        throw new Exception("submeshes[" + i + "].indices[" + j + "] out of range: " + index + " (vertex count " + vertexCount + ")");
+                }
+                topologies[i] = topology;
+                indicesList[i] = (int[])spec.indices.Clone();
+                labels[i] = MeshTopologyLabel(topology);
+                if (topology != MeshTopology.Triangles) allTriangles = false;
+            }
+
+            bool recalcNormals = request.recalculate_normals;
+            bool recalcTangents = request.recalculate_tangents;
+            Vector3[] normals = mesh.normals;
+            Vector2[] uvs = mesh.uv;
+            bool hasNormals = normals != null && normals.Length == vertexCount;
+            bool hasUvs = uvs != null && uvs.Length == vertexCount;
+            if (recalcTangents && !allTriangles)
+                throw new Exception("recalculate_tangents requires every submesh to use triangles topology");
+            if (recalcTangents && !hasUvs)
+                throw new Exception("recalculate_tangents requires UV0 on every vertex");
+            if (recalcTangents && !hasNormals && !recalcNormals)
+                throw new Exception("recalculate_tangents requires existing normals or recalculate_normals: true");
+
+            mesh.subMeshCount = indicesList.Length;
+            for (int i = 0; i < indicesList.Length; i++)
+                mesh.SetIndices(indicesList[i], topologies[i], i, false, 0);
+            if (recalcNormals) mesh.RecalculateNormals();
+            if (recalcTangents) mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            FillMeshResponse(mesh, meshPath, false, response);
+
+            var topologyCounts = new Dictionary<string, int>();
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int existing;
+                topologyCounts.TryGetValue(labels[i], out existing);
+                topologyCounts[labels[i]] = existing + 1;
+            }
+            string summary = string.Join(" ", topologyCounts.Select(pair => pair.Key + "×" + pair.Value).ToArray());
+            var operations = new List<string>();
+            if (recalcNormals) operations.Add("recalculate_normals");
+            if (recalcTangents) operations.Add("recalculate_tangents");
+            string suffix = operations.Count > 0 ? "；" + string.Join(", ", operations.ToArray()) : "";
+            response.message = "已更新网格拓扑：" + indicesList.Length + " 个子网格 / " + totalIndices + " 索引（" + summary + "）" + suffix + "。";
         }
 
         private static void CreatePrefab(BridgeRequest request, BridgeResponse response)
@@ -2067,6 +2206,392 @@ namespace GameHarness.Bridge
                 cache[key] = index;
                 return index;
             }
+        }
+
+        private static Color ParsePreviewBackground(BridgeRequest request)
+        {
+            float[] c = request.background_color;
+            if (c == null || c.Length == 0) return new Color(0.10f, 0.12f, 0.16f, 1f);
+            if (c.Length != 3 && c.Length != 4) throw new Exception("background_color needs 3 or 4 numbers");
+            for (int i = 0; i < c.Length; i++)
+            {
+                if (float.IsNaN(c[i]) || float.IsInfinity(c[i]) || c[i] < 0f || c[i] > 1f)
+                    throw new Exception("background_color values must be finite and between 0 and 1");
+            }
+            return new Color(c[0], c[1], c[2], c.Length == 4 ? c[3] : 1f);
+        }
+
+        private static void ValidatePreviewSize(int width, int height)
+        {
+            if (width < MinPreviewSize || width > MaxPreviewSize || height < MinPreviewSize || height > MaxPreviewSize)
+                throw new Exception("preview width/height must be between " + MinPreviewSize + " and " + MaxPreviewSize);
+        }
+
+        private static void FramePreviewCamera(Camera cam, Bounds bounds, int width, int height, Vector3 direction)
+        {
+            if (bounds.size.sqrMagnitude < 1e-8f) bounds = new Bounds(bounds.center, Vector3.one * 0.1f);
+            Vector3 center = bounds.center;
+            float radius = Mathf.Max(bounds.extents.magnitude, 0.05f);
+            Vector3 dir = direction.sqrMagnitude > 1e-8f ? direction.normalized : new Vector3(0.65f, 0.45f, -1f).normalized;
+            cam.fieldOfView = 35f;
+            float halfV = cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
+            float aspect = (float)Mathf.Max(1, width) / Mathf.Max(1, height);
+            float halfH = Mathf.Atan(Mathf.Tan(halfV) * aspect);
+            float minHalf = Mathf.Min(halfV, halfH);
+            float distance = radius / Mathf.Sin(minHalf) * 1.12f;
+            cam.transform.position = center + dir * distance;
+            cam.transform.LookAt(center, Mathf.Abs(Vector3.Dot(dir.normalized, Vector3.up)) > 0.98f ? Vector3.forward : Vector3.up);
+            cam.nearClipPlane = Mathf.Max(0.01f, distance - radius * 2f);
+            cam.farClipPlane = Mathf.Max(cam.nearClipPlane + 1f, distance + radius * 4f + 50f);
+        }
+
+        private static Material CreatePreviewFallbackMaterial(Color color, Texture2D texture, List<UnityEngine.Object> tempObjects)
+        {
+            Shader shader = null;
+            if (texture != null)
+            {
+                shader = Shader.Find("Unlit/Texture");
+                if (shader == null) shader = Shader.Find("Sprites/Default");
+            }
+            else
+            {
+                if (GraphicsSettings.currentRenderPipeline != null) shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader == null) shader = Shader.Find("Standard");
+                if (shader == null) shader = Shader.Find("Sprites/Default");
+                if (shader == null) shader = Shader.Find("Unlit/Color");
+            }
+            if (shader == null) throw new Exception("no usable shader found for preview material");
+            var material = new Material(shader);
+            tempObjects.Add(material);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            if (texture != null)
+            {
+                if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texture);
+                if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
+            }
+            return material;
+        }
+
+        private static GameObject AddPreviewLight(Scene scene, Vector3 direction, float intensity, Color color)
+        {
+            var go = new GameObject("GameHarnessPreviewLight");
+            if (go.scene != scene) SceneManager.MoveGameObjectToScene(go, scene);
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = intensity;
+            light.color = color;
+            light.shadows = LightShadows.None;
+            light.transform.rotation = Quaternion.LookRotation(direction.normalized);
+            return go;
+        }
+
+        private static bool TryGetRendererBounds(Scene scene, out Bounds bounds)
+        {
+            bool has = false;
+            bounds = new Bounds(Vector3.zero, Vector3.zero);
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
+                    if (!has) { bounds = renderer.bounds; has = true; }
+                    else bounds.Encapsulate(renderer.bounds);
+                }
+            }
+            return has;
+        }
+
+        private static bool TryGetObjectRendererBounds(GameObject root, out Bounds bounds)
+        {
+            bool has = false;
+            bounds = new Bounds(root.transform.position, Vector3.zero);
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer == null || !renderer.enabled) continue;
+                Bounds local;
+                MeshFilter filter = renderer.GetComponent<MeshFilter>();
+                if (filter != null && filter.sharedMesh != null)
+                {
+                    local = filter.sharedMesh.bounds;
+                }
+                else if (renderer is SkinnedMeshRenderer && ((SkinnedMeshRenderer)renderer).sharedMesh != null)
+                {
+                    local = ((SkinnedMeshRenderer)renderer).sharedMesh.bounds;
+                }
+                else
+                {
+                    local = renderer.localBounds;
+                }
+                Matrix4x4 matrix = renderer.transform.localToWorldMatrix;
+                Vector3 min = local.min, max = local.max;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    var point = new Vector3((corner & 1) == 0 ? min.x : max.x, (corner & 2) == 0 ? min.y : max.y, (corner & 4) == 0 ? min.z : max.z);
+                    Vector3 world = matrix.MultiplyPoint3x4(point);
+                    if (!has) { bounds = new Bounds(world, Vector3.zero); has = true; }
+                    else bounds.Encapsulate(world);
+                }
+            }
+            return has;
+        }
+
+        private static byte[] RenderCameraToPng(Camera cam, int width, int height, Color? backgroundOverride)
+        {
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            rt.antiAliasing = 1;
+            if (!rt.Create()) throw new Exception("failed to create preview RenderTexture");
+            RenderTexture previousActive = RenderTexture.active;
+            RenderTexture previousTarget = cam.targetTexture;
+            CameraClearFlags previousClear = cam.clearFlags;
+            Color previousBackground = cam.backgroundColor;
+            bool previousEnabled = cam.enabled;
+            Texture2D tex = null;
+            try
+            {
+                cam.targetTexture = rt;
+                if (backgroundOverride.HasValue)
+                {
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = backgroundOverride.Value;
+                }
+                cam.enabled = true;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                tex.Apply(false, false);
+                return tex.EncodeToPNG();
+            }
+            finally
+            {
+                cam.targetTexture = previousTarget;
+                cam.clearFlags = previousClear;
+                cam.backgroundColor = previousBackground;
+                cam.enabled = previousEnabled;
+                RenderTexture.active = previousActive;
+                if (tex != null) UnityEngine.Object.DestroyImmediate(tex);
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(rt);
+            }
+        }
+
+        private static void CaptureScenePreview(BridgeRequest request, string outputPath, int width, int height, Color background, bool hasBackgroundOverride, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            Camera cam = null;
+            string cameraPath = "";
+            if (!string.IsNullOrEmpty(request.object_path))
+            {
+                GameObject cameraObject = FindByPath(scene, request.object_path);
+                if (cameraObject == null) throw new Exception("object not found: " + request.object_path);
+                cam = cameraObject.GetComponent<Camera>();
+                if (cam == null) throw new Exception("object has no Camera component: " + request.object_path);
+                cameraPath = PathOf(cam.transform);
+            }
+            else
+            {
+                cam = Camera.main;
+                if (cam == null)
+                {
+                    Camera[] cameras = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
+                    foreach (Camera candidate in cameras)
+                    {
+                        if (candidate != null && candidate.scene == scene && candidate.cameraType == CameraType.Game && candidate.enabled)
+                        {
+                            cam = candidate;
+                            break;
+                        }
+                    }
+                    if (cam == null)
+                    {
+                        foreach (Camera candidate in cameras)
+                        {
+                            if (candidate != null && candidate.scene == scene) { cam = candidate; break; }
+                        }
+                    }
+                }
+                if (cam != null) cameraPath = PathOf(cam.transform);
+            }
+
+            GameObject tempCamera = null;
+            GameObject tempLight = null;
+            if (cam == null)
+            {
+                Bounds bounds;
+                if (!TryGetRendererBounds(scene, out bounds))
+                    throw new Exception("scene has no enabled Camera and no Renderer to frame: " + (scene.path ?? ""));
+                tempCamera = new GameObject("GameHarnessPreviewCamera");
+                SceneManager.MoveGameObjectToScene(tempCamera, scene);
+                cam = tempCamera.AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = background;
+                FramePreviewCamera(cam, bounds, width, height, new Vector3(0.65f, 0.45f, -1f));
+            }
+            bool hasEnabledLight = false;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Light light in root.GetComponentsInChildren<Light>(true))
+                {
+                    if (light != null && light.enabled && light.gameObject.activeInHierarchy) { hasEnabledLight = true; break; }
+                }
+                if (hasEnabledLight) break;
+            }
+            if (!hasEnabledLight)
+            {
+                tempLight = AddPreviewLight(scene, new Vector3(0.5f, -1f, 0.4f), 1.4f, Color.white);
+            }
+            try
+            {
+                byte[] png = RenderCameraToPng(cam, width, height, hasBackgroundOverride ? background : (Color?)null);
+                File.WriteAllBytes(outputPath, png);
+                response.preview_kind = "scene";
+                response.preview_asset_type = "scene";
+                response.preview_width = width;
+                response.preview_height = height;
+                response.preview_bytes = png.Length;
+                response.scene_path = scene.path ?? "";
+                if (!string.IsNullOrEmpty(cameraPath)) response.object_path = cameraPath;
+            }
+            finally
+            {
+                if (tempLight != null) UnityEngine.Object.DestroyImmediate(tempLight);
+                if (tempCamera != null) UnityEngine.Object.DestroyImmediate(tempCamera);
+            }
+        }
+
+        private static void CaptureAssetPreview(BridgeRequest request, string outputPath, int width, int height, Color background, BridgeResponse response)
+        {
+            string assetPath = NormalizeAssetPath(request.asset_path);
+            if (!assetPath.StartsWith("Assets/", StringComparison.Ordinal) || assetPath.Split('/').Contains(".."))
+                throw new Exception("asset_path must be an Assets/ path without ..: " + request.asset_path);
+            UnityEngine.Object asset = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(assetPath);
+            if (asset == null) throw new Exception("asset not found: " + assetPath);
+
+            Scene activeScene = SceneManager.GetActiveScene();
+            var tempObjects = new List<UnityEngine.Object>();
+            try
+            {
+                string assetType = "texture";
+                GameObject root = null;
+                bool isTexture = false;
+                if (asset is GameObject)
+                {
+                    GameObject prefab = (GameObject)asset;
+                    assetType = assetPath.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase) ? "prefab" : "model";
+                    root = UnityEngine.Object.Instantiate(prefab) as GameObject;
+                    if (root == null) throw new Exception("failed to instantiate asset preview: " + assetPath);
+                    tempObjects.Add(root);
+                    if (root.scene != activeScene) SceneManager.MoveGameObjectToScene(root, activeScene);
+                    root.SetActive(true);
+                }
+                else if (asset is Mesh)
+                {
+                    assetType = "mesh";
+                    root = new GameObject("PreviewMesh");
+                    tempObjects.Add(root);
+                    Mesh previewMesh = (Mesh)asset;
+                    root.AddComponent<MeshFilter>().sharedMesh = previewMesh;
+                    MeshRenderer renderer = root.AddComponent<MeshRenderer>();
+                    Material previewMaterial = CreatePreviewFallbackMaterial(new Color(0.55f, 0.68f, 0.85f, 1f), null, tempObjects);
+                    int submeshCount = Mathf.Max(1, previewMesh.subMeshCount);
+                    var previewMaterials = new Material[submeshCount];
+                    for (int i = 0; i < submeshCount; i++) previewMaterials[i] = previewMaterial;
+                    renderer.sharedMaterials = previewMaterials;
+                }
+                else if (asset is Material)
+                {
+                    assetType = "material";
+                    root = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    tempObjects.Add(root);
+                    var collider = root.GetComponent<Collider>();
+                    if (collider != null) UnityEngine.Object.DestroyImmediate(collider);
+                    root.GetComponent<Renderer>().sharedMaterial = (Material)asset;
+                }
+                else if (asset is Texture2D)
+                {
+                    assetType = "texture";
+                    isTexture = true;
+                    root = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    tempObjects.Add(root);
+                    var collider = root.GetComponent<Collider>();
+                    if (collider != null) UnityEngine.Object.DestroyImmediate(collider);
+                    Material previewMaterial = CreatePreviewFallbackMaterial(Color.white, (Texture2D)asset, tempObjects);
+                    root.GetComponent<Renderer>().sharedMaterial = previewMaterial;
+                }
+                else
+                {
+                    throw new Exception("capture_preview supports prefab/model, mesh, material and texture assets; got " + asset.GetType().Name + ": " + assetPath);
+                }
+                if (root.scene != activeScene) SceneManager.MoveGameObjectToScene(root, activeScene);
+
+                Bounds bounds;
+                if (!TryGetObjectRendererBounds(root, out bounds))
+                    throw new Exception("asset has no enabled Renderer to preview: " + assetPath);
+
+                if (!isTexture)
+                {
+                    tempObjects.Add(AddPreviewLight(activeScene, new Vector3(0.5f, -1f, 0.4f), 1.5f, Color.white));
+                    tempObjects.Add(AddPreviewLight(activeScene, new Vector3(-0.6f, -0.2f, -0.5f), 0.6f, new Color(0.8f, 0.86f, 1f, 1f)));
+                }
+
+                var cameraObject = new GameObject("GameHarnessPreviewCamera");
+                tempObjects.Add(cameraObject);
+                var cam = cameraObject.AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = background;
+                cam.allowMSAA = false;
+                cam.allowHDR = false;
+                FramePreviewCamera(cam, bounds, width, height, isTexture ? new Vector3(0f, 0f, -1f) : new Vector3(0.65f, 0.45f, -1f));
+                byte[] png = RenderCameraToPng(cam, width, height, background);
+                File.WriteAllBytes(outputPath, png);
+                response.preview_kind = "asset";
+                response.preview_asset_type = assetType;
+                response.preview_width = width;
+                response.preview_height = height;
+                response.preview_bytes = png.Length;
+                response.asset_path = assetPath;
+            }
+            finally
+            {
+                foreach (UnityEngine.Object temp in tempObjects)
+                    if (temp != null) UnityEngine.Object.DestroyImmediate(temp);
+            }
+        }
+
+        private static void CapturePreview(BridgeRequest request, BridgeResponse response)
+        {
+            string sceneRaw = (request.scene_path ?? "").Trim();
+            string assetRaw = (request.asset_path ?? "").Trim();
+            bool hasScene = sceneRaw.Length > 0;
+            bool hasAsset = assetRaw.Length > 0;
+            if (hasScene == hasAsset) throw new Exception("capture_preview requires exactly one of scene_path or asset_path");
+            string outputRaw = (request.output_path ?? "").Trim();
+            if (string.IsNullOrEmpty(outputRaw)) throw new Exception("output_path is required");
+            if (!outputRaw.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("output_path must end with .png");
+            string outputPath = Path.GetFullPath(outputRaw.Replace('/', Path.DirectorySeparatorChar));
+            int width = request.width > 0 ? request.width : (hasAsset ? 512 : 960);
+            int height = request.height > 0 ? request.height : (hasAsset ? 512 : 540);
+            ValidatePreviewSize(width, height);
+            Color background = ParsePreviewBackground(request);
+            bool hasBackgroundOverride = request.background_color != null && request.background_color.Length > 0;
+            string dir = Path.GetDirectoryName(outputPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            if (hasScene)
+            {
+                string scenePath = NormalizeAssetPath(sceneRaw);
+                if (!scenePath.StartsWith("Assets/", StringComparison.Ordinal) || !scenePath.EndsWith(".unity", StringComparison.OrdinalIgnoreCase) || scenePath.Split('/').Contains(".."))
+                    throw new Exception("scene_path must be an Assets/ .unity path without ..: " + sceneRaw);
+                CaptureScenePreview(request, outputPath, width, height, background, hasBackgroundOverride, response);
+            }
+            else
+            {
+                CaptureAssetPreview(request, outputPath, width, height, background, response);
+            }
+            response.preview_path = outputPath.Replace('\\', '/');
+            string source = hasScene ? response.scene_path : response.asset_path;
+            response.message = "已生成" + (hasScene ? "场景" : "资产") + "预览截图：" + response.preview_kind + " / " + response.preview_asset_type + " · " + width + "×" + height + "（" + response.preview_bytes + " 字节）。" + (hasScene ? "场景：" + source : "资源：" + source);
         }
 
         private static Scene ActiveSceneFor(BridgeRequest request)

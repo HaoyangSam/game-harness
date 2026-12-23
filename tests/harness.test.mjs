@@ -21,7 +21,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, MESH_TOPOLOGIES, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
@@ -2396,7 +2396,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.14/)
+  assert.match(skill.content, /版本低于 0\.7\.15/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2543,7 +2543,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.14/)
+  assert.match(skill.content, /版本低于 0\.7\.15/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2569,6 +2569,231 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.platform, 'EditMode')
   assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.passed, 9)
   assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.total, 9)
+})
+
+test('buildRequestPayload validates mesh topology and preview capture actions', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const meshPath = 'Assets/Game/PreviewLab/TopoMesh.asset'
+  const scenePath = 'Assets/Game/PreviewLab/PreviewScene.unity'
+
+  assert.deepEqual(MESH_TOPOLOGIES, ['triangles', 'quads', 'lines', 'line_strip', 'points'])
+  const topology = buildRequestPayload('set_mesh_topology', {
+    mesh_path: meshPath,
+    submeshes: [
+      { topology: 'triangles', indices: [0, 1, 2] },
+      { topology: 'QUADS', indices: [0, 1, 2, 3] },
+      { topology: 'lines', indices: [0, 1] },
+      { topology: 'line_strip', indices: [0, 1, 2] },
+      { topology: 'points', indices: [0] },
+    ],
+    recalculate_normals: true,
+  })
+  assert.equal(topology.action, 'set_mesh_topology')
+  assert.equal(topology.mesh_path, meshPath)
+  assert.equal(topology.submeshes[1].topology, 'quads')
+  assert.deepEqual(topology.submeshes[4].indices, [0])
+  assert.equal(topology.recalculate_normals, true)
+  assert.equal('recalculate_tangents' in topology, false)
+
+  const tangentRebuild = buildRequestPayload('set_mesh_topology', {
+    mesh_path: meshPath,
+    submeshes: [{ topology: 'triangles', indices: [0, 1, 2] }],
+    recalculate_normals: false,
+    recalculate_tangents: true,
+  })
+  assert.equal(tangentRebuild.recalculate_tangents, true)
+  assert.equal(tangentRebuild.recalculate_normals, false)
+
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'nope', indices: [0] }] }), err => err.code === 'INVALID_INPUT' && /topology 只能是/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'points', indices: [0], extra: 1 }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'triangles', indices: [0, 1, 2, 3] }] }), err => err.code === 'INVALID_INPUT' && /能被 3 整除/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'quads', indices: [0, 1, 2] }] }), err => err.code === 'INVALID_INPUT' && /能被 4 整除/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'lines', indices: [0, 1, 2] }] }), err => err.code === 'INVALID_INPUT' && /能被 2 整除/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'line_strip', indices: [0] }] }), err => err.code === 'INVALID_INPUT' && /至少需要 2 个索引/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'points', indices: [-1] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'points', indices: [1.5] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: Array.from({ length: 17 }, () => ({ topology: 'points', indices: [0] })) }), err => err.code === 'INVALID_INPUT' && /最多 16 个子网格/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'points', indices: Array.from({ length: 131073 }, (_, i) => i % 8) }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'triangles', indices: [0, 1, 2] }, { topology: 'lines', indices: [0, 1] }], recalculate_tangents: true }), err => err.code === 'INVALID_INPUT' && /所有子网格都是 triangles/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'triangles', indices: [0, 1, 2] }], recalculate_tangents: 1 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'triangles', indices: [0, 1, 2] }], translate: [1, 0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'triangles', indices: [0, 1, 2] }], flip_winding: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'triangles', indices: [0, 1, 2] }], include_geometry: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'triangles', indices: [0, 1, 2] }], component_type: 'MeshRenderer' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: 'Assets/Game/Mesh.obj', submeshes: [{ topology: 'points', indices: [0] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: 'Assets/../Mesh.asset', submeshes: [{ topology: 'points', indices: [0] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { mesh_path: meshPath, submeshes: [{ topology: 'points', indices: [0] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { mesh_path: meshPath, translate: [1, 0, 0], submeshes: [{ topology: 'points', indices: [0] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'points', indices: [0] }], output_path: 'a.png' }), err => err.code === 'INVALID_INPUT')
+
+  const ws = tempDir()
+  const scenePreview = buildRequestPayload('capture_preview', { scene_path: scenePath, output_path: 'Previews/scene.png' }, { workspace: ws })
+  assert.equal(scenePreview.action, 'capture_preview')
+  assert.equal(scenePreview.scene_path, scenePath)
+  assert.equal(scenePreview.width, 960)
+  assert.equal(scenePreview.height, 540)
+  assert.equal(scenePreview.output_path, path.resolve(ws, 'Previews/scene.png'))
+  assert.equal('asset_path' in scenePreview, false)
+  assert.equal('background_color' in scenePreview, false)
+  const sceneCamera = buildRequestPayload('capture_preview', { scene_path: scenePath, object_path: 'Main Camera' }, { workspace: ws })
+  assert.equal(sceneCamera.object_path, 'Main Camera')
+  const assetPreview = buildRequestPayload('capture_preview', { asset_path: meshPath }, { workspace: ws })
+  assert.equal(assetPreview.asset_path, meshPath)
+  assert.equal(assetPreview.width, 512)
+  assert.equal(assetPreview.height, 512)
+  assert.ok(path.isAbsolute(assetPreview.output_path))
+  assert.match(assetPreview.output_path.replace(/\\/g, '/'), /\/\.game-harness\/previews\/preview-[a-z0-9]+-[a-f0-9]{4}\.png$/)
+  const tuned = buildRequestPayload('capture_preview', {
+    asset_path: 'Assets/Game/PreviewLab/PreviewMat.mat',
+    width: 256,
+    height: 128,
+    background_color: [0.1, 0.2, 0.3, 1],
+  }, { workspace: ws })
+  assert.equal(tuned.width, 256)
+  assert.equal(tuned.height, 128)
+  assert.deepEqual(tuned.background_color, [0.1, 0.2, 0.3, 1])
+
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, asset_path: meshPath }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /二选一/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', {}, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: scenePath }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /scene_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: 'Assets/Art/Mesh.asset.meta' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: '../Mesh.asset' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: 'Assets/Scene.txt' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, object_path: 'Main Camera', asset_path: meshPath }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, object_path: 'Main Camera' }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /只能用于 scene_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, output_path: '../escape.png' }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /workspace 内/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, output_path: 'Previews/a.jpg' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, output_path: '.game-harness/previews' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, width: 63 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, height: 2049 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, width: 512.5 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, background_color: [0.1, 0.2] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, background_color: [0, 0, 1.2] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, component_type: 'Camera' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, submeshes: [{ topology: 'points', indices: [0] }] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_hierarchy', { asset_path: meshPath }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_hierarchy', { width: 512 }), err => err.code === 'INVALID_INPUT')
+
+  const topoFormatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-topo', exit_code: 0 },
+    response: {
+      action: 'set_mesh_topology',
+      message: '已更新网格拓扑：2 个子网格 / 10 索引。',
+      asset_path: meshPath,
+      vertex_count: 18,
+      triangle_count: 10,
+      bounds_size: [2, 1, 1],
+      bounds_center: [0, 0.5, 0],
+      mesh_attributes: ['normal', 'uv0'],
+      submesh_count: 2,
+      mesh_submeshes: [
+        { index: 0, topology: 'triangles', index_count: 6, triangle_count: 2, bounds_center: [0, 0, 0], bounds_size: [2, 0, 1] },
+        { index: 1, topology: 'quads', index_count: 4, triangle_count: 2, bounds_center: [0, 0, 0], bounds_size: [2, 0, 1] },
+      ],
+    },
+  })
+  assert.match(topoFormatted, /编辑器动作完成：set_mesh_topology · job job-test-topo \(exit=0\)/)
+  assert.match(topoFormatted, /子网格数量：2/)
+  assert.match(topoFormatted, /- \[0\] triangles · 6 索引 \/ 2 三角形 · 包围盒 2×0×1/)
+  assert.match(topoFormatted, /- \[1\] quads · 4 索引 \/ 2 三角形 · 包围盒 2×0×1/)
+  assert.match(topoFormatted, /资源：Assets\/Game\/PreviewLab\/TopoMesh\.asset/)
+
+  const previewFormatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-preview', exit_code: 0 },
+    response: {
+      action: 'capture_preview',
+      message: '已生成资产预览截图：asset / mesh · 512×512（9721 字节）。资源：Assets/Game/PreviewLab/TopoMesh.asset',
+      preview_kind: 'asset',
+      preview_asset_type: 'mesh',
+      preview_width: 512,
+      preview_height: 512,
+      preview_bytes: 9721,
+      preview_path: 'C:/ws/Previews/mesh.png',
+      asset_path: meshPath,
+    },
+  })
+  assert.match(previewFormatted, /编辑器动作完成：capture_preview · job job-test-preview \(exit=0\)/)
+  assert.match(previewFormatted, /预览：asset \/ mesh · 512×512 · 9721 字节/)
+  assert.match(previewFormatted, /预览文件：C:\/ws\/Previews\/mesh\.png/)
+  assert.match(previewFormatted, /资源：Assets\/Game\/PreviewLab\/TopoMesh\.asset/)
+
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  for (const action of ['set_mesh_topology', 'capture_preview']) {
+    assert.ok(editorTool.parameters.properties.action.enum.includes(action), action)
+  }
+  const schema = editorTool.parameters.properties
+  assert.equal(schema.submeshes.type, 'array')
+  assert.equal(schema.submeshes.minItems, 1)
+  assert.equal(schema.submeshes.maxItems, 16)
+  assert.deepEqual(schema.submeshes.items.required, ['topology', 'indices'])
+  assert.deepEqual(schema.submeshes.items.properties.topology.enum, MESH_TOPOLOGIES)
+  assert.equal(schema.submeshes.items.properties.indices.items.type, 'integer')
+  for (const field of ['asset_path', 'output_path']) assert.equal(schema[field].type, 'string', field)
+  for (const field of ['width', 'height']) {
+    assert.equal(schema[field].type, 'integer', field)
+    assert.equal(schema[field].minimum, 64)
+    assert.equal(schema[field].maximum, 2048)
+  }
+  assert.equal(schema.background_color.minItems, 3)
+  assert.equal(schema.background_color.maxItems, 4)
+  assert.match(skill.content, /set_mesh_topology/)
+  assert.match(skill.content, /capture_preview/)
+  assert.match(skill.content, /版本低于 0\.7\.15/)
+
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    for (const action of ['set_mesh_topology', 'capture_preview']) {
+      assert.match(bridge, new RegExp(`case "${action}"`))
+    }
+    for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
+      assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
+    }
+  }
+
+  const wsCmd = tempDir()
+  initDemo(wsCmd)
+  const fakeEditor = path.join(wsCmd, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(wsCmd, { editor_path: fakeEditor })
+  fs.mkdirSync(path.join(wsCmd, 'UnityProject'), { recursive: true })
+  const defaultCmd = buildEditorBridgeCommand(readProject(wsCmd), wsCmd, { requestPath: path.join(wsCmd, 'req.json'), responsePath: path.join(wsCmd, 'resp.json'), action: 'get_mesh' })
+  assert.ok(defaultCmd.args.includes('-nographics'), 'non-preview actions keep -nographics')
+  assert.ok(defaultCmd.args.indexOf('-batchmode') < defaultCmd.args.indexOf('-nographics'))
+  const graphicsCmd = buildEditorBridgeCommand(readProject(wsCmd), wsCmd, { requestPath: path.join(wsCmd, 'req.json'), responsePath: path.join(wsCmd, 'resp.json'), action: 'capture_preview', graphics: true })
+  assert.equal(graphicsCmd.args.includes('-nographics'), false, 'capture_preview must launch with graphics enabled')
+  assert.ok(graphicsCmd.args.includes('-batchmode'))
+  assert.ok(graphicsCmd.args.indexOf('-batchmode') < graphicsCmd.args.indexOf('-executeMethod'))
+
+  const probeRoot = path.join(root, 'examples', 'probes', 'mesh-topology-preview')
+  const topologyTests = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'PreviewLab', 'Tests', 'Editor', 'MeshTopologyTests.cs'), 'utf8')
+  assert.match(topologyTests, /mesh\.subMeshCount/)
+  assert.match(topologyTests, /MeshTopology\.Quads/)
+  assert.match(topologyTests, /MeshTopology\.Lines/)
+  assert.match(topologyTests, /MeshTopology\.LineStrip/)
+  assert.match(topologyTests, /MeshTopology\.Points/)
+  assert.match(topologyTests, /tangent sign at /)
+  const previewTests = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'PreviewLab', 'Tests', 'Editor', 'PreviewTests.cs'), 'utf8')
+  assert.match(previewTests, /0x89, 0x50, 0x4E, 0x47/)
+  assert.match(previewTests, /AssertPng\(ReadPreview\("scene\.png"\), 960, 540/)
+  assert.match(previewTests, /AssertPng\(ReadPreview\("mesh\.png"\), 512, 512/)
+  for (const file of ['scene.png', 'mesh.png', 'mesh-tangent.png', 'material.png']) {
+    const png = path.join(probeRoot, 'Previews', file)
+    assert.ok(fs.existsSync(png), `missing probe preview ${file}`)
+    assert.equal(fs.readFileSync(png).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${file} PNG header`)
+  }
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  assert.equal(probeTasks.tasks[0].id, 'T1')
+  assert.equal(probeTasks.tasks[0].status, 'done')
+  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.platform, 'EditMode')
+  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.passed, 12)
+  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.total, 12)
+  const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')
 })
 
 test('grid-content schema and validator accept the shipped template content and reject cross-field errors', () => {
@@ -2803,7 +3028,7 @@ test('template bridges, build scripts, content runtime and package version stay 
     .map(entry => String(entry).replace(/\\/g, '/'))
     .filter(entry => !entry.startsWith('node_modules/') && !entry.startsWith('.git/'))
   const bridges = all.filter(entry => entry.endsWith('/HarnessBridge.cs'))
-  assert.ok(bridges.length >= 10, `expected templates and probes bridges, got ${bridges.length}`)
+  assert.ok(bridges.length >= 11, `expected templates and probes bridges, got ${bridges.length}`)
   const referenceBridge = fs.readFileSync(path.join(root, bridges[0]), 'utf8')
   assert.match(referenceBridge, new RegExp(`public const string BridgeVersion = "${MIN_BRIDGE_VERSION.replace(/\./g, '\\.')}";`))
   assert.match(referenceBridge, /primitive and mesh_path are mutually exclusive/)
