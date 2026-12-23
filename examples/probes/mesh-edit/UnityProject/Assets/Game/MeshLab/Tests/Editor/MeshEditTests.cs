@@ -1,7 +1,9 @@
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace GameHarness.MeshLab.Tests
 {
@@ -11,6 +13,9 @@ namespace GameHarness.MeshLab.Tests
         private const string FlippedMeshPath = "Assets/Game/MeshLab/ProbeMeshFlip.asset";
         private const string AttrMeshPath = "Assets/Game/MeshLab/AttrMesh.asset";
         private const string VertMeshPath = "Assets/Game/MeshLab/VertMesh.asset";
+        private const string SourceModelPath = "Assets/Game/MeshLab/ProbeModel.obj";
+        private const string CopyMeshPath = "Assets/Game/MeshLab/ModelCopy.asset";
+        private const string ColliderScenePath = "Assets/Game/Scenes/ColliderScene.unity";
 
         private static void AssertVectorApproximately(Vector3 expected, Vector3 actual, float tolerance, string message)
         {
@@ -155,6 +160,64 @@ namespace GameHarness.MeshLab.Tests
             Assert.AreEqual(14, triangles[21], "last triangle a");
             Assert.AreEqual(16, triangles[22], "last triangle b");
             Assert.AreEqual(17, triangles[23], "last triangle c");
+        }
+
+        [Test]
+        public void CopiedModelMeshIsReadableAndSourceImporterRestored()
+        {
+            ModelImporter importer = AssetImporter.GetAtPath(SourceModelPath) as ModelImporter;
+            Assert.IsNotNull(importer, "ProbeModel.obj importer missing");
+            Assert.IsFalse(importer.isReadable, "source model importer is restored to non-readable");
+
+            Mesh sourceMesh = null;
+            Object[] sourceAssets = AssetDatabase.LoadAllAssetsAtPath(SourceModelPath);
+            foreach (Object asset in sourceAssets)
+            {
+                Mesh candidate = asset as Mesh;
+                if (candidate != null) { sourceMesh = candidate; break; }
+            }
+            Assert.IsNotNull(sourceMesh, "source model mesh missing");
+            Assert.IsFalse(sourceMesh.isReadable, "source model mesh stays non-readable");
+
+            Mesh copy = AssetDatabase.LoadAssetAtPath<Mesh>(CopyMeshPath);
+            Assert.IsNotNull(copy, "ModelCopy.asset missing");
+            Assert.IsTrue(copy.isReadable, "copied mesh asset is readable");
+            Assert.AreNotSame(sourceMesh, copy, "copy is a separate mesh asset");
+            Assert.AreEqual(16, copy.vertexCount, "copied vertex count");
+            Assert.AreEqual(1, copy.subMeshCount, "copied submesh count");
+            Assert.AreEqual(18, copy.triangles.Length, "copied triangle index count");
+            Assert.IsTrue(copy.HasVertexAttribute(VertexAttribute.Normal), "copied normals preserved");
+            Assert.IsTrue(copy.HasVertexAttribute(VertexAttribute.Tangent), "copied tangents preserved");
+            AssertVectorApproximately(new Vector3(2f, 2f, 2f), copy.bounds.size, 0.001f, "edited copy bounds size");
+            AssertVectorApproximately(new Vector3(0f, 1.5f, 0f), copy.bounds.center, 0.001f, "edited copy bounds center");
+        }
+
+        [Test]
+        public void SyncedColliderSceneUsesEditedMesh()
+        {
+            Scene scene = EditorSceneManager.OpenScene(ColliderScenePath, OpenSceneMode.Single);
+            Assert.IsTrue(scene.IsValid(), "ColliderScene opened");
+
+            GameObject body = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name == "ColliderBody") { body = root; break; }
+            }
+            Assert.IsNotNull(body, "ColliderBody missing from ColliderScene");
+
+            Mesh copy = AssetDatabase.LoadAssetAtPath<Mesh>(CopyMeshPath);
+            Assert.IsNotNull(copy, "ModelCopy.asset missing");
+            MeshFilter meshFilter = body.GetComponent<MeshFilter>();
+            MeshCollider meshCollider = body.GetComponent<MeshCollider>();
+            Assert.IsNotNull(meshFilter, "MeshFilter missing");
+            Assert.IsNotNull(meshCollider, "MeshCollider missing");
+            Assert.AreSame(copy, meshFilter.sharedMesh, "MeshFilter references edited mesh asset");
+            Assert.AreSame(copy, meshCollider.sharedMesh, "MeshCollider references edited mesh asset");
+            Assert.AreEqual(CopyMeshPath, AssetDatabase.GetAssetPath(meshCollider.sharedMesh), "collider mesh asset path");
+
+            AssertVectorApproximately(new Vector3(2f, 2f, 2f), meshCollider.bounds.size, 0.01f, "refreshed collider bounds size");
+            AssertVectorApproximately(new Vector3(0f, 1.5f, 0f), meshCollider.bounds.center, 0.01f, "refreshed collider bounds center");
+            AssertVectorApproximately(copy.bounds.size, meshCollider.bounds.size, 0.01f, "collider bounds match mesh bounds");
         }
     }
 }

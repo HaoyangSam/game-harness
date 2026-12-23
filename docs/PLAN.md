@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.18 更新）
+# Game Harness 项目方案（V0.7.19 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,6 +23,12 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
+- **五版路线图**：接下来 V0.7.19–V0.7.23 的工具层路线、每版范围/验收/边界与推进顺序见 `docs/ROADMAP.md`（网格编辑闭环 → 预制体资产编辑 → 动画片段与预览采样 → Play Mode 运行态验证 → UI 画布与布局）。
+- **V0.7.19 已验证部分（2026-12-23 · 网格编辑闭环）**：
+  - `game_unity_editor` 新增 `copy_mesh_to_asset` / `sync_mesh_references`（动作数 29）：不可读网格在 `get_mesh include_geometry` 或任何 `set_mesh*` 写动作中明确报 `MESH_NOT_READABLE`；`copy_mesh_to_asset` 从 `Assets/` 下模型（`.obj/.fbx/.glb/.gltf/.dae/.3ds/.dxf/.blend`）或 `.asset` 复制单个网格到可读 `.asset`（`mesh_name` / `mesh_index` / `overwrite`，默认拒绝覆盖；源模型不可读时临时置 `ModelImporter.isReadable=true` 重导入并在复制后恢复，不修改源模型）；`sync_mesh_references` 按 `scene_path`（可选 `object_path` / `mesh_path` / `save` 默认 true）重新加载网格并刷新 `MeshFilter / MeshCollider / SkinnedMeshRenderer` 引用，返回 `refreshed_paths`、分类计数、跳过数与保存结果。
+  - 自建探针 `examples/probes/mesh-edit` 新增自建 `ProbeModel.obj`（默认不可读）、`ModelCopy.asset`、`ColliderScene.unity` 与 `MeshEditTests` 2 项：真实 Unity 验证 `copy_mesh_to_asset`（`job-my01ddpl-3587`，16 顶点/6 三角形，源不可读、导入器已恢复，`.obj.meta` 的 `isReadable: 0`）、覆盖拒绝（`job-my01dw09-907a`）、`set_mesh` 缩放/平移（`job-my01ejy6-ed5a` / `job-my01fbmj-5566`）、`sync_mesh_references` 刷新 1 MeshFilter + 1 MeshCollider（`job-my01fjsk-c555`）；EditMode `job-my01gr1w-3da9` **13/13 通过**（RollBall 7 + 网格编辑 6），T3 done / G0 passed（3 条证据）。
+  - 外部 RedRunner 副本更新 0.7.19，用自建 `Assets/Validation/V0719Model.obj` 复验复制（`job-my01hwdk-e5e4`）、缩放/平移（`job-my01i5sa-2069` / `job-my01iwjb-ac23`）、`V0719Scene.unity` 对象引用刷新（`job-my01j5ba-a849`）与透明预览 `docs/validation/v0719-mesh.png`（`job-my01je40-2b23`，256×256 RGBA、7944 字节）均 exit=0，T9 done；未改业务源码/上游场景。
+  - 全量 **64/64** 单测通过（新增复制/同步动作 payload 正负向、格式化、工具 schema、桥关键实现与探针 T3/13 项守护）；`npm run check` 通过；11 份桥与 `package.json` 同步 `0.7.19`；未打 release 包。
 - **V0.7.18 已验证部分（2026-12-23 · 参数化预览）**：
   - `game_unity_editor` 扩展 `capture_preview`（动作数仍 27）：`camera_position` + `camera_target` 自定义取景（可选 `camera_fov` 1–179、`camera_up` 非零且不平行视线、`camera_orthographic` + `camera_orthographic_size` 正交模式，省略尺寸按包围盒自动适配）；`light_direction / light_color / light_intensity`（0.01–8）与 `ambient_color` 控制预览主光与环境光（场景已有灯光时传 `light_*` 临时禁用原灯并使用预览主光，渲染后恢复原状态）；`transparent_background` 输出透明背景 RGBA PNG 并返回 `preview_transparent`；场景已有相机临时覆盖位姿/镜头参数并恢复，不保存场景。
   - 自建探针 `examples/probes/mesh-topology-preview` 新增 `Previews/mesh-params.png`（256×256 RGBA 透明，自定义相机/FOV/up/光照/环境光，`job-mxzxd75u-9dcd`）、`mesh-ortho.png`（256×256 RGBA 透明，正交 + 1.2 半高，`job-mxzxdoh0-944f`）、`scene-params.png`（320×180 RGB，场景相机/灯光/环境光/背景覆盖，`job-mxzxdwul-aad7`）；`PreviewTests` 增至 8 项，断言 RGBA 透明通道/不透明几何/场景非空；EditMode `job-mxzxfgjr-d43c` **17/17 通过**（RollBall 7 + 拓扑 2 + 预览 8），T2 done / G0 passed。
@@ -346,6 +352,16 @@
 - [x] 外部 RedRunner 副本更新 0.7.18，复验透明资产预览、正交透明预览与场景相机/灯光覆盖预览，T8 done（3 个核心 job 全 exit=0，PNG 在 `docs/validation/v0718-*.png`）
 - [x] 单元测试 63/63 通过（含参数化预览 payload/负向/schema/桥实现/探针 PNG/T2 账本守护）；`npm run check` 通过；11 份桥同步 `0.7.18`；文档同步；未打 release 包
 - [ ] 后续：非可读网格处理、跨调用事务回滚、网格渲染与碰撞体联动验证；预览序列帧/视频与环境反射（不在当前范围）
+
+### V0.7.19 — 网格编辑闭环（已完成）
+
+- [x] `lib/unity.mjs` / `lib/tools.mjs`：新增 `copy_mesh_to_asset`（`source_path` + `asset_path`，可选 `mesh_name` / `mesh_index` / `overwrite`，来源扩展名白名单，目标必须 `.asset` 且不能与源相同，默认拒绝覆盖）；新增 `sync_mesh_references`（`scene_path` 必填、可选 `object_path` / `mesh_path` 资产过滤 / `save` 默认 true）；非对应动作拒绝新字段；输出格式化来源/导入器恢复与刷新对象/分类计数；`MIN_BRIDGE_VERSION` 与 `package.json` 至 `0.7.19`
+- [x] `HarnessBridge.cs`：`BridgeVersion = "0.7.19"`；不可读网格统一 `MESH_NOT_READABLE` 错误并提示先复制；`CopyMeshToAsset` 用 `AssetDatabase.LoadAllAssetsAtPath` 选网格、临时修改 `ModelImporter.isReadable` 并 `SaveAndReimport` 后在 `finally` 恢复（源 `.asset` 不可读时拒绝），`Instantiate` 复制为可读独立 `.asset`（支持覆盖），输出 `source_was_readable` / `importer_restored` / `mesh_count`；`SyncMeshReferences` 按场景对象遍历刷新 `MeshFilter / MeshCollider / SkinnedMeshRenderer`，MeshCollider 先置空再赋值以触发重新烘焙，输出 `refreshed_paths` 与计数、`unresolved_count`、`saved`；11 份桥同步且哈希一致
+- [x] 探针 `mesh-edit`：新增自建 `ProbeModel.obj`、`ModelCopy.asset`、`ColliderScene.unity`（`ColliderBody` 带 MeshFilter + MeshCollider）与 `MeshEditTests` 2 项（复制产物可读/源非可读且导入器已恢复/独立实例与包围盒；碰撞体场景引用与编辑后包围盒）；真实 EditMode **13/13 通过**（`job-my01gr1w-3da9`），T3 done / G0 passed
+- [x] 外部 RedRunner 副本更新 0.7.19，复验非可读模型复制、编辑、引用刷新与透明预览，T9 done（4 个核心 job 全 exit=0）
+- [x] 单元测试 64/64 通过（新增复制/同步动作 payload 正负向、格式化、schema、桥关键实现与探针 T3/13 项守护）；`npm run check` 通过；11 份桥同步 `0.7.19`；文档同步；未打 release 包
+- [x] 五版路线图写入 `docs/ROADMAP.md`（V0.7.19–V0.7.23），README/PLAN 建入口
+- [ ] 后续：按 `docs/ROADMAP.md` 推进 V0.7.20 预制体资产读写与批处理编辑；跨调用事务回滚、骨骼/BlendShape、Play Mode 控制等仍不在当前能力内
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

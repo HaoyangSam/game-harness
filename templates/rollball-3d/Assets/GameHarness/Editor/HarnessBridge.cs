@@ -81,6 +81,10 @@ namespace GameHarness.Bridge
         public float light_intensity;
         public float[] ambient_color;
         public bool transparent_background;
+        public string source_path;
+        public string mesh_name;
+        public int mesh_index;
+        public bool overwrite;
     }
 
     [Serializable]
@@ -226,6 +230,17 @@ namespace GameHarness.Bridge
         public int preview_height;
         public int preview_bytes;
         public bool preview_transparent;
+        public string source_path;
+        public string mesh_name;
+        public int mesh_count;
+        public bool source_was_readable;
+        public bool importer_restored;
+        public string[] refreshed_paths;
+        public int mesh_filter_count;
+        public int mesh_collider_count;
+        public int skinned_mesh_renderer_count;
+        public int unresolved_count;
+        public bool saved;
 
         public BridgeResponse()
         {
@@ -265,6 +280,9 @@ namespace GameHarness.Bridge
             preview_path = "";
             preview_kind = "";
             preview_asset_type = "";
+            source_path = "";
+            mesh_name = "";
+            refreshed_paths = new string[0];
         }
     }
 
@@ -274,7 +292,7 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.18";
+        public const string BridgeVersion = "0.7.19";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
@@ -381,6 +399,8 @@ namespace GameHarness.Bridge
                 case "set_mesh_attributes": SetMeshAttributes(request, response); break;
                 case "set_mesh_vertices": SetMeshVertices(request, response); break;
                 case "set_mesh_topology": SetMeshTopology(request, response); break;
+                case "copy_mesh_to_asset": CopyMeshToAsset(request, response); break;
+                case "sync_mesh_references": SyncMeshReferences(request, response); break;
                 case "capture_preview": CapturePreview(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
@@ -1567,6 +1587,12 @@ namespace GameHarness.Bridge
             return mesh;
         }
 
+        private static string MeshNotReadableError(string meshPath)
+        {
+            return "MESH_NOT_READABLE: mesh is not readable: " + meshPath
+                + ". 请先用 copy_mesh_to_asset 将该网格复制为可读 .asset（不修改源模型）再编辑。";
+        }
+
         private static string MeshTopologyLabel(MeshTopology topology)
         {
             switch (topology)
@@ -1625,7 +1651,7 @@ namespace GameHarness.Bridge
             response.mesh_submeshes = submeshes.ToArray();
             response.geometry_truncated = false;
             if (!includeGeometry) return;
-            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (!mesh.isReadable) throw new Exception(MeshNotReadableError(meshPath));
 
             Vector3[] vertices = mesh.vertices;
             int vertexLimit = Math.Min(vertices.Length, MaxMeshGeometryVertices);
@@ -1724,7 +1750,7 @@ namespace GameHarness.Bridge
             Mesh mesh = LoadMeshAsset(request);
             string meshPath = NormalizeAssetPath(request.mesh_path);
             if (request.include_geometry && !mesh.isReadable)
-                throw new Exception("mesh is not readable: " + meshPath);
+                throw new Exception(MeshNotReadableError(meshPath));
             FillMeshResponse(mesh, meshPath, request.include_geometry, response);
             response.message = "已读取网格信息。";
         }
@@ -1733,7 +1759,7 @@ namespace GameHarness.Bridge
         {
             Mesh mesh = LoadMeshAsset(request);
             string meshPath = NormalizeAssetPath(request.mesh_path);
-            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (!mesh.isReadable) throw new Exception(MeshNotReadableError(meshPath));
             if (request.include_geometry) throw new Exception("set_mesh does not accept include_geometry; use get_mesh");
             int vertexCount = mesh.vertexCount;
             if (vertexCount <= 0) throw new Exception("mesh has no vertices: " + meshPath);
@@ -1881,7 +1907,7 @@ namespace GameHarness.Bridge
         {
             Mesh mesh = LoadMeshAsset(request);
             string meshPath = NormalizeAssetPath(request.mesh_path);
-            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (!mesh.isReadable) throw new Exception(MeshNotReadableError(meshPath));
             if (request.include_geometry) throw new Exception("set_mesh_attributes does not accept include_geometry; use get_mesh");
             if (request.translate != null && request.translate.Length > 0) throw new Exception("set_mesh_attributes does not accept translate; use set_mesh");
             if (request.scale != null && request.scale.Length > 0) throw new Exception("set_mesh_attributes does not accept scale; use set_mesh");
@@ -2085,7 +2111,7 @@ namespace GameHarness.Bridge
         {
             Mesh mesh = LoadMeshAsset(request);
             string meshPath = NormalizeAssetPath(request.mesh_path);
-            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (!mesh.isReadable) throw new Exception(MeshNotReadableError(meshPath));
             if (request.include_geometry) throw new Exception("set_mesh_vertices does not accept include_geometry; use get_mesh");
             if (request.translate != null && request.translate.Length > 0) throw new Exception("set_mesh_vertices does not accept translate; use set_mesh");
             if (request.scale != null && request.scale.Length > 0) throw new Exception("set_mesh_vertices does not accept scale; use set_mesh");
@@ -2182,7 +2208,7 @@ namespace GameHarness.Bridge
         {
             Mesh mesh = LoadMeshAsset(request);
             string meshPath = NormalizeAssetPath(request.mesh_path);
-            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (!mesh.isReadable) throw new Exception(MeshNotReadableError(meshPath));
             if (request.include_geometry) throw new Exception("set_mesh_topology does not accept include_geometry; use get_mesh");
             if (request.translate != null && request.translate.Length > 0) throw new Exception("set_mesh_topology does not accept translate; use set_mesh");
             if (request.scale != null && request.scale.Length > 0) throw new Exception("set_mesh_topology does not accept scale; use set_mesh");
@@ -2272,6 +2298,306 @@ namespace GameHarness.Bridge
             if (recalcTangents) operations.Add("recalculate_tangents");
             string suffix = operations.Count > 0 ? "；" + string.Join(", ", operations.ToArray()) : "";
             response.message = "已更新网格拓扑：" + indicesList.Length + " 个子网格 / " + totalIndices + " 索引（" + summary + "）" + suffix + "。";
+        }
+
+        private static bool IsCopyMeshSourceExtension(string path)
+        {
+            string lower = (path ?? "").ToLowerInvariant();
+            return lower.EndsWith(".asset", StringComparison.Ordinal)
+                || lower.EndsWith(".obj", StringComparison.Ordinal)
+                || lower.EndsWith(".fbx", StringComparison.Ordinal)
+                || lower.EndsWith(".glb", StringComparison.Ordinal)
+                || lower.EndsWith(".gltf", StringComparison.Ordinal)
+                || lower.EndsWith(".dae", StringComparison.Ordinal)
+                || lower.EndsWith(".3ds", StringComparison.Ordinal)
+                || lower.EndsWith(".dxf", StringComparison.Ordinal)
+                || lower.EndsWith(".blend", StringComparison.Ordinal);
+        }
+
+        private static void CopyMeshToAsset(BridgeRequest request, BridgeResponse response)
+        {
+            string sourcePath = NormalizeAssetPath(request.source_path);
+            string destPath = NormalizeAssetPath(request.asset_path);
+            if (!IsCopyMeshSourceExtension(sourcePath))
+                throw new Exception("source_path must be an Assets/ mesh .asset or supported model file (obj/fbx/glb/gltf/dae/3ds/dxf/blend): " + sourcePath);
+            if (!destPath.EndsWith(".asset", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("asset_path must end with .asset");
+            if (string.Equals(sourcePath, destPath, StringComparison.OrdinalIgnoreCase))
+                throw new Exception("source_path and asset_path must be different");
+            if (!File.Exists(Path.Combine(ProjectRoot(), sourcePath)))
+                throw new Exception("source asset not found: " + sourcePath);
+
+            AssetDatabase.ImportAsset(sourcePath, ImportAssetOptions.ForceUpdate);
+            bool isModel = !sourcePath.EndsWith(".asset", StringComparison.OrdinalIgnoreCase);
+            ModelImporter importer = isModel ? AssetImporter.GetAtPath(sourcePath) as ModelImporter : null;
+            bool sourceWasReadable = false;
+            bool changedImporter = false;
+            response.source_path = sourcePath;
+            response.importer_restored = false;
+
+            Mesh existingDest = AssetDatabase.LoadAssetAtPath<Mesh>(destPath);
+            if (existingDest != null && !request.overwrite)
+                throw new Exception("destination already exists: " + destPath + " (pass overwrite: true to replace)");
+
+            if (importer != null)
+            {
+                sourceWasReadable = importer.isReadable;
+                if (!sourceWasReadable)
+                {
+                    importer.isReadable = true;
+                    importer.SaveAndReimport();
+                    changedImporter = true;
+                    AssetDatabase.Refresh();
+                }
+            }
+
+            try
+            {
+                var meshes = AssetDatabase.LoadAllAssetsAtPath(sourcePath)
+                    .OfType<Mesh>()
+                    .OrderBy(m => m.name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                response.mesh_count = meshes.Count;
+                if (meshes.Count == 0)
+                    throw new Exception("no Mesh found in source asset: " + sourcePath);
+
+                Mesh sourceMesh = null;
+                if (!string.IsNullOrEmpty(request.mesh_name))
+                {
+                    sourceMesh = meshes.FirstOrDefault(m => string.Equals(m.name, request.mesh_name, StringComparison.OrdinalIgnoreCase));
+                    if (sourceMesh == null)
+                    {
+                        string available = string.Join(", ", meshes.Select(m => m.name).ToArray());
+                        throw new Exception("mesh not found by name: " + request.mesh_name + " in " + sourcePath + " (available: " + available + ")");
+                    }
+                }
+                else
+                {
+                    int index = request.mesh_index;
+                    if (index < 0 || index >= meshes.Count)
+                        throw new Exception("mesh_index out of range: " + index + " (source has " + meshes.Count + " meshes)");
+                    sourceMesh = meshes[index];
+                }
+                response.mesh_name = sourceMesh.name;
+                response.source_was_readable = sourceWasReadable;
+                if (!sourceMesh.isReadable)
+                    throw new Exception(MeshNotReadableError(sourcePath));
+
+                Mesh copy = UnityEngine.Object.Instantiate(sourceMesh);
+                copy.name = Path.GetFileNameWithoutExtension(destPath);
+                if (!copy.isReadable)
+                {
+                    UnityEngine.Object.DestroyImmediate(copy);
+                    throw new Exception("MESH_NOT_READABLE: copied mesh is not readable: " + sourcePath);
+                }
+                copy.RecalculateBounds();
+                EnsureAssetFolder(Path.GetDirectoryName(destPath));
+                Mesh saved;
+                if (existingDest != null)
+                {
+                    EditorUtility.CopySerialized(copy, existingDest);
+                    existingDest.name = copy.name;
+                    EditorUtility.SetDirty(existingDest);
+                    UnityEngine.Object.DestroyImmediate(copy);
+                    AssetDatabase.SaveAssets();
+                    saved = AssetDatabase.LoadAssetAtPath<Mesh>(destPath);
+                }
+                else
+                {
+                    AssetDatabase.CreateAsset(copy, destPath);
+                    AssetDatabase.SaveAssets();
+                    saved = AssetDatabase.LoadAssetAtPath<Mesh>(destPath);
+                }
+                AssetDatabase.Refresh();
+                if (saved == null)
+                    throw new Exception("failed to create mesh asset: " + destPath);
+                if (!saved.isReadable)
+                    throw new Exception("MESH_NOT_READABLE: copied mesh asset is not readable: " + destPath);
+                FillMeshResponse(saved, destPath, false, response);
+                response.mesh_name = sourceMesh.name;
+                response.message = "已复制网格 " + sourceMesh.name + " -> " + destPath + "（" + saved.vertexCount + " 顶点，可读）。";
+            }
+            finally
+            {
+                if (changedImporter && importer != null)
+                {
+                    importer.isReadable = sourceWasReadable;
+                    importer.SaveAndReimport();
+                    AssetDatabase.Refresh();
+                    response.importer_restored = true;
+                }
+            }
+        }
+
+        private static IEnumerable<KeyValuePair<GameObject, string>> WalkSceneObjectsForSync(Transform transform, string parentPath)
+        {
+            string path = string.IsNullOrEmpty(parentPath) ? transform.name : parentPath + "/" + transform.name;
+            yield return new KeyValuePair<GameObject, string>(transform.gameObject, path);
+            foreach (Transform child in transform)
+            {
+                foreach (var item in WalkSceneObjectsForSync(child, path))
+                    yield return item;
+            }
+        }
+
+        private static bool MeshReferenceMatches(Mesh mesh, string filterPath, Mesh filterMesh)
+        {
+            if (filterMesh == null) return true;
+            if (mesh == filterMesh) return true;
+            string path = AssetDatabase.GetAssetPath(mesh);
+            return string.Equals(path, filterPath, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void SyncMeshReferences(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            string scenePath = NormalizeAssetPath(request.scene_path);
+            if (string.IsNullOrEmpty(scenePath) || !scenePath.EndsWith(".unity", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("scene_path must end with .unity");
+            string filterPath = "";
+            Mesh filterMesh = null;
+            if (!string.IsNullOrEmpty(request.mesh_path))
+            {
+                filterPath = NormalizeAssetPath(request.mesh_path);
+                if (!filterPath.EndsWith(".asset", StringComparison.OrdinalIgnoreCase))
+                    throw new Exception("mesh_path must end with .asset");
+                filterMesh = AssetDatabase.LoadAssetAtPath<Mesh>(filterPath);
+                if (filterMesh == null)
+                    throw new Exception("mesh not found: " + filterPath);
+            }
+
+            var targets = new List<KeyValuePair<GameObject, string>>();
+            if (!string.IsNullOrEmpty(request.object_path))
+            {
+                GameObject target = FindByPath(scene, request.object_path);
+                if (target == null)
+                    throw new Exception("object not found: " + request.object_path);
+                foreach (Transform t in target.GetComponentsInChildren<Transform>(true))
+                {
+                    string itemPath = t.name;
+                    Transform ancestor = t.parent;
+                    while (ancestor != null)
+                    {
+                        itemPath = ancestor.name + "/" + itemPath;
+                        ancestor = ancestor.parent;
+                    }
+                    targets.Add(new KeyValuePair<GameObject, string>(t.gameObject, itemPath));
+                }
+            }
+            else
+            {
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    foreach (var item in WalkSceneObjectsForSync(root.transform, ""))
+                        targets.Add(item);
+                }
+            }
+
+            var refreshed = new HashSet<string>();
+            int meshFilterCount = 0;
+            int meshColliderCount = 0;
+            int skinnedCount = 0;
+            int unresolved = 0;
+
+            foreach (var item in targets)
+            {
+                GameObject go = item.Key;
+                string goPath = item.Value;
+                bool touched = false;
+                foreach (MeshFilter mf in go.GetComponents<MeshFilter>())
+                {
+                    Mesh shared = mf.sharedMesh;
+                    if (shared == null) continue;
+                    if (!MeshReferenceMatches(shared, filterPath, filterMesh)) continue;
+                    string refPath = filterMesh != null ? filterPath : AssetDatabase.GetAssetPath(shared);
+                    if (string.IsNullOrEmpty(refPath))
+                    {
+                        unresolved++;
+                        continue;
+                    }
+                    Mesh fresh = filterMesh != null ? filterMesh : AssetDatabase.LoadAssetAtPath<Mesh>(refPath);
+                    if (fresh == null)
+                    {
+                        unresolved++;
+                        continue;
+                    }
+                    mf.sharedMesh = fresh;
+                    EditorUtility.SetDirty(mf);
+                    meshFilterCount++;
+                    touched = true;
+                }
+                foreach (MeshCollider mc in go.GetComponents<MeshCollider>())
+                {
+                    Mesh shared = mc.sharedMesh;
+                    if (shared == null) continue;
+                    if (!MeshReferenceMatches(shared, filterPath, filterMesh)) continue;
+                    string refPath = filterMesh != null ? filterPath : AssetDatabase.GetAssetPath(shared);
+                    if (string.IsNullOrEmpty(refPath))
+                    {
+                        unresolved++;
+                        continue;
+                    }
+                    Mesh fresh = filterMesh != null ? filterMesh : AssetDatabase.LoadAssetAtPath<Mesh>(refPath);
+                    if (fresh == null)
+                    {
+                        unresolved++;
+                        continue;
+                    }
+                    mc.sharedMesh = null;
+                    mc.sharedMesh = fresh;
+                    EditorUtility.SetDirty(mc);
+                    meshColliderCount++;
+                    touched = true;
+                }
+                foreach (SkinnedMeshRenderer smr in go.GetComponents<SkinnedMeshRenderer>())
+                {
+                    Mesh shared = smr.sharedMesh;
+                    if (shared == null) continue;
+                    if (!MeshReferenceMatches(shared, filterPath, filterMesh)) continue;
+                    string refPath = filterMesh != null ? filterPath : AssetDatabase.GetAssetPath(shared);
+                    if (string.IsNullOrEmpty(refPath))
+                    {
+                        unresolved++;
+                        continue;
+                    }
+                    Mesh fresh = filterMesh != null ? filterMesh : AssetDatabase.LoadAssetAtPath<Mesh>(refPath);
+                    if (fresh == null)
+                    {
+                        unresolved++;
+                        continue;
+                    }
+                    smr.sharedMesh = fresh;
+                    EditorUtility.SetDirty(smr);
+                    skinnedCount++;
+                    touched = true;
+                }
+                if (touched)
+                {
+                    EditorUtility.SetDirty(go);
+                    refreshed.Add(goPath);
+                }
+            }
+
+            bool didSave = false;
+            if (request.save)
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                didSave = EditorSceneManager.SaveScene(scene, scenePath);
+            }
+            response.scene_path = scenePath;
+            response.object_path = request.object_path ?? "";
+            response.asset_path = filterPath;
+            response.refreshed_paths = refreshed.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
+            response.mesh_filter_count = meshFilterCount;
+            response.mesh_collider_count = meshColliderCount;
+            response.skinned_mesh_renderer_count = skinnedCount;
+            response.count = refreshed.Count;
+            response.saved = didSave;
+            response.unresolved_count = unresolved;
+            response.message = "已刷新网格引用：" + refreshed.Count + " 个对象 / " + meshFilterCount + " MeshFilter / "
+                + meshColliderCount + " MeshCollider / " + skinnedCount + " SkinnedMeshRenderer"
+                + (unresolved > 0 ? "（跳过 " + unresolved + " 个无资产路径引用）" : "")
+                + (request.save ? (didSave ? "，已保存场景。" : "，场景保存失败。") : "，未保存场景。");
         }
 
         private static void CreatePrefab(BridgeRequest request, BridgeResponse response)

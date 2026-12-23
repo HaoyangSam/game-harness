@@ -1,5 +1,5 @@
 {
-  "next_task": 3,
+  "next_task": 4,
   "tasks": [
     {
       "id": "T1",
@@ -124,6 +124,69 @@
       "notes": [],
       "created_at": "2026-12-23T08:51:52.923Z",
       "updated_at": "2026-12-23T08:52:12.381Z"
+    },
+    {
+      "id": "T3",
+      "title": "验证非可读模型网格复制与碰撞体引用刷新（copy_mesh_to_asset / sync_mesh_references）",
+      "description": "在 mesh-edit 探针用真实 Unity 验证自建 OBJ 非可读模型复制为可读 .asset、导入器恢复、复制后编辑、碰撞体场景引用刷新与覆盖拒绝。",
+      "acceptance": "EditMode 测试覆盖并通过复制网格可读与源导入器恢复、ColliderScene 碰撞体引用与编辑后包围盒断言（XML 平台为 EditMode）",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-my01gr1w-3da9 passed；EditMode 13/13 通过，覆盖复制网格可读/源导入器恢复与 ColliderScene 碰撞体引用刷新",
+          "at": "2026-12-23T11:18:05.705Z",
+          "verified": {
+            "text": "job-my01gr1w-3da9 passed；EditMode 13/13 通过，覆盖复制网格可读/源导入器恢复与 ColliderScene 碰撞体引用刷新",
+            "job_ids": [
+              "job-my01gr1w-3da9"
+            ],
+            "checks": [
+              {
+                "job_id": "job-my01gr1w-3da9",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T11:17:50.713Z",
+                "finished_at": "2026-12-23T11:18:00.629Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-edit\\.game-harness\\jobs\\job-my01gr1w-3da9.log",
+                "tests": {
+                  "total": 13,
+                  "passed": 13,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-edit\\.game-harness\\test-results\\editmode-job-my01gr1w-3da9.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 13,
+                  "total": 13,
+                  "raw": "13/13 通过"
+                },
+                {
+                  "passed": 13,
+                  "total": 13,
+                  "raw": "EditMode 13/13"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T11:18:05.707Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T11:17:44.630Z",
+      "updated_at": "2026-12-23T11:18:05.708Z",
+      "work_updated_at": "2026-12-23T11:17:50.528Z"
     }
   ]
 }

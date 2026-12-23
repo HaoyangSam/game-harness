@@ -2396,7 +2396,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.18/)
+  assert.match(skill.content, /版本低于 0\.7\.19/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2543,7 +2543,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.18/)
+  assert.match(skill.content, /版本低于 0\.7\.19/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2713,7 +2713,7 @@ test('buildRequestPayload validates mesh attribute and vertex replacement action
     for (const fragment of ['SetMeshAttributes(', 'SetMeshVertices(', 'ValidateSubmeshSpecs(', 'MaxMeshVertices', 'mesh.Clear(false)', 'mesh_normals', 'mesh_tangents', 'mesh_uvs', 'mesh_colors', 'dropped_attributes', 'RequireFinite(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /BridgeVersion = "0\.7\.18"/)
+    assert.match(bridge, /BridgeVersion = "0\.7\.19"/)
   }
 
   const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
@@ -2977,7 +2977,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.match(skill.content, /capture_preview/)
   assert.match(skill.content, /camera_position/)
   assert.match(skill.content, /transparent_background/)
-  assert.match(skill.content, /版本低于 0\.7\.18/)
+  assert.match(skill.content, /版本低于 0\.7\.19/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2987,7 +2987,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
     for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'ParsePreviewSettings(', 'ApplyExplicitPreviewCamera(', 'ApplySceneCameraOverrides(', 'ComputePreviewOrthoSize(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'preview_transparent', 'transparent_background', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /public const string BridgeVersion = "0\.7\.18"/)
+    assert.match(bridge, /public const string BridgeVersion = "0\.7\.19"/)
   }
 
   const wsCmd = tempDir()
@@ -3050,6 +3050,166 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
   assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
   assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')
+})
+
+test('mesh copy and reference sync validate payloads, formatting, schema and bridge implementation', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const sourcePath = 'Assets/Game/MeshLab/ProbeModel.obj'
+  const assetPath = 'Assets/Game/MeshLab/ModelCopy.asset'
+  const scenePath = 'Assets/Game/Scenes/ColliderScene.unity'
+
+  const copied = buildRequestPayload('copy_mesh_to_asset', {
+    source_path: 'Assets\\Game\\MeshLab\\ProbeModel.obj',
+    asset_path: 'Assets\\Game\\MeshLab\\ModelCopy.asset',
+  })
+  assert.deepEqual(copied, { action: 'copy_mesh_to_asset', source_path: sourcePath, asset_path: assetPath })
+  const namedCopy = buildRequestPayload('copy_mesh_to_asset', {
+    source_path: sourcePath,
+    asset_path: assetPath,
+    mesh_name: 'RampMid',
+    mesh_index: 1,
+    overwrite: true,
+  })
+  assert.equal(namedCopy.mesh_name, 'RampMid')
+  assert.equal(namedCopy.mesh_index, 1)
+  assert.equal(namedCopy.overwrite, true)
+  const assetCopy = buildRequestPayload('copy_mesh_to_asset', {
+    source_path: assetPath,
+    asset_path: 'Assets/Game/MeshLab/ModelCopy2.asset',
+  })
+  assert.equal(assetCopy.source_path, assetPath)
+
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { asset_path: assetPath }), err => err.code === 'INVALID_INPUT' && /source_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath }), err => err.code === 'INVALID_INPUT' && /asset_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: 'Assets/../ProbeModel.obj', asset_path: assetPath }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: 'Assets/ProbeModel.obj.meta', asset_path: assetPath }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: 'Assets/Probe.prefab', asset_path: assetPath }), err => err.code === 'INVALID_INPUT' && /只支持/.test(err.message))
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath, asset_path: 'Assets/ModelCopy.obj' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath, asset_path: 'Assets/../ModelCopy.asset' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: assetPath, asset_path: assetPath }), err => err.code === 'INVALID_INPUT' && /不能相同/.test(err.message))
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath, asset_path: assetPath, mesh_name: ' ' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath, asset_path: assetPath, mesh_index: -1 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath, asset_path: assetPath, mesh_index: 1.5 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath, asset_path: assetPath, overwrite: 'yes' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath, asset_path: assetPath, scene_path: scenePath }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('copy_mesh_to_asset', { source_path: sourcePath, asset_path: assetPath, mesh_path: assetPath }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { mesh_path: assetPath, source_path: sourcePath }), err => err.code === 'INVALID_INPUT' && /copy_mesh_to_asset/.test(err.message))
+  assert.throws(() => buildRequestPayload('get_mesh', { mesh_path: assetPath, asset_path: assetPath }), err => err.code === 'INVALID_INPUT')
+
+  const sync = buildRequestPayload('sync_mesh_references', {
+    scene_path: 'Assets\\Game\\Scenes\\ColliderScene.unity',
+    object_path: 'ColliderBody',
+    mesh_path: assetPath,
+  })
+  assert.deepEqual(sync, { action: 'sync_mesh_references', scene_path: scenePath, object_path: 'ColliderBody', mesh_path: assetPath, save: true })
+  const syncMinimal = buildRequestPayload('sync_mesh_references', { scene_path: scenePath, object_path: '  ' })
+  assert.deepEqual(syncMinimal, { action: 'sync_mesh_references', scene_path: scenePath, save: true })
+  assert.equal(buildRequestPayload('sync_mesh_references', { scene_path: scenePath, save: false }).save, false)
+
+  assert.throws(() => buildRequestPayload('sync_mesh_references', {}), err => err.code === 'INVALID_INPUT' && /scene_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('sync_mesh_references', { scene_path: 'Assets/Game/Scenes/Main' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('sync_mesh_references', { scene_path: 'Assets/../Main.unity' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('sync_mesh_references', { scene_path: scenePath, object_path: 3 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('sync_mesh_references', { scene_path: scenePath, mesh_path: sourcePath }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('sync_mesh_references', { scene_path: scenePath, save: 'no' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('sync_mesh_references', { scene_path: scenePath, asset_path: assetPath }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('sync_mesh_references', { scene_path: scenePath, component_type: 'MeshCollider' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('sync_mesh_references', { scene_path: scenePath, source_path: sourcePath }), err => err.code === 'INVALID_INPUT')
+
+  const copyFormatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-copy', exit_code: 0 },
+    response: {
+      action: 'copy_mesh_to_asset',
+      message: '已复制网格 default -> Assets/Game/MeshLab/ModelCopy.asset（16 顶点，可读）。',
+      source_path: sourcePath,
+      asset_path: assetPath,
+      mesh_name: 'default',
+      mesh_count: 1,
+      source_was_readable: false,
+      importer_restored: true,
+      vertex_count: 16,
+      triangle_count: 6,
+      bounds_size: [1, 1, 1],
+      bounds_center: [0, 0.5, 0],
+      mesh_readable: true,
+      mesh_attributes: ['normal', 'tangent'],
+      submesh_count: 1,
+      mesh_submeshes: [{ index: 0, topology: 'triangles', index_count: 18, triangle_count: 6, bounds_size: [1, 1, 1] }],
+    },
+  })
+  assert.match(copyFormatted, /编辑器动作完成：copy_mesh_to_asset · job job-test-copy \(exit=0\)/)
+  assert.match(copyFormatted, /来源网格资产：Assets\/Game\/MeshLab\/ProbeModel\.obj（default）/)
+  assert.match(copyFormatted, /来源网格数量：1 · 源可读=否 · 导入器已恢复=是/)
+  assert.match(copyFormatted, /网格属性：normal, tangent/)
+  assert.match(copyFormatted, /资源：Assets\/Game\/MeshLab\/ModelCopy\.asset/)
+
+  const syncFormatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-sync', exit_code: 0 },
+    response: {
+      action: 'sync_mesh_references',
+      message: '已刷新网格引用：1 个对象 / 1 MeshFilter / 1 MeshCollider / 0 SkinnedMeshRenderer，已保存场景。',
+      scene_path: scenePath,
+      object_path: 'ColliderBody',
+      asset_path: assetPath,
+      refreshed_paths: ['ColliderBody'],
+      mesh_filter_count: 1,
+      mesh_collider_count: 1,
+      skinned_mesh_renderer_count: 0,
+      unresolved_count: 0,
+      saved: true,
+    },
+  })
+  assert.match(syncFormatted, /编辑器动作完成：sync_mesh_references · job job-test-sync \(exit=0\)/)
+  assert.match(syncFormatted, /对象筛选：ColliderBody/)
+  assert.match(syncFormatted, /网格筛选：Assets\/Game\/MeshLab\/ModelCopy\.asset/)
+  assert.match(syncFormatted, /刷新对象：1 · MeshFilter 1 · MeshCollider 1 · SkinnedMeshRenderer 0 · 已保存场景/)
+  assert.match(syncFormatted, /- ColliderBody/)
+  assert.equal((syncFormatted.match(/对象筛选：ColliderBody/g) || []).length, 1)
+  assert.equal((syncFormatted.match(/对象：ColliderBody/g) || []).length, 0)
+
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  const schema = editorTool.parameters.properties
+  for (const action of ['copy_mesh_to_asset', 'sync_mesh_references']) {
+    assert.ok(schema.action.enum.includes(action), action)
+  }
+  for (const field of ['source_path', 'mesh_name']) assert.equal(schema[field].type, 'string', field)
+  assert.equal(schema.mesh_index.type, 'integer')
+  assert.equal(schema.mesh_index.minimum, 0)
+  assert.equal(schema.overwrite.type, 'boolean')
+  assert.match(schema.asset_path.description, /copy_mesh_to_asset/)
+  assert.match(schema.mesh_path.description, /sync_mesh_references/)
+  assert.match(schema.save.description, /sync_mesh_references/)
+  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0\\.7\\.19']) {
+    assert.ok(skill.content.includes(fragment.replace(/\\/g, '')) || new RegExp(fragment).test(skill.content), `skill missing ${fragment}`)
+  }
+
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    for (const action of ['copy_mesh_to_asset', 'sync_mesh_references']) {
+      assert.match(bridge, new RegExp(`case "${action}"`))
+    }
+    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.19"']) {
+      assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
+    }
+  }
+
+  const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
+  const probeTest = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'MeshLab', 'Tests', 'Editor', 'MeshEditTests.cs'), 'utf8')
+  for (const fragment of ['CopiedModelMeshIsReadableAndSourceImporterRestored', 'SyncedColliderSceneUsesEditedMesh', 'source model importer is restored to non-readable', 'source model mesh stays non-readable', 'MeshCollider references edited mesh asset', 'refreshed collider bounds center', 'Assert.AreSame(copy, meshCollider.sharedMesh']) {
+    assert.ok(probeTest.includes(fragment), `mesh-edit probe test is missing ${fragment}`)
+  }
+  assert.ok(fs.existsSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'MeshLab', 'ProbeModel.obj')))
+  assert.ok(fs.existsSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'MeshLab', 'ModelCopy.asset')))
+  assert.ok(fs.existsSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'Scenes', 'ColliderScene.unity')))
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  const t3 = probeTasks.tasks.find(task => task.id === 'T3')
+  assert.ok(t3, 'T3 missing')
+  assert.equal(t3.status, 'done')
+  assert.equal(t3.evidence[0].verified.checks[0].tests.platform, 'EditMode')
+  assert.equal(t3.evidence[0].verified.checks[0].tests.passed, 13)
+  assert.equal(t3.evidence[0].verified.checks[0].tests.total, 13)
 })
 
 test('renderer material slots validate payloads, formatting, schema and bridge implementation', () => {

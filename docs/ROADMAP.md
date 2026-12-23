@@ -1,0 +1,108 @@
+# Game Harness 下一阶段路线图（V0.7.19 – V0.7.23）
+
+> 基线：V0.7.18（2026-12-23，已提交 `7ba0a43`）。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
+
+## 总览
+
+| 版本 | 主题 | 新增/扩展能力 | 解决的问题 |
+| --- | --- | --- | --- |
+| V0.7.19 | 网格编辑闭环 | `copy_mesh_to_asset`、`sync_mesh_references`、明确的 `MESH_NOT_READABLE` | 导入模型默认不可读，无法编辑；改完网格后碰撞体/引用需要显式刷新 |
+| V0.7.20 | 预制体资产编辑 | `get_prefab`、`edit_prefab`（批处理，一次保存） | 目前只能实例化预制体或从场景创建，不能直接读写 `.prefab` 内部 |
+| V0.7.21 | 动画片段与预览采样 | `get_animation_clip`、`set_animation_clip`、`capture_preview` 动画采样参数 | 没有受控的动画片段编辑与静态动画姿态预览 |
+| V0.7.22 | Play Mode 运行态验证 | `capture_runtime_preview`（进入 Play Mode、等待帧、截图与状态快照） | 目前预览是编辑态静态画面，运行态表现只能靠测试日志/人工试玩 |
+| V0.7.23 | UI 画布与布局 | `create_ui_canvas`、`add_ui_element`、`get_ui_layout` | 组件动作能改字段，但搭建常见 UI 层级与检查布局仍要手写 Editor 脚本 |
+
+## 通用验收门槛
+
+每一版都遵守同一套门槛，不再逐条重复：
+
+1. **先在独立能力探针里用真实 Unity 跑通**，记录可回查 job 与 EditMode/PlayMode 证据；示例游戏不作为主线。
+2. **外部验证只在仓库外副本进行**：`C:\Users\admin\Documents\game-harness-validation\redrunner-workspace`；只改桥、验证资产/场景/账本，不改 RedRunner 业务源码与上游场景；结论注明是验证副本夹具证据。
+3. **失败路径也要验证**：非法输入、缺失资产、越界、旧桥版本等必须在 Node 侧或桥侧被拒，并确认不落盘/不保存场景。
+4. **版本同步**：`package.json`、`lib/unity.mjs` `MIN_BRIDGE_VERSION`、模板与全部探针/外部副本的 `HarnessBridge.cs` 同步，桥文件哈希一致。
+5. **测试与检查**：全量 `npm test` 通过、`npm run check` 通过；新增能力有正向、负向、格式化、schema、桥实现断言的单测。
+6. **文档同步**：README、PLAN、WORKFLOW、CROSS_PROJECT_VALIDATION、MCP_SETUP、对应探针 README 更新到当前版本。
+7. **明确边界**：不把未运行的层（如真实输入、联网、其他平台）写成已通过；不主动打 release 包。
+
+## V0.7.19 网格编辑闭环（当前开始）
+
+**目标**：让导入模型和网格资产进入同一条可验证编辑链路，并保证编辑后场景中的引用/碰撞体能被显式刷新。
+
+**范围**
+- 明确不可读错误：`get_mesh` 读取摘要时允许返回 `mesh_readable:false`；请求几何（`include_geometry:true`）或任何 `set_mesh*` 动作对不可读网格返回 `MESH_NOT_READABLE`，提示改用复制动作。
+- 新增 `copy_mesh_to_asset`：从 `Assets/` 下的模型（`.obj/.fbx/.glb/.gltf` 等）或 `.asset` 网格中复制一个 Mesh 到新的可读 `.asset`（可选 `mesh_name` / `mesh_index`，默认拒绝覆盖已有目标，`overwrite:true` 才替换）。对不可读模型：临时把 `ModelImporter.isReadable` 设为 `true` 并重导入，复制完成后恢复原设置；不修改上游模型内容。
+- 新增 `sync_mesh_references`：按 `scene_path`（可选 `object_path` / `mesh_path` 过滤）扫描场景内 `MeshFilter / MeshCollider / SkinnedMeshRenderer`，从 AssetDatabase 重新取同一网格并刷新碰撞体/网格引用，返回刷新对象列表与碰撞体计数；成功才保存场景。
+- 探针：`examples/probes/mesh-edit` 新增自建 `ProbeModel.obj`（非可读模型）、`ModelCopy.asset`、`ColliderScene.unity`；真实 Unity 验证不可读拒绝、复制后编辑、刷新引用、EditMode 断言。
+- 外部复验：RedRunner 验证副本更新桥并用自建 OBJ/复制网格/新验证场景跑通，记录 T9。
+
+**验收**
+- 真实 Unity EditMode 全绿（新增至少 2 项断言），证据回填探针账本；RedRunner 验证副本核心 job 全部 `exit=0`。
+- 单测覆盖新动作 payload 正负向、格式化、schema、桥关键实现与探针账本守护。
+
+**边界**
+- 复制动作只处理单个 Mesh，不处理骨骼/BlendShape/动画片段；不把 ModelImporter 保持为可读。
+- 刷新动作只作用于当前打开的场景对象，不遍历所有未打开场景或预制体资产内部引用；不提供跨调用事务回滚。
+
+## V0.7.20 预制体资产读写与批处理编辑
+
+**目标**：补齐预制体资产本身的读取与修改，不再只能“实例化”或“从场景创建”。
+
+**范围**
+- `get_prefab`：通过 `PrefabUtility.LoadPrefabContents` 读取 `.prefab` 内部层级、组件、材质槽与包围盒（只读，必须 `UnloadPrefabContents` 不保存）。
+- `edit_prefab`：在临时 Prefab Contents 上批处理执行新增/删除/改名/变换/父级/组件字段/材质赋值的结构化步骤；整批校验失败不保存，成功只保存一次；返回修改后的层级摘要。
+- 可选 `create_prefab_variant`：如实时验证可行则加入从已有预制体创建变体的能力；不可行则明确留到后续，不硬凑。
+- 探针：新增 `prefab-edit` 自建探针，覆盖嵌套对象、组件字段、材质槽、失败不落盘；RedRunner 外部副本复验。
+
+**验收**：真实 Unity EditMode 全绿；预制体文件修改前后可回查；单测与文档齐全。
+
+**边界**：不支持预制体覆写（override）合并、预制体阶段 UI、数组/嵌套 struct 字段、脚本组件内部逻辑执行；不替代通用 Editor 脚本。
+
+## V0.7.21 动画片段与预览采样
+
+**目标**：让 AI 能创建/读取简单动画片段，并在静态预览里查看指定时间点的姿态。
+
+**范围**
+- `get_animation_clip`：读取 `.anim` 的曲线路径、属性类型、关键帧时间/值/切线/插值、循环与采样率。
+- `set_animation_clip`（或 `create_animation_clip`）：写入 `localPosition / localRotation / localScale` 曲线与关键帧，限制曲线数量/关键帧数量，整批校验后一次保存。
+- `capture_preview` 扩展可选 `animation_clip_path` / `animation_object_path` / `animation_time`：渲染前在临时对象上采样动画片段，渲染后恢复原姿态，不保存场景。
+- 探针：新增动画探针验证曲线读写、关键帧断言、两个时间点预览像素/姿态差异；外部副本复验。
+
+**验收**：真实 Unity EditMode 全绿；动画采样不污染场景；单测覆盖曲线格式、范围与负向输入。
+
+**边界**：不编辑 Animator Controller 状态机、不处理人形骨骼/BlendShape/事件轨道/时间轴，不支持序列帧或视频；复杂状态机仍需脚本或后续版本。
+
+## V0.7.22 Play Mode 运行态验证
+
+**目标**：把预览从“编辑态静态截图”扩展到“进入 Play Mode 运行若干帧后的运行态截图与状态快照”。
+
+**范围**
+- 新增 `capture_runtime_preview`：以带图形模式启动 Unity，打开场景并进入 Play Mode，等待指定帧数，可选相机路径，输出 PNG；同时返回场景路径、运行帧数、采样到的对象数量/时间、Console 错误摘要；退出 Play Mode 并清理，不保存场景。
+- 边界：批处理模式下不模拟键盘/鼠标输入，不覆盖 UI 点击、联网、音频输出；先做技术验证，若 batchmode Play Mode 截图不稳定则以 PlayMode 测试夹具内的 `ScreenCapture` 作为降级路径并如实写明。
+- 探针：用球体/移动方块探针验证不同等待帧截图存在可见差异，运行后场景文件不变；RedRunner 验证副本复验可运行场景截图。
+
+**验收**：真实 Unity 运行态 job `exit=0` 且 PNG 可读；退出后无残留 Play Mode 状态；证据回填账本。
+
+**边界**：不是交互式试玩机器人，不替代真人试玩记录；Play Mode 退出时日志噪声需区分；不支持视频录制。
+
+## V0.7.23 UI 画布与布局构建
+
+**目标**：为常见游戏 HUD/菜单提供受控的 UI 搭建与布局检查，不要求 AI 手写 UGUI 层级细节。
+
+**范围**
+- `create_ui_canvas`：创建 Canvas（Screen Space Overlay）+ CanvasScaler + GraphicRaycaster，并按需创建 EventSystem。
+- `add_ui_element`：添加 Panel/Image/Text/Button 等基础元素，支持锚点预设、pivot、anchoredPosition、sizeDelta、颜色、文本、字号、父子层级与简单布局组；整批校验失败不保存。
+- `get_ui_layout`：只读返回 Canvas 与元素层级、RectTransform 锚点/偏移、计算后的世界/屏幕矩形、组件摘要，用于核对布局。
+- 探针：使用 `com.unity.ugui` 的自建 UI 场景验证创建、层级、布局数值与持久化；外部副本复验（若 RedRunner 的 UGUI 包版本可用）。
+
+**验收**：真实 Unity EditMode 全绿；布局数值与预期一致；单测覆盖 UI 参数与负向输入。
+
+**边界**：只支持 UGUI 基础元素，不生成美术贴图/字体资产、不处理 TextMeshPro 高级排版、不做运行时交互点击测试；依赖工程已安装 `com.unity.ugui`。
+
+## 依赖与推进顺序
+
+1. V0.7.19 → V0.7.20：都围绕资产层，先补网格闭环，再补预制体资产编辑，避免预制体编辑遇到不可读网格/引用刷新问题。
+2. V0.7.21 依赖 V0.7.18 预览管线与 V0.7.20 的预制体读取思路，但可独立用场景对象验证。
+3. V0.7.22 依赖 V0.7.18–V0.7.21 的预览/动画能力；若 batchmode 运行态截图受 Unity 限制，按降级路径收口。
+4. V0.7.23 最后做，依赖组件读写与场景保存能力，用来补齐常见游戏 UI 搭建。
+
+> 路线图是滚动计划：每版完成后在 `docs/PLAN.md` 记录实际验证结果与偏差；若某版在真实 Unity 中暴露不可接受的限制，优先缩小范围并如实写边界，不把未验证能力写进已完成。
