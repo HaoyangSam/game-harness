@@ -6849,6 +6849,31 @@ test('sim: latest.json reader/formatter, template assets and headless runner con
 
 // ===== 第 8 步：C 无 Node 下载校验安装（mock 单测） =====
 
+test('launcher: bootstrapNode download failure stops before installer', async () => {
+  const dir = tempDir()
+  const bytes = Buffer.from('fake-msi-bytes')
+  const manifest = { node: { version: 'v22.0.0', download_url: 'https://example.test/node-v22.0.0-x64.msi', sha256: createHash('sha256').update(bytes).digest('hex'), size_bytes: bytes.length } }
+  let calls = 0
+  const res = await bootstrapNode({ manifest, tempDir: dir, platform: 'win32', fetchImpl: async () => ({ ok: false, status: 503, arrayBuffer: async () => Buffer.alloc(0) }), spawnSyncImpl: () => { calls += 1; return { status: 0 } } })
+  assert.equal(res.ok, false)
+  assert.equal(res.stage, 'download_failed')
+  assert.match(res.text, /下载 Node 安装包没成功/)
+  assert.equal(calls, 0)
+})
+
+test('launcher: bootstrapNode hash mismatch deletes installer and never calls msiexec', async () => {
+  const dir = tempDir()
+  const bytes = Buffer.from('fake-msi-bytes')
+  const manifest = { node: { version: 'v22.0.0', download_url: 'https://example.test/node-v22.0.0-x64.msi', sha256: createHash('sha256').update(bytes).digest('hex'), size_bytes: bytes.length } }
+  const plan = nodeBootstrapPlan(manifest, { tempDir: dir })
+  let calls = 0
+  const res = await bootstrapNode({ manifest, tempDir: dir, platform: 'win32', fetchImpl: async () => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from('tampered-msi') }), spawnSyncImpl: () => { calls += 1; return { status: 0 } } })
+  assert.equal(res.ok, false)
+  assert.equal(res.stage, 'hash_failed')
+  assert.match(res.text, /没有运行安装包/)
+  assert.equal(calls, 0)
+  assert.equal(fs.existsSync(plan.msiPath), false)
+})
 test('launcher: bootstrapNode downloads, verifies sha256, refuses tampered file, and only then calls msiexec', async () => {
   const dir = tempDir()
   const bytes = Buffer.from('fake-msi-bytes')
