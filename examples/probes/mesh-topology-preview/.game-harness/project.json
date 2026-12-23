@@ -116,9 +116,105 @@
             },
             "verified_at": "2026-12-23T06:54:07.334Z"
           }
+        },
+        {
+          "note": "job-mxzxeqwf-c3b8 passed；EditMode 17/17 通过（含 V0.7.18 参数化预览与透明背景断言）",
+          "at": "2026-12-23T09:24:47.542Z",
+          "verified": {
+            "text": "job-mxzxeqwf-c3b8 passed；EditMode 17/17 通过（含 V0.7.18 参数化预览与透明背景断言）",
+            "job_ids": [
+              "job-mxzxeqwf-c3b8"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzxeqwf-c3b8",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T09:24:18.738Z",
+                "finished_at": "2026-12-23T09:24:29.448Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\jobs\\job-mxzxeqwf-c3b8.log",
+                "tests": {
+                  "total": 17,
+                  "passed": 17,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\test-results\\editmode-job-mxzxeqwf-c3b8.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 17,
+                  "total": 17,
+                  "raw": "17/17 通过"
+                },
+                {
+                  "passed": 17,
+                  "total": 17,
+                  "raw": "EditMode 17/17"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T09:24:47.542Z"
+          }
+        },
+        {
+          "note": "job-mxzxfgjr-d43c passed；EditMode 17/17 通过（含 V0.7.18 参数化预览与透明背景断言）",
+          "at": "2026-12-23T09:25:08.466Z",
+          "verified": {
+            "text": "job-mxzxfgjr-d43c passed；EditMode 17/17 通过（含 V0.7.18 参数化预览与透明背景断言）",
+            "job_ids": [
+              "job-mxzxfgjr-d43c"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzxfgjr-d43c",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T09:24:51.978Z",
+                "finished_at": "2026-12-23T09:25:01.843Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\jobs\\job-mxzxfgjr-d43c.log",
+                "tests": {
+                  "total": 17,
+                  "passed": 17,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\test-results\\editmode-job-mxzxfgjr-d43c.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 17,
+                  "total": 17,
+                  "raw": "17/17 通过"
+                },
+                {
+                  "passed": 17,
+                  "total": 17,
+                  "raw": "EditMode 17/17"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T09:25:08.466Z"
+          }
         }
       ],
-      "updated_at": "2026-12-23T06:54:07.335Z"
+      "updated_at": "2026-12-23T09:25:08.466Z"
     },
     {
       "id": "G1",
@@ -157,5 +253,5 @@
     }
   ],
   "created_at": "2026-12-23T03:16:19.654Z",
-  "updated_at": "2026-12-23T06:54:07.335Z"
+  "updated_at": "2026-12-23T09:25:08.466Z"
 }

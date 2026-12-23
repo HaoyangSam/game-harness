@@ -70,6 +70,17 @@ namespace GameHarness.Bridge
         public int width;
         public int height;
         public float[] background_color;
+        public float[] camera_position;
+        public float[] camera_target;
+        public float[] camera_up;
+        public float camera_fov;
+        public bool camera_orthographic;
+        public float camera_orthographic_size;
+        public float[] light_direction;
+        public float[] light_color;
+        public float light_intensity;
+        public float[] ambient_color;
+        public bool transparent_background;
     }
 
     [Serializable]
@@ -214,6 +225,7 @@ namespace GameHarness.Bridge
         public int preview_width;
         public int preview_height;
         public int preview_bytes;
+        public bool preview_transparent;
 
         public BridgeResponse()
         {
@@ -262,7 +274,7 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.17";
+        public const string BridgeVersion = "0.7.18";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
@@ -272,6 +284,40 @@ namespace GameHarness.Bridge
         private const int MaxMeshVertices = 65536;
         private const int MinPreviewSize = 64;
         private const int MaxPreviewSize = 2048;
+        private const float MinPreviewFov = 1f;
+        private const float MaxPreviewFov = 179f;
+        private const float MinPreviewOrthoSize = 0.01f;
+        private const float MaxPreviewOrthoSize = 10000f;
+        private const float MinPreviewLightIntensity = 0.01f;
+        private const float MaxPreviewLightIntensity = 8f;
+
+        private sealed class PreviewSettings
+        {
+            public bool hasCameraPosition;
+            public Vector3 cameraPosition;
+            public Vector3 cameraTarget;
+            public bool hasCameraUp;
+            public Vector3 cameraUp = Vector3.up;
+            public bool hasCameraFov;
+            public float cameraFov = 35f;
+            public bool orthographic;
+            public bool hasOrthoSize;
+            public float orthoSize = 5f;
+            public bool hasLightDirection;
+            public Vector3 lightDirection = new Vector3(0.5f, -1f, 0.4f);
+            public bool hasLightColor;
+            public Color lightColor = Color.white;
+            public bool hasLightIntensity;
+            public float lightIntensity = 1.4f;
+            public bool hasAmbientColor;
+            public Color ambientColor = Color.black;
+            public bool transparentBackground;
+
+            public bool HasLightOverride
+            {
+                get { return hasLightDirection || hasLightColor || hasLightIntensity; }
+            }
+        }
 
         public static void Run()
         {
@@ -2657,17 +2703,109 @@ namespace GameHarness.Bridge
             }
         }
 
-        private static Color ParsePreviewBackground(BridgeRequest request)
+        private static bool HasPreviewArray(float[] values)
         {
-            float[] c = request.background_color;
-            if (c == null || c.Length == 0) return new Color(0.10f, 0.12f, 0.16f, 1f);
-            if (c.Length != 3 && c.Length != 4) throw new Exception("background_color needs 3 or 4 numbers");
+            return values != null && values.Length > 0;
+        }
+
+        private static Vector3 ParsePreviewVector(float[] values, string name, bool requireNonZero)
+        {
+            if (values == null || values.Length != 3) throw new Exception(name + " needs 3 numbers");
+            for (int i = 0; i < 3; i++) RequireFinite(values[i], name);
+            var v = new Vector3(values[0], values[1], values[2]);
+            if (requireNonZero && v.sqrMagnitude < 1e-12f) throw new Exception(name + " must not be zero");
+            return v;
+        }
+
+        private static Color ParsePreviewColor(float[] c, string name, Color fallback)
+        {
+            if (c == null || c.Length == 0) return fallback;
+            if (c.Length != 3 && c.Length != 4) throw new Exception(name + " needs 3 or 4 numbers");
             for (int i = 0; i < c.Length; i++)
             {
                 if (float.IsNaN(c[i]) || float.IsInfinity(c[i]) || c[i] < 0f || c[i] > 1f)
-                    throw new Exception("background_color values must be finite and between 0 and 1");
+                    throw new Exception(name + " values must be finite and between 0 and 1");
             }
             return new Color(c[0], c[1], c[2], c.Length == 4 ? c[3] : 1f);
+        }
+
+        private static Color ParsePreviewBackground(BridgeRequest request)
+        {
+            return ParsePreviewColor(request.background_color, "background_color", new Color(0.10f, 0.12f, 0.16f, 1f));
+        }
+
+        private static PreviewSettings ParsePreviewSettings(BridgeRequest request)
+        {
+            var settings = new PreviewSettings();
+            bool hasPosition = HasPreviewArray(request.camera_position);
+            bool hasTarget = HasPreviewArray(request.camera_target);
+            if (hasPosition != hasTarget)
+                throw new Exception("camera_position and camera_target must be provided together");
+            if (hasPosition)
+            {
+                settings.cameraPosition = ParsePreviewVector(request.camera_position, "camera_position", false);
+                settings.cameraTarget = ParsePreviewVector(request.camera_target, "camera_target", false);
+                if ((settings.cameraTarget - settings.cameraPosition).sqrMagnitude < 1e-10f)
+                    throw new Exception("camera_position and camera_target must differ");
+                settings.hasCameraPosition = true;
+            }
+            if (HasPreviewArray(request.camera_up))
+            {
+                if (!settings.hasCameraPosition)
+                    throw new Exception("camera_up requires camera_position and camera_target");
+                Vector3 up = ParsePreviewVector(request.camera_up, "camera_up", true).normalized;
+                Vector3 view = (settings.cameraTarget - settings.cameraPosition).normalized;
+                if (Mathf.Abs(Vector3.Dot(up, view)) > 0.999f)
+                    throw new Exception("camera_up must not be parallel to the view direction");
+                settings.cameraUp = up;
+                settings.hasCameraUp = true;
+            }
+            if (request.camera_fov != 0f)
+            {
+                RequireFinite(request.camera_fov, "camera_fov");
+                if (request.camera_fov < MinPreviewFov || request.camera_fov > MaxPreviewFov)
+                    throw new Exception("camera_fov must be between " + MinPreviewFov + " and " + MaxPreviewFov);
+                settings.cameraFov = request.camera_fov;
+                settings.hasCameraFov = true;
+            }
+            settings.orthographic = request.camera_orthographic;
+            if (settings.orthographic && settings.hasCameraFov)
+                throw new Exception("camera_fov cannot be used with camera_orthographic=true");
+            if (request.camera_orthographic_size != 0f)
+            {
+                RequireFinite(request.camera_orthographic_size, "camera_orthographic_size");
+                if (request.camera_orthographic_size < MinPreviewOrthoSize || request.camera_orthographic_size > MaxPreviewOrthoSize)
+                    throw new Exception("camera_orthographic_size must be between " + MinPreviewOrthoSize + " and " + MaxPreviewOrthoSize);
+                if (!settings.orthographic)
+                    throw new Exception("camera_orthographic_size requires camera_orthographic=true");
+                settings.orthoSize = request.camera_orthographic_size;
+                settings.hasOrthoSize = true;
+            }
+            if (HasPreviewArray(request.light_direction))
+            {
+                settings.lightDirection = ParsePreviewVector(request.light_direction, "light_direction", true).normalized;
+                settings.hasLightDirection = true;
+            }
+            if (HasPreviewArray(request.light_color))
+            {
+                settings.lightColor = ParsePreviewColor(request.light_color, "light_color", Color.white);
+                settings.hasLightColor = true;
+            }
+            if (request.light_intensity != 0f)
+            {
+                RequireFinite(request.light_intensity, "light_intensity");
+                if (request.light_intensity < MinPreviewLightIntensity || request.light_intensity > MaxPreviewLightIntensity)
+                    throw new Exception("light_intensity must be between " + MinPreviewLightIntensity + " and " + MaxPreviewLightIntensity);
+                settings.lightIntensity = request.light_intensity;
+                settings.hasLightIntensity = true;
+            }
+            if (HasPreviewArray(request.ambient_color))
+            {
+                settings.ambientColor = ParsePreviewColor(request.ambient_color, "ambient_color", Color.black);
+                settings.hasAmbientColor = true;
+            }
+            settings.transparentBackground = request.transparent_background;
+            return settings;
         }
 
         private static void ValidatePreviewSize(int width, int height)
@@ -2676,22 +2814,109 @@ namespace GameHarness.Bridge
                 throw new Exception("preview width/height must be between " + MinPreviewSize + " and " + MaxPreviewSize);
         }
 
-        private static void FramePreviewCamera(Camera cam, Bounds bounds, int width, int height, Vector3 direction)
+        private static Bounds NormalizePreviewBounds(Bounds bounds)
         {
-            if (bounds.size.sqrMagnitude < 1e-8f) bounds = new Bounds(bounds.center, Vector3.one * 0.1f);
+            if (bounds.size.sqrMagnitude < 1e-8f) return new Bounds(bounds.center, Vector3.one * 0.1f);
+            return bounds;
+        }
+
+        private static float ComputePreviewOrthoSize(Camera cam, Bounds bounds, int width, int height)
+        {
+            bounds = NormalizePreviewBounds(bounds);
+            float aspect = (float)Mathf.Max(1, width) / Mathf.Max(1, height);
+            Vector3 min = bounds.min, max = bounds.max;
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                var point = new Vector3(
+                    (corner & 1) == 0 ? min.x : max.x,
+                    (corner & 2) == 0 ? min.y : max.y,
+                    (corner & 4) == 0 ? min.z : max.z);
+                Vector3 local = cam.transform.InverseTransformPoint(point);
+                minX = Mathf.Min(minX, local.x);
+                maxX = Mathf.Max(maxX, local.x);
+                minY = Mathf.Min(minY, local.y);
+                maxY = Mathf.Max(maxY, local.y);
+            }
+            float halfW = Mathf.Max(Mathf.Abs(minX), Mathf.Abs(maxX));
+            float halfH = Mathf.Max(Mathf.Abs(minY), Mathf.Abs(maxY));
+            return Mathf.Max(MinPreviewOrthoSize, Mathf.Max(halfH, halfW / aspect) * 1.12f);
+        }
+
+        private static void FramePreviewCamera(Camera cam, Bounds bounds, int width, int height, Vector3 direction, PreviewSettings settings)
+        {
+            bounds = NormalizePreviewBounds(bounds);
             Vector3 center = bounds.center;
             float radius = Mathf.Max(bounds.extents.magnitude, 0.05f);
             Vector3 dir = direction.sqrMagnitude > 1e-8f ? direction.normalized : new Vector3(0.65f, 0.45f, -1f).normalized;
-            cam.fieldOfView = 35f;
+            Vector3 up = Mathf.Abs(Vector3.Dot(dir, Vector3.up)) > 0.98f ? Vector3.forward : Vector3.up;
+            cam.orthographic = settings.orthographic;
+            if (settings.orthographic)
+            {
+                float orthoDistance = Mathf.Max(radius * 3f, 1f);
+                cam.transform.position = center + dir * orthoDistance;
+                cam.transform.LookAt(center, up);
+                cam.orthographicSize = settings.hasOrthoSize ? settings.orthoSize : ComputePreviewOrthoSize(cam, bounds, width, height);
+                cam.nearClipPlane = 0.01f;
+                cam.farClipPlane = Mathf.Max(cam.nearClipPlane + 1f, orthoDistance + radius * 4f + 50f);
+                return;
+            }
+            cam.fieldOfView = settings.hasCameraFov ? settings.cameraFov : 35f;
             float halfV = cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
             float aspect = (float)Mathf.Max(1, width) / Mathf.Max(1, height);
             float halfH = Mathf.Atan(Mathf.Tan(halfV) * aspect);
             float minHalf = Mathf.Min(halfV, halfH);
             float distance = radius / Mathf.Sin(minHalf) * 1.12f;
             cam.transform.position = center + dir * distance;
-            cam.transform.LookAt(center, Mathf.Abs(Vector3.Dot(dir.normalized, Vector3.up)) > 0.98f ? Vector3.forward : Vector3.up);
+            cam.transform.LookAt(center, up);
             cam.nearClipPlane = Mathf.Max(0.01f, distance - radius * 2f);
             cam.farClipPlane = Mathf.Max(cam.nearClipPlane + 1f, distance + radius * 4f + 50f);
+        }
+
+        private static void ApplyExplicitPreviewCamera(Camera cam, Bounds? bounds, int width, int height, PreviewSettings settings)
+        {
+            Vector3 viewDir = (settings.cameraTarget - settings.cameraPosition).normalized;
+            Vector3 up = settings.hasCameraUp ? settings.cameraUp : Vector3.up;
+            if (!settings.hasCameraUp && Mathf.Abs(Vector3.Dot(viewDir, up)) > 0.98f) up = Vector3.forward;
+            cam.transform.position = settings.cameraPosition;
+            cam.transform.rotation = Quaternion.LookRotation(viewDir, up);
+            float radius = 0.5f;
+            Bounds normalized = new Bounds(settings.cameraTarget, Vector3.one * 0.1f);
+            bool hasBounds = false;
+            if (bounds.HasValue)
+            {
+                normalized = NormalizePreviewBounds(bounds.Value);
+                radius = Mathf.Max(normalized.extents.magnitude, 0.05f);
+                hasBounds = true;
+            }
+            float distance = Vector3.Distance(settings.cameraPosition, settings.cameraTarget);
+            cam.orthographic = settings.orthographic;
+            if (settings.orthographic)
+            {
+                cam.orthographicSize = settings.hasOrthoSize ? settings.orthoSize : (hasBounds ? ComputePreviewOrthoSize(cam, normalized, width, height) : 5f);
+                cam.nearClipPlane = 0.01f;
+                cam.farClipPlane = Mathf.Max(cam.nearClipPlane + 1f, distance + radius * 4f + 50f);
+            }
+            else
+            {
+                cam.fieldOfView = settings.hasCameraFov ? settings.cameraFov : 35f;
+                cam.nearClipPlane = Mathf.Max(0.01f, distance - radius * 2f);
+                cam.farClipPlane = Mathf.Max(cam.nearClipPlane + 1f, distance + radius * 4f + 50f);
+            }
+        }
+
+        private static void ApplySceneCameraOverrides(Camera cam, Scene scene, int width, int height, PreviewSettings settings)
+        {
+            if (settings.hasCameraFov) cam.fieldOfView = settings.cameraFov;
+            if (settings.orthographic)
+            {
+                cam.orthographic = true;
+                Bounds bounds;
+                if (settings.hasOrthoSize) cam.orthographicSize = settings.orthoSize;
+                else if (TryGetRendererBounds(scene, out bounds))
+                    cam.orthographicSize = ComputePreviewOrthoSize(cam, NormalizePreviewBounds(bounds), width, height);
+                else cam.orthographicSize = 5f;
+            }
         }
 
         private static Material CreatePreviewFallbackMaterial(Color color, Texture2D texture, List<UnityEngine.Object> tempObjects)
@@ -2785,7 +3010,7 @@ namespace GameHarness.Bridge
             return has;
         }
 
-        private static byte[] RenderCameraToPng(Camera cam, int width, int height, Color? backgroundOverride)
+        private static byte[] RenderCameraToPng(Camera cam, int width, int height, Color? backgroundOverride, bool transparent)
         {
             var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             rt.antiAliasing = 1;
@@ -2807,7 +3032,7 @@ namespace GameHarness.Bridge
                 cam.enabled = true;
                 cam.Render();
                 RenderTexture.active = rt;
-                tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                tex = new Texture2D(width, height, transparent ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
                 tex.Apply(false, false);
                 return tex.EncodeToPNG();
@@ -2825,7 +3050,7 @@ namespace GameHarness.Bridge
             }
         }
 
-        private static void CaptureScenePreview(BridgeRequest request, string outputPath, int width, int height, Color background, bool hasBackgroundOverride, BridgeResponse response)
+        private static void CaptureScenePreview(BridgeRequest request, string outputPath, int width, int height, Color background, bool hasBackgroundOverride, PreviewSettings settings, BridgeResponse response)
         {
             Scene scene = ActiveSceneFor(request);
             Camera cam = null;
@@ -2863,6 +3088,32 @@ namespace GameHarness.Bridge
                 if (cam != null) cameraPath = PathOf(cam.transform);
             }
 
+            bool cameraIsExisting = cam != null;
+            Vector3 savedPosition = Vector3.zero;
+            Quaternion savedRotation = Quaternion.identity;
+            float savedFov = 60f, savedOrthoSize = 5f, savedNear = 0.3f, savedFar = 1000f;
+            bool savedOrtho = false;
+            if (cameraIsExisting)
+            {
+                savedPosition = cam.transform.position;
+                savedRotation = cam.transform.rotation;
+                savedFov = cam.fieldOfView;
+                savedOrtho = cam.orthographic;
+                savedOrthoSize = cam.orthographicSize;
+                savedNear = cam.nearClipPlane;
+                savedFar = cam.farClipPlane;
+                if (settings.hasCameraPosition)
+                {
+                    Bounds sceneBounds;
+                    Bounds? maybeBounds = TryGetRendererBounds(scene, out sceneBounds) ? (Bounds?)sceneBounds : null;
+                    ApplyExplicitPreviewCamera(cam, maybeBounds, width, height, settings);
+                }
+                else
+                {
+                    ApplySceneCameraOverrides(cam, scene, width, height, settings);
+                }
+            }
+
             GameObject tempCamera = null;
             GameObject tempLight = null;
             if (cam == null)
@@ -2875,41 +3126,90 @@ namespace GameHarness.Bridge
                 cam = tempCamera.AddComponent<Camera>();
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = background;
-                FramePreviewCamera(cam, bounds, width, height, new Vector3(0.65f, 0.45f, -1f));
+                if (settings.hasCameraPosition) ApplyExplicitPreviewCamera(cam, bounds, width, height, settings);
+                else FramePreviewCamera(cam, bounds, width, height, new Vector3(0.65f, 0.45f, -1f), settings);
             }
-            bool hasEnabledLight = false;
-            foreach (GameObject root in scene.GetRootGameObjects())
+            var disabledLights = new List<Light>();
+            if (settings.HasLightOverride)
             {
-                foreach (Light light in root.GetComponentsInChildren<Light>(true))
+                foreach (GameObject root in scene.GetRootGameObjects())
                 {
-                    if (light != null && light.enabled && light.gameObject.activeInHierarchy) { hasEnabledLight = true; break; }
+                    foreach (Light light in root.GetComponentsInChildren<Light>(true))
+                    {
+                        if (light != null && light.enabled && light.gameObject.activeInHierarchy)
+                        {
+                            light.enabled = false;
+                            disabledLights.Add(light);
+                        }
+                    }
                 }
-                if (hasEnabledLight) break;
+                tempLight = AddPreviewLight(
+                    scene,
+                    settings.lightDirection,
+                    settings.hasLightIntensity ? settings.lightIntensity : 1.4f,
+                    settings.hasLightColor ? settings.lightColor : Color.white);
             }
-            if (!hasEnabledLight)
+            else
             {
-                tempLight = AddPreviewLight(scene, new Vector3(0.5f, -1f, 0.4f), 1.4f, Color.white);
+                bool hasEnabledLight = false;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    foreach (Light light in root.GetComponentsInChildren<Light>(true))
+                    {
+                        if (light != null && light.enabled && light.gameObject.activeInHierarchy) { hasEnabledLight = true; break; }
+                    }
+                    if (hasEnabledLight) break;
+                }
+                if (!hasEnabledLight)
+                    tempLight = AddPreviewLight(scene, new Vector3(0.5f, -1f, 0.4f), 1.4f, Color.white);
             }
+            AmbientMode previousAmbientMode = RenderSettings.ambientMode;
+            Color previousAmbientLight = RenderSettings.ambientLight;
+            bool ambientChanged = settings.hasAmbientColor;
             try
             {
-                byte[] png = RenderCameraToPng(cam, width, height, hasBackgroundOverride ? background : (Color?)null);
+                if (ambientChanged)
+                {
+                    RenderSettings.ambientMode = AmbientMode.Flat;
+                    RenderSettings.ambientLight = settings.ambientColor;
+                }
+                Color? renderBackground = (hasBackgroundOverride || settings.transparentBackground) ? (Color?)background : null;
+                byte[] png = RenderCameraToPng(cam, width, height, renderBackground, settings.transparentBackground);
                 File.WriteAllBytes(outputPath, png);
                 response.preview_kind = "scene";
                 response.preview_asset_type = "scene";
                 response.preview_width = width;
                 response.preview_height = height;
                 response.preview_bytes = png.Length;
+                response.preview_transparent = settings.transparentBackground;
                 response.scene_path = scene.path ?? "";
                 if (!string.IsNullOrEmpty(cameraPath)) response.object_path = cameraPath;
             }
             finally
             {
+                if (ambientChanged)
+                {
+                    RenderSettings.ambientMode = previousAmbientMode;
+                    RenderSettings.ambientLight = previousAmbientLight;
+                }
+                foreach (Light light in disabledLights)
+                    if (light != null) light.enabled = true;
                 if (tempLight != null) UnityEngine.Object.DestroyImmediate(tempLight);
+                if (cameraIsExisting && cam != null)
+                {
+                    cam.orthographic = savedOrtho;
+                    cam.orthographicSize = savedOrthoSize;
+                    cam.fieldOfView = savedFov;
+                    cam.nearClipPlane = savedNear;
+                    cam.farClipPlane = savedFar;
+                    cam.transform.position = savedPosition;
+                    cam.transform.rotation = savedRotation;
+                }
                 if (tempCamera != null) UnityEngine.Object.DestroyImmediate(tempCamera);
             }
         }
 
-        private static void CaptureAssetPreview(BridgeRequest request, string outputPath, int width, int height, Color background, BridgeResponse response)
+        private static void CaptureAssetPreview(BridgeRequest request, string outputPath, int width, int height, Color background, PreviewSettings settings, BridgeResponse response)
         {
             string assetPath = NormalizeAssetPath(request.asset_path);
             if (!assetPath.StartsWith("Assets/", StringComparison.Ordinal) || assetPath.Split('/').Contains(".."))
@@ -2919,6 +3219,9 @@ namespace GameHarness.Bridge
 
             Scene activeScene = SceneManager.GetActiveScene();
             var tempObjects = new List<UnityEngine.Object>();
+            AmbientMode previousAmbientMode = RenderSettings.ambientMode;
+            Color previousAmbientLight = RenderSettings.ambientLight;
+            bool ambientChanged = settings.hasAmbientColor;
             try
             {
                 string assetType = "texture";
@@ -2980,7 +3283,10 @@ namespace GameHarness.Bridge
 
                 if (!isTexture)
                 {
-                    tempObjects.Add(AddPreviewLight(activeScene, new Vector3(0.5f, -1f, 0.4f), 1.5f, Color.white));
+                    Vector3 lightDirection = settings.hasLightDirection ? settings.lightDirection : new Vector3(0.5f, -1f, 0.4f);
+                    float keyIntensity = settings.hasLightIntensity ? settings.lightIntensity : 1.5f;
+                    Color keyColor = settings.hasLightColor ? settings.lightColor : Color.white;
+                    tempObjects.Add(AddPreviewLight(activeScene, lightDirection, keyIntensity, keyColor));
                     tempObjects.Add(AddPreviewLight(activeScene, new Vector3(-0.6f, -0.2f, -0.5f), 0.6f, new Color(0.8f, 0.86f, 1f, 1f)));
                 }
 
@@ -2991,18 +3297,30 @@ namespace GameHarness.Bridge
                 cam.backgroundColor = background;
                 cam.allowMSAA = false;
                 cam.allowHDR = false;
-                FramePreviewCamera(cam, bounds, width, height, isTexture ? new Vector3(0f, 0f, -1f) : new Vector3(0.65f, 0.45f, -1f));
-                byte[] png = RenderCameraToPng(cam, width, height, background);
+                if (settings.hasCameraPosition) ApplyExplicitPreviewCamera(cam, bounds, width, height, settings);
+                else FramePreviewCamera(cam, bounds, width, height, isTexture ? new Vector3(0f, 0f, -1f) : new Vector3(0.65f, 0.45f, -1f), settings);
+                if (ambientChanged)
+                {
+                    RenderSettings.ambientMode = AmbientMode.Flat;
+                    RenderSettings.ambientLight = settings.ambientColor;
+                }
+                byte[] png = RenderCameraToPng(cam, width, height, background, settings.transparentBackground);
                 File.WriteAllBytes(outputPath, png);
                 response.preview_kind = "asset";
                 response.preview_asset_type = assetType;
                 response.preview_width = width;
                 response.preview_height = height;
                 response.preview_bytes = png.Length;
+                response.preview_transparent = settings.transparentBackground;
                 response.asset_path = assetPath;
             }
             finally
             {
+                if (ambientChanged)
+                {
+                    RenderSettings.ambientMode = previousAmbientMode;
+                    RenderSettings.ambientLight = previousAmbientLight;
+                }
                 foreach (UnityEngine.Object temp in tempObjects)
                     if (temp != null) UnityEngine.Object.DestroyImmediate(temp);
             }
@@ -3023,8 +3341,10 @@ namespace GameHarness.Bridge
             int width = request.width > 0 ? request.width : (hasAsset ? 512 : 960);
             int height = request.height > 0 ? request.height : (hasAsset ? 512 : 540);
             ValidatePreviewSize(width, height);
+            PreviewSettings settings = ParsePreviewSettings(request);
             Color background = ParsePreviewBackground(request);
-            bool hasBackgroundOverride = request.background_color != null && request.background_color.Length > 0;
+            if (settings.transparentBackground) background.a = 0f;
+            bool hasBackgroundOverride = HasPreviewArray(request.background_color);
             string dir = Path.GetDirectoryName(outputPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             if (hasScene)
@@ -3032,15 +3352,15 @@ namespace GameHarness.Bridge
                 string scenePath = NormalizeAssetPath(sceneRaw);
                 if (!scenePath.StartsWith("Assets/", StringComparison.Ordinal) || !scenePath.EndsWith(".unity", StringComparison.OrdinalIgnoreCase) || scenePath.Split('/').Contains(".."))
                     throw new Exception("scene_path must be an Assets/ .unity path without ..: " + sceneRaw);
-                CaptureScenePreview(request, outputPath, width, height, background, hasBackgroundOverride, response);
+                CaptureScenePreview(request, outputPath, width, height, background, hasBackgroundOverride, settings, response);
             }
             else
             {
-                CaptureAssetPreview(request, outputPath, width, height, background, response);
+                CaptureAssetPreview(request, outputPath, width, height, background, settings, response);
             }
             response.preview_path = outputPath.Replace('\\', '/');
             string source = hasScene ? response.scene_path : response.asset_path;
-            response.message = "已生成" + (hasScene ? "场景" : "资产") + "预览截图：" + response.preview_kind + " / " + response.preview_asset_type + " · " + width + "×" + height + "（" + response.preview_bytes + " 字节）。" + (hasScene ? "场景：" + source : "资源：" + source);
+            response.message = "已生成" + (hasScene ? "场景" : "资产") + "预览截图：" + response.preview_kind + " / " + response.preview_asset_type + " · " + width + "×" + height + "（" + response.preview_bytes + " 字节）。" + (hasScene ? "场景：" + source : "资源：" + source) + (settings.transparentBackground ? " · 透明背景（RGBA）" : "");
         }
 
         private static Scene ActiveSceneFor(BridgeRequest request)

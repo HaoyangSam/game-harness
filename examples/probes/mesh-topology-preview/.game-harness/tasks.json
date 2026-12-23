@@ -1,5 +1,5 @@
 {
-  "next_task": 2,
+  "next_task": 3,
   "tasks": [
     {
       "id": "T1",
@@ -119,6 +119,73 @@
       ],
       "created_at": "2026-12-23T03:16:24.946Z",
       "updated_at": "2026-12-23T06:54:34.800Z"
+    },
+    {
+      "id": "T2",
+      "title": "验证 V0.7.18 参数化预览（取景/光照/透明背景）",
+      "description": "在独立 mesh-topology-preview 探针里用真实 Unity 验证自定义相机、正交模式、主光/环境光与透明背景预览，并检查 PNG 通道与像素。",
+      "acceptance": "PreviewTests 校验参数化预览 PNG 尺寸、透明通道、正交/场景预览内容，EditMode 测试通过且平台为 EditMode",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzxfgjr-d43c passed；EditMode 17/17 通过",
+          "at": "2026-12-23T09:25:08.292Z",
+          "verified": {
+            "text": "job-mxzxfgjr-d43c passed；EditMode 17/17 通过",
+            "job_ids": [
+              "job-mxzxfgjr-d43c"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzxfgjr-d43c",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T09:24:51.978Z",
+                "finished_at": "2026-12-23T09:25:01.843Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\jobs\\job-mxzxfgjr-d43c.log",
+                "tests": {
+                  "total": 17,
+                  "passed": 17,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\test-results\\editmode-job-mxzxfgjr-d43c.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 17,
+                  "total": 17,
+                  "raw": "17/17 通过"
+                },
+                {
+                  "passed": 17,
+                  "total": 17,
+                  "raw": "EditMode 17/17"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T09:25:08.294Z"
+          }
+        }
+      ],
+      "notes": [
+        {
+          "text": "真实 Unity 验证 V0.7.18 自定义相机/FOV/up、正交、主光/环境光与透明背景预览；新增 mesh-params.png、mesh-ortho.png、scene-params.png。",
+          "at": "2026-12-23T09:25:08.285Z"
+        }
+      ],
+      "created_at": "2026-12-23T09:24:41.455Z",
+      "updated_at": "2026-12-23T09:25:08.295Z"
     }
   ]
 }

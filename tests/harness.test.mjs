@@ -2396,7 +2396,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.17/)
+  assert.match(skill.content, /版本低于 0\.7\.18/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2543,7 +2543,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.17/)
+  assert.match(skill.content, /版本低于 0\.7\.18/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2713,7 +2713,7 @@ test('buildRequestPayload validates mesh attribute and vertex replacement action
     for (const fragment of ['SetMeshAttributes(', 'SetMeshVertices(', 'ValidateSubmeshSpecs(', 'MaxMeshVertices', 'mesh.Clear(false)', 'mesh_normals', 'mesh_tangents', 'mesh_uvs', 'mesh_colors', 'dropped_attributes', 'RequireFinite(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /BridgeVersion = "0\.7\.17"/)
+    assert.match(bridge, /BridgeVersion = "0\.7\.18"/)
   }
 
   const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
@@ -2813,6 +2813,40 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.equal(tuned.width, 256)
   assert.equal(tuned.height, 128)
   assert.deepEqual(tuned.background_color, [0.1, 0.2, 0.3, 1])
+  const paramPreview = buildRequestPayload('capture_preview', {
+    asset_path: meshPath,
+    output_path: 'Previews/param.png',
+    width: 256,
+    height: 256,
+    background_color: [0.1, 0.2, 0.3],
+    transparent_background: true,
+    camera_position: [1.5, 1.2, -2.5],
+    camera_target: [0, 0.5, 0],
+    camera_up: [0, 1, 0],
+    camera_fov: 40,
+    light_direction: [0.2, -1, 0.3],
+    light_color: [1, 0.8, 0.6],
+    light_intensity: 2.2,
+    ambient_color: [0.2, 0.25, 0.3],
+  }, { workspace: ws })
+  assert.deepEqual(paramPreview.camera_position, [1.5, 1.2, -2.5])
+  assert.deepEqual(paramPreview.camera_target, [0, 0.5, 0])
+  assert.deepEqual(paramPreview.camera_up, [0, 1, 0])
+  assert.equal(paramPreview.camera_fov, 40)
+  assert.equal(paramPreview.transparent_background, true)
+  assert.deepEqual(paramPreview.light_direction, [0.2, -1, 0.3])
+  assert.deepEqual(paramPreview.light_color, [1, 0.8, 0.6])
+  assert.equal(paramPreview.light_intensity, 2.2)
+  assert.deepEqual(paramPreview.ambient_color, [0.2, 0.25, 0.3])
+  const orthoPreview = buildRequestPayload('capture_preview', {
+    asset_path: meshPath,
+    camera_position: [0, 2, -4],
+    camera_target: [0, 0.5, 0],
+    camera_orthographic: true,
+    camera_orthographic_size: 1.2,
+  }, { workspace: ws })
+  assert.equal(orthoPreview.camera_orthographic, true)
+  assert.equal(orthoPreview.camera_orthographic_size, 1.2)
 
   assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, asset_path: meshPath }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /二选一/.test(err.message))
   assert.throws(() => buildRequestPayload('capture_preview', {}, { workspace: ws }), err => err.code === 'INVALID_INPUT')
@@ -2830,6 +2864,28 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, width: 512.5 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
   assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, background_color: [0.1, 0.2] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
   assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, background_color: [0, 0, 1.2] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_position: [1, 2, 3] }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /同时提供/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_target: [0, 0, 0] }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /同时提供/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_position: [1, 2, 3], camera_target: [1, 2, 3] }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /不能相同/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_position: [1, 2], camera_target: [0, 0, 0] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_up: [0, 1, 0] }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /camera_up/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_position: [1, 2, 3], camera_target: [0, 0, 0], camera_up: [0, 0, 0] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_position: [0, 5, 0], camera_target: [0, 0, 0], camera_up: [0, 100, 0] }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /平行/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_fov: 0 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_fov: 180 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_orthographic: true, camera_fov: 45 }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /不能与/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_orthographic: true, camera_orthographic_size: 0 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_orthographic: true, camera_orthographic_size: 10001 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_orthographic_size: 5 }, { workspace: ws }), err => err.code === 'INVALID_INPUT' && /camera_orthographic=true/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, camera_orthographic: 'yes' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, light_direction: [0, 0, 0] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, light_direction: [0, 1] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, light_color: [0, 0, 2] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, light_intensity: 0 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, light_intensity: 9 }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, ambient_color: [0.1, 0.2] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, transparent_background: 'yes' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_hierarchy', { camera_position: [1, 2, 3] }), err => err.code === 'INVALID_INPUT')
   assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, component_type: 'Camera' }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
   assert.throws(() => buildRequestPayload('capture_preview', { asset_path: meshPath, submeshes: [{ topology: 'points', indices: [0] }] }, { workspace: ws }), err => err.code === 'INVALID_INPUT')
   assert.throws(() => buildRequestPayload('get_hierarchy', { asset_path: meshPath }), err => err.code === 'INVALID_INPUT')
@@ -2871,12 +2927,13 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
       preview_width: 512,
       preview_height: 512,
       preview_bytes: 9721,
+      preview_transparent: true,
       preview_path: 'C:/ws/Previews/mesh.png',
       asset_path: meshPath,
     },
   })
   assert.match(previewFormatted, /编辑器动作完成：capture_preview · job job-test-preview \(exit=0\)/)
-  assert.match(previewFormatted, /预览：asset \/ mesh · 512×512 · 9721 字节/)
+  assert.match(previewFormatted, /预览：asset \/ mesh · 512×512 · 9721 字节 · 透明背景 RGBA/)
   assert.match(previewFormatted, /预览文件：C:\/ws\/Previews\/mesh\.png/)
   assert.match(previewFormatted, /资源：Assets\/Game\/PreviewLab\/TopoMesh\.asset/)
 
@@ -2899,18 +2956,38 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   }
   assert.equal(schema.background_color.minItems, 3)
   assert.equal(schema.background_color.maxItems, 4)
+  assert.equal(schema.transparent_background.type, 'boolean')
+  for (const field of ['camera_position', 'camera_target', 'camera_up', 'light_direction']) {
+    assert.equal(schema[field].type, 'array', field)
+    assert.equal(schema[field].minItems, 3, field)
+    assert.equal(schema[field].maxItems, 3, field)
+  }
+  assert.equal(schema.camera_fov.minimum, 1)
+  assert.equal(schema.camera_fov.maximum, 179)
+  assert.equal(schema.camera_orthographic.type, 'boolean')
+  assert.equal(schema.camera_orthographic_size.minimum, 0.01)
+  assert.equal(schema.camera_orthographic_size.maximum, 10000)
+  assert.equal(schema.light_intensity.minimum, 0.01)
+  assert.equal(schema.light_intensity.maximum, 8)
+  for (const field of ['light_color', 'ambient_color']) {
+    assert.equal(schema[field].minItems, 3, field)
+    assert.equal(schema[field].maxItems, 4, field)
+  }
   assert.match(skill.content, /set_mesh_topology/)
   assert.match(skill.content, /capture_preview/)
-  assert.match(skill.content, /版本低于 0\.7\.17/)
+  assert.match(skill.content, /camera_position/)
+  assert.match(skill.content, /transparent_background/)
+  assert.match(skill.content, /版本低于 0\.7\.18/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
     for (const action of ['set_mesh_topology', 'capture_preview']) {
       assert.match(bridge, new RegExp(`case "${action}"`))
     }
-    for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
+    for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'ParsePreviewSettings(', 'ApplyExplicitPreviewCamera(', 'ApplySceneCameraOverrides(', 'ComputePreviewOrthoSize(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'preview_transparent', 'transparent_background', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
+    assert.match(bridge, /public const string BridgeVersion = "0\.7\.18"/)
   }
 
   const wsCmd = tempDir()
@@ -2945,11 +3022,18 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.match(previewTests, /SlotScenePersistsTwoMaterialPaths/)
   assert.match(previewTests, /Assets\/Game\/PreviewLab\/PreviewMatB\.mat/)
   assert.match(previewTests, /NoCameraSceneHasNoPersistedCameraAndRenderedPreview/)
-  for (const file of ['scene.png', 'scene-nocamera.png', 'mesh.png', 'mesh-tangent.png', 'material.png', 'texture.png', 'material-slots.png']) {
+  assert.match(previewTests, /ParameterizedAssetPreviewsUseTransparentBackground/)
+  assert.match(previewTests, /ParameterizedScenePreviewContainsRenderedGeometry/)
+  assert.match(previewTests, /Assert.AreEqual\(6, bytes\[25\]/)
+  for (const file of ['scene.png', 'scene-nocamera.png', 'mesh.png', 'mesh-tangent.png', 'material.png', 'texture.png', 'material-slots.png', 'mesh-params.png', 'mesh-ortho.png', 'scene-params.png']) {
     const png = path.join(probeRoot, 'Previews', file)
     assert.ok(fs.existsSync(png), `missing probe preview ${file}`)
     assert.equal(fs.readFileSync(png).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${file} PNG header`)
   }
+  for (const file of ['mesh-params.png', 'mesh-ortho.png']) {
+    assert.equal(fs.readFileSync(path.join(probeRoot, 'Previews', file))[25], 6, `${file} should be RGBA`)
+  }
+  assert.equal(fs.readFileSync(path.join(probeRoot, 'Previews', 'scene-params.png'))[25], 2, 'scene-params.png should be RGB')
   const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
   assert.equal(probeTasks.tasks[0].id, 'T1')
   assert.equal(probeTasks.tasks[0].status, 'done')
@@ -2957,6 +3041,12 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.equal(latestEvidence.verified.checks[0].tests.platform, 'EditMode')
   assert.equal(latestEvidence.verified.checks[0].tests.passed, 15)
   assert.equal(latestEvidence.verified.checks[0].tests.total, 15)
+  assert.equal(probeTasks.tasks[1].id, 'T2')
+  assert.equal(probeTasks.tasks[1].status, 'done')
+  const latestV18Evidence = probeTasks.tasks[1].evidence.at(-1)
+  assert.equal(latestV18Evidence.verified.checks[0].tests.platform, 'EditMode')
+  assert.equal(latestV18Evidence.verified.checks[0].tests.passed, 17)
+  assert.equal(latestV18Evidence.verified.checks[0].tests.total, 17)
   const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
   assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
   assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')

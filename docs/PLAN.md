@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.17 更新）
+# Game Harness 项目方案（V0.7.18 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,6 +23,11 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
+- **V0.7.18 已验证部分（2026-12-23 · 参数化预览）**：
+  - `game_unity_editor` 扩展 `capture_preview`（动作数仍 27）：`camera_position` + `camera_target` 自定义取景（可选 `camera_fov` 1–179、`camera_up` 非零且不平行视线、`camera_orthographic` + `camera_orthographic_size` 正交模式，省略尺寸按包围盒自动适配）；`light_direction / light_color / light_intensity`（0.01–8）与 `ambient_color` 控制预览主光与环境光（场景已有灯光时传 `light_*` 临时禁用原灯并使用预览主光，渲染后恢复原状态）；`transparent_background` 输出透明背景 RGBA PNG 并返回 `preview_transparent`；场景已有相机临时覆盖位姿/镜头参数并恢复，不保存场景。
+  - 自建探针 `examples/probes/mesh-topology-preview` 新增 `Previews/mesh-params.png`（256×256 RGBA 透明，自定义相机/FOV/up/光照/环境光，`job-mxzxd75u-9dcd`）、`mesh-ortho.png`（256×256 RGBA 透明，正交 + 1.2 半高，`job-mxzxdoh0-944f`）、`scene-params.png`（320×180 RGB，场景相机/灯光/环境光/背景覆盖，`job-mxzxdwul-aad7`）；`PreviewTests` 增至 8 项，断言 RGBA 透明通道/不透明几何/场景非空；EditMode `job-mxzxfgjr-d43c` **17/17 通过**（RollBall 7 + 拓扑 2 + 预览 8），T2 done / G0 passed。
+  - 外部 RedRunner 副本更新 0.7.18，复验透明资产预览 `job-mxzxhtr1-e94d`、正交透明预览 `job-mxzxi2yh-6c74`、场景相机/灯光覆盖预览 `job-mxzxic62-dba8`，均 exit=0，PNG 在 `docs/validation/v0718-*.png`，T8 done；未改业务源码/上游场景。
+  - 全量 **63/63** 单测通过（扩展 `capture_preview` payload 正负向、工具 schema、桥关键实现、探针 PNG 与 T2 账本守护）；`npm run check` 通过；11 份桥与 `package.json` 同步 `0.7.18`；未打 release 包。
 - **V0.7.17 已验证部分（2026-12-23 · 网格属性与顶点编辑）**：
   - `game_unity_editor` 新增 `set_mesh_attributes` / `set_mesh_vertices`（编辑器桥 27 动作）：`set_mesh_attributes` 整组写入或清除 `normals / tangents / uvs / colors`（平铺数组、长度匹配顶点数，法线/切线方向单位化并校验，`clear_attributes` 支持 `normal / tangent / uv0 / color` 且不能与同属性写入同用，整批校验后一次保存）；`set_mesh_vertices` 替换顶点（1–65536，平铺 xyz）并可同时按新顶点数重建 `submeshes`（最多 16 项、索引越界 Node 侧直接拒绝），顶点数变化时必须传 `submeshes` 且桥用 `mesh.Clear(false)` 丢弃旧顶点布局并返回 `dropped_attributes`，顶点数不变且省略 `submeshes` 时保留子网格与属性；`get_mesh include_geometry` 新增前 128 个顶点的 `mesh_normals / mesh_tangents / mesh_uvs / mesh_colors` 采样。
   - 自建探针 `examples/probes/mesh-edit` 新增 `AttrMesh.asset` / `VertMesh.asset` 与 `MeshEditTests` 两项：真实 Unity 跑通 UV/RGB 与 RGBA 顶点色/切线/法线写入、切线清除、长度不符拒绝不落盘、顶点 18→19 增删、顶点数不变移动、索引重排与删三角形，EditMode `job-mxzw94w9-961c` **11/11 通过**（RollBall 7 + 网格编辑 4），T2 done / G0 passed。
@@ -66,7 +71,7 @@
   - 桥与场景：`HarnessBridge.cs` 加 `BridgeVersion = "0.7.10"`，Node 侧按 `MIN_BRIDGE_VERSION` 拒绝缺失/过旧桥；`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建显式启用且存在的场景，缺失/空直接失败并输出场景清单，诊断校验清单数量；两份模板与 8 个 BuildGame 副本、7 份桥文件同步。
   - Sculta / APK：原生 sculta 必须 `--version` 报告 `0.4.7`（PATH 不兼容回退 npx，显式不兼容报错）；`script_path` 限 workspace 内 realpath 且 `.sculta` 后缀；同名输出默认拒绝覆盖（`SCULTA_TARGET_EXISTS`），`overwrite: true` 先备份 `.bak-<时间戳>` 并移除本次未生成的旧 PNG/GLB；APK 中央目录/条目数设上限，条目改为 64 KB 分块流式解压并硬截断输出（`uncompSize=0` zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），`libunity.so` 版本检测流式扫描不保留双份大内存。
   - 同步与文档：新增模板桥/构建脚本/示例副本/package 版本同步守护测试；`listJobs` 过滤遗留 `*.spec.json`；README 去掉状态表与历史小节双重记账；`npm run check` 纳入 `lib/ledger.mjs`；`npm test` 55/55 通过（含宿主 Windows 真实环境运行）；V0.7.9 的 4 个旧探针桥已同步为 0.7.10（旧桥拒绝由单测桩覆盖）。
-- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写）；V0.7.14 为 60/60（新增网格资产读取与几何编辑）；V0.7.15 为 61/61（新增网格拓扑编辑与预览截图）；V0.7.16 为 62/62（新增渲染器材质槽读写与预览边界补齐）；V0.7.17 为 63/63（新增网格属性与顶点编辑），`npm run check` 通过。
+- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写）；V0.7.14 为 60/60（新增网格资产读取与几何编辑）；V0.7.15 为 61/61（新增网格拓扑编辑与预览截图）；V0.7.16 为 62/62（新增渲染器材质槽读写与预览边界补齐）；V0.7.17 为 63/63（新增网格属性与顶点编辑）；V0.7.18 仍为 63/63（扩展参数化预览与透明 PNG 断言），`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -331,7 +336,16 @@
 - [x] 探针 `mesh-edit`：新增 `AttrMesh` / `VertMesh` 与 `MeshEditTests` 2 项（属性值与属性丢弃/顶点/索引断言），真实 EditMode **11/11 通过**（`job-mxzw94w9-961c`），T2 done / G0 passed
 - [x] 外部 RedRunner 副本更新 0.7.17，复验 `set_mesh_attributes / set_mesh_vertices / get_mesh include_geometry`，T7 done（6 个核心 job 全 exit=0）
 - [x] 单元测试 63/63 通过（含属性/顶点动作与探针守护）；`npm run check` 通过；11 份桥同步 `0.7.17`；文档同步；未打 release 包
-- [ ] 后续：预览更丰富灯光/相机/背景参数、非可读网格处理、跨调用事务回滚、网格渲染与碰撞体联动验证
+- [ ] 后续：非可读网格处理、跨调用事务回滚、网格渲染与碰撞体联动验证
+
+### V0.7.18 — 参数化预览（已完成）
+
+- [x] `lib/unity.mjs` / `lib/tools.mjs`：扩展 `capture_preview`（动作数仍 27）——`camera_position` + `camera_target` 成对且不能相同；`camera_up` 非零且不平行视线；`camera_fov` 1–179 且不能与正交同用；`camera_orthographic_size` 0.01–10000 需配 `camera_orthographic: true`；`light_direction` 三元非零；`light_color` / `ambient_color` 3/4 个 0–1 数字；`light_intensity` 0.01–8；`transparent_background` 布尔；非预览动作拒绝这些字段；输出支持“透明背景 RGBA”；`MIN_BRIDGE_VERSION` 与 `package.json` 至 `0.7.18`
+- [x] `HarnessBridge.cs`：`BridgeVersion = "0.7.18"`；`PreviewSettings` 解析取景/光照/环境光/透明背景；`ApplyExplicitPreviewCamera` 与 `ApplySceneCameraOverrides` 临时覆盖并恢复场景相机（含 near/far/FOV/正交）；场景已有启用灯光时传 `light_*` 临时禁用并添加预览主光，渲染后恢复；`ambient_color` 临时使用 Flat 环境光后恢复；`RenderCameraToPng` 在透明模式输出 RGBA32 PNG，响应增 `preview_transparent`；11 份桥同步且哈希一致
+- [x] 探针 `mesh-topology-preview`：新增 `Previews/mesh-params.png`、`mesh-ortho.png`（256×256 RGBA 透明）与 `scene-params.png`（320×180 RGB 自定义相机/光照/背景），`PreviewTests` 增至 8 项；真实 EditMode **17/17 通过**（`job-mxzxfgjr-d43c`），T2 done / G0 passed
+- [x] 外部 RedRunner 副本更新 0.7.18，复验透明资产预览、正交透明预览与场景相机/灯光覆盖预览，T8 done（3 个核心 job 全 exit=0，PNG 在 `docs/validation/v0718-*.png`）
+- [x] 单元测试 63/63 通过（含参数化预览 payload/负向/schema/桥实现/探针 PNG/T2 账本守护）；`npm run check` 通过；11 份桥同步 `0.7.18`；文档同步；未打 release 包
+- [ ] 后续：非可读网格处理、跨调用事务回滚、网格渲染与碰撞体联动验证；预览序列帧/视频与环境反射（不在当前范围）
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

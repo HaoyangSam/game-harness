@@ -79,5 +79,62 @@ namespace GameHarness.PreviewLab.Tests
             Assert.IsNotNull(GameObject.Find("LoneCube"), "LoneCube missing from PreviewNoCamera");
             AssertPng(ReadPreview("scene-nocamera.png"), 960, 540, "scene-nocamera");
         }
+
+        [Test]
+        public void ParameterizedAssetPreviewsUseTransparentBackground()
+        {
+            foreach (string fileName in new[] { "mesh-params.png", "mesh-ortho.png" })
+            {
+                byte[] bytes = ReadPreview(fileName);
+                AssertPng(bytes, 256, 256, fileName);
+                Assert.AreEqual(6, bytes[25], fileName + " PNG color type should be RGBA");
+                var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                try
+                {
+                    Assert.IsTrue(texture.LoadImage(bytes), fileName + " should decode as PNG");
+                    float cornerAlpha = texture.GetPixel(0, 0).a;
+                    float maxAlpha = 0f;
+                    for (int y = 0; y < texture.height; y += 16)
+                    {
+                        for (int x = 0; x < texture.width; x += 16)
+                            maxAlpha = Mathf.Max(maxAlpha, texture.GetPixel(x, y).a);
+                    }
+                    Assert.Less(cornerAlpha, 0.02f, fileName + " corner should be transparent");
+                    Assert.Greater(maxAlpha, 0.5f, fileName + " should contain opaque geometry pixels");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(texture);
+                }
+            }
+        }
+
+        [Test]
+        public void ParameterizedScenePreviewContainsRenderedGeometry()
+        {
+            byte[] bytes = ReadPreview("scene-params.png");
+            AssertPng(bytes, 320, 180, "scene-params");
+            Assert.AreEqual(2, bytes[25], "scene-params PNG color type should be RGB");
+            var texture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            try
+            {
+                Assert.IsTrue(texture.LoadImage(bytes), "scene-params should decode as PNG");
+                Color corner = texture.GetPixel(0, 0);
+                float maxDiff = 0f;
+                for (int y = 0; y < texture.height; y += 16)
+                {
+                    for (int x = 0; x < texture.width; x += 16)
+                    {
+                        Color sample = texture.GetPixel(x, y);
+                        maxDiff = Mathf.Max(maxDiff, Mathf.Abs(sample.r - corner.r) + Mathf.Abs(sample.g - corner.g) + Mathf.Abs(sample.b - corner.b));
+                    }
+                }
+                Assert.Greater(maxDiff, 0.1f, "scene-params should contain geometry distinct from the background");
+            }
+            finally
+            {
+                Object.DestroyImmediate(texture);
+            }
+        }
     }
 }
