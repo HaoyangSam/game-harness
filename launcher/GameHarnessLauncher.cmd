@@ -11,6 +11,9 @@ rem ================================================================
 
 set "HERE=%~dp0"
 set "CORE=%~dp0launcher-core.mjs"
+set "SIMULATE_NO_NODE="
+echo %* | findstr /C:"--simulate-no-node" >nul && set "SIMULATE_NO_NODE=1"
+if defined SIMULATE_NO_NODE goto :simulate_node
 
 where node >nul 2>nul
 if errorlevel 1 goto :need_node
@@ -23,6 +26,14 @@ if errorlevel 1 (
 )
 goto :eof
 
+:simulate_node
+echo == Game Harness 启动器（演练：模拟电脑上还没有安装 Node）==
+where node >nul 2>nul
+if errorlevel 1 goto :need_node
+node "%CORE%" bootstrap-node %*
+if errorlevel 1 pause >nul
+goto :eof
+
 :need_node
 echo == Game Harness 启动器 ==
 echo 这台电脑还没有安装 Node.js（装好之后，双击这里就能一步步准备游戏环境）。
@@ -30,8 +41,12 @@ echo.
 echo 我可以从 Node.js 官网下载官方的 %NODE_VERSION% 安装包（约 30MB），
 echo 先核对文件指纹（sha256）没错，再打开安装程序（会弹一次管理员确认）。
 echo.
-choice /c YN /m "现在自动下载并安装吗（Y=自动装，N=打开官网自己装）"
-if errorlevel 2 goto :open_node_page
+if defined SIMULATE_NO_NODE (
+  echo 演练模式：跳过确认，直接下载并校验；校验通过后调用 msiexec 静默安装。
+) else (
+  choice /c YN /m "现在自动下载并安装吗（Y=自动装，N=打开官网自己装）"
+  if errorlevel 2 goto :open_node_page
+)
 set "MSI=%TEMP%\node-%NODE_VERSION%-x64.msi"
 echo 正在下载：%NODE_MSI_URL%
 curl.exe -L --fail --silent --show-error -o "%MSI%" "%NODE_MSI_URL%"

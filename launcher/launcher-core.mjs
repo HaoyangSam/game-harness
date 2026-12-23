@@ -46,6 +46,84 @@ export function verifySha256(file, expected) {
   try { return sha256File(file).toLowerCase() === String(expected).toLowerCase() } catch { return false }
 }
 
+// ---------- 没有 Node 时：下载 → 校验指纹 → 调 msiexec（抽成可注入函数，单测可 mock，不真的装到开发机） ----------
+
+export function nodeBootstrapPlan(manifest, { tempDir = os.tmpdir() } = {}) {
+  const node = manifest && manifest.node ? manifest.node : {}
+  const version = String(node.version || String(node.download_url || '').match(/node-v([\d.]+)-x64\.msi/)?.[1] || 'node')
+  return {
+    version,
+    url: node.download_url || '',
+    sha256: node.sha256 || '',
+    size_bytes: Number(node.size_bytes) || 0,
+    msiPath: path.join(tempDir, `node-${version}-x64.msi`),
+  }
+}
+
+export async function downloadNodeInstaller(plan, { fetchImpl = globalThis.fetch, timeoutMs = 300000 } = {}) {
+  if (!plan || !plan.url) return { ok: false, error: '缺少 Node 下载地址' }
+  if (typeof fetchImpl !== 'function') return { ok: false, error: '当前环境没有可用的下载实现' }
+  fs.mkdirSync(path.dirname(plan.msiPath), { recursive: true })
+  const controller = typeof AbortController === 'function' ? new AbortController() : null
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null
+  try {
+    const response = await fetchImpl(plan.url, controller ? { signal: controller.signal } : {})
+    if (!response || response.ok === false) {
+      return { ok: false, error: `下载失败：HTTP ${response ? response.status : '无响应'}` }
+    }
+    const buf = Buffer.from(await response.arrayBuffer())
+    if (!buf.length) return { ok: false, error: '下载失败：文件是空的' }
+    fs.writeFileSync(plan.msiPath, buf)
+    return { ok: true, bytes: buf.length, file: plan.msiPath }
+  } catch (error) {
+    return { ok: false, error: `下载失败：${error && error.message ? error.message : String(error)}` }
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+export function runNodeInstaller(plan, { spawnSyncImpl = spawnSync, platform = process.platform, dryRun = false } = {}) {
+  if (platform !== 'win32') return { ok: false, stage: 'unsupported_platform', ran_installer: false, error: '自动安装只支持 Windows；请到 nodejs.org 手动安装' }
+  const args = ['/i', plan.msiPath, '/qb', '/norestart']
+  if (dryRun) return { ok: true, stage: 'dry_run', ran_installer: false, dry_run: true, command: 'msiexec', args }
+  const result = spawnSyncImpl('msiexec', args, { stdio: 'inherit', windowsHide: false })
+  if (result && result.error) return { ok: false, stage: 'install_failed', ran_installer: true, command: 'msiexec', args, error: result.error.message }
+  if (!result || result.status !== 0) return { ok: false, stage: 'install_failed', ran_installer: true, command: 'msiexec', args, error: `msiexec 退出码 ${result ? result.status : '未知'}` }
+  return { ok: true, stage: 'installed', ran_installer: true, command: 'msiexec', args }
+}
+
+/** 完整流程：下载到临时目录 → sha256 校验 → msiexec /i <msi> /qb /norestart。任一步失败立刻停，不会运行来历不明的安装包。 */
+export async function bootstrapNode(options = {}) {
+  const { manifest, fetchImpl, spawnSyncImpl, platform = process.platform, dryRun = false, tempDir = os.tmpdir(), timeoutMs = 300000 } = options
+  const plan = nodeBootstrapPlan(manifest, { tempDir })
+  if (!plan.sha256) return { ok: false, stage: 'no_manifest', plan, ran_installer: false, text: '清单里缺少 Node 安装包指纹，已停止（不会下载或运行安装包）。' }
+  const download = await downloadNodeInstaller(plan, { fetchImpl, timeoutMs })
+  if (!download.ok) {
+    return { ok: false, stage: 'download_failed', plan, ran_installer: false, error: download.error, text: `下载 Node 安装包没成功：${download.error}。可以稍后重试，或到 nodejs.org 手动安装。` }
+  }
+  if (!verifySha256(plan.msiPath, plan.sha256)) {
+    try { fs.rmSync(plan.msiPath, { force: true }) } catch { /* ignore */ }
+    return { ok: false, stage: 'hash_failed', plan, ran_installer: false, error: 'sha256 不匹配', text: '文件指纹对不上，已停止安装（没有运行安装包）。请稍后重试，或到 nodejs.org 手动安装。' }
+  }
+  const install = runNodeInstaller(plan, { spawnSyncImpl, platform, dryRun })
+  if (!install.ok) {
+    return { ok: false, stage: install.stage || 'install_failed', plan, ran_installer: install.ran_installer, error: install.error, text: `安装程序没有成功：${install.error || '未知原因'}。可以稍后到 nodejs.org 手动安装。` }
+  }
+  return {
+    ok: true,
+    stage: install.stage,
+    plan,
+    ran_installer: install.ran_installer,
+    dry_run: !!dryRun,
+    bytes: download.bytes,
+    command: install.command,
+    args: install.args,
+    text: dryRun
+      ? `下载与指纹校验通过（${download.bytes} 字节）；演练模式没有真的运行：msiexec ${install.args.join(' ')}`
+      : `Node 安装包已下载并校验通过（${download.bytes} 字节），已用 msiexec 静默安装完成。请关掉这个窗口，重新双击 GameHarnessLauncher.cmd。`,
+  }
+}
+
 // ---------- 客户端配置（AI 工具接入） ----------
 
 export function expandHome(p, home) {
@@ -495,6 +573,7 @@ const HELP = `Game Harness 启动器（v1，Windows）
   node launcher/launcher-core.mjs status [--json] [--home <dir>] [--workspace <dir>]
   node launcher/launcher-core.mjs fix [--workspace <dir>] [--home <dir>]     修复环境（= game-harness doctor --fix）
   node launcher/launcher-core.mjs update [--repo <dir>]                      一键更新（= git pull --ff-only）
+  node launcher/launcher-core.mjs bootstrap-node [--simulate-no-node]        没有 Node 时（或演练）下载→校验→静默安装 Node
   node launcher/launcher-core.mjs help
 
 引导选项：
@@ -531,6 +610,16 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (command === 'update') {
     const res = updateHarness({ repoRoot: typeof flags.repo === 'string' ? path.resolve(flags.repo) : REPO_ROOT })
+    console.log(res.text)
+    return res.ok ? 0 : 1
+  }
+  if (command === 'bootstrap-node') {
+    const manifest = typeof flags.manifest === 'string' ? JSON.parse(fs.readFileSync(path.resolve(flags.manifest), 'utf8')) : loadManifest()
+    const mockFile = typeof flags['mock-download'] === 'string' ? path.resolve(flags['mock-download']) : null
+    const fetchImpl = mockFile
+      ? async () => ({ ok: true, status: 200, arrayBuffer: async () => fs.readFileSync(mockFile) })
+      : globalThis.fetch
+    const res = await bootstrapNode({ manifest, fetchImpl, dryRun: !!flags['dry-run-install'], tempDir: typeof flags['temp-dir'] === 'string' ? path.resolve(flags['temp-dir']) : os.tmpdir() })
     console.log(res.text)
     return res.ok ? 0 : 1
   }
