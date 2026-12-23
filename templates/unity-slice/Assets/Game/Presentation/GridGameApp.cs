@@ -120,7 +120,14 @@ namespace GameHarness.Presentation
             {
                 _run.Wait();
             }
-            Debug.Log($"[GameHarness] smoke-ok seed={_run.Seed} floor={_run.Floor} hp={_run.Hp}/{_run.MaxHp} enemies={_run.Enemies.Count} exit=({_run.Exit.X},{_run.Exit.Y}) content={_content.Id} contentSource={_contentSource}");
+            int enemyHpTotal = 0;
+            var enemyNames = new List<string>();
+            foreach (EnemyState enemy in _run.Enemies)
+            {
+                enemyHpTotal += enemy.MaxHp;
+                enemyNames.Add(enemy.Name);
+            }
+            Debug.Log($"[GameHarness] smoke-ok seed={_run.Seed} floor={_run.Floor} hp={_run.Hp}/{_run.MaxHp} enemies={_run.Enemies.Count} enemyHp={enemyHpTotal} enemyNames={string.Join("|", enemyNames)} exit=({_run.Exit.X},{_run.Exit.Y}) content={_content.Id} contentSource={_contentSource}");
             Application.Quit(0);
         }
 

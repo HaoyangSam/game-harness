@@ -7,6 +7,8 @@ import fs from 'node:fs'
 import { callTool, tools } from '../lib/tools.mjs'
 import { startMcpStdio } from '../lib/mcp.mjs'
 import { formatScultaRecipes } from '../lib/sculta.mjs'
+import { createSnapshot, listSnapshots, restoreSnapshot, formatSnapshotList, formatSnapshotRecord } from '../lib/snapshots.mjs'
+import { recordPlaytest, listPlaytests, addVersion, listVersions, diffVersions, formatPlaytest, formatVersion } from '../lib/playtests.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -18,11 +20,18 @@ function parseArgv(argv) {
     if (token.startsWith('--')) {
       const key = token.slice(2)
       const next = argv[i + 1]
+      let value
       if (next === undefined || next.startsWith('--')) {
-        flags[key] = true
+        value = true
       } else {
-        flags[key] = next
+        value = next
         i += 1
+      }
+      // 同一个 flag 可以重复传（例如 --summary 一次 --summary 二次），重复时收成数组。
+      if (Object.prototype.hasOwnProperty.call(flags, key)) {
+        flags[key] = Array.isArray(flags[key]) ? [...flags[key], value] : [flags[key], value]
+      } else {
+        flags[key] = value
       }
     } else {
       positionals.push(token)
@@ -69,6 +78,15 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness wait <jobId> [--timeout-ms 120000]         等待后台任务结束并输出日志尾部
   game-harness cancel <jobId>                             取消运行中的后台任务并释放启动锁
   game-harness jobs [--limit 20]                          列出最近后台任务
+  game-harness snapshot create [--reason <原因>] [--summary <说明>] [--workspace <dir>]  给当前项目存一份快照（存档）
+  game-harness snapshot list [--workspace <dir>]          列出所有快照
+  game-harness snapshot latest [--workspace <dir>]        查看最新快照
+  game-harness snapshot restore <seq> [--workspace <dir>] 回退到第 seq 版快照（回退前自动保存当前状态）
+  game-harness playtest add --fun <1-5> [--minutes <分钟>] [--build-label <标签>] [--stuck <...>] [--bored <...>] [--wish <...>] [--note <...>]  记一条结构化试玩（4 问）
+  game-harness playtest list [--workspace <dir>]          列出所有试玩记录
+  game-harness version add --title <标题> --summary <人话1> [--summary <人话2>] [--summary <人话3>]  写一条版本摘要（1–3 条，自动存快照）
+  game-harness version list [--workspace <dir>]           列出所有版本摘要
+  game-harness version show [seq] [--workspace <dir>]     查看某版（默认最新）与上一版的 diff
   game-harness mcp [--workspace <dir>]                    启动 MCP stdio 服务器（给任意 MCP 客户端）
   game-harness tools                                      列出全部工具名
   game-harness --version
@@ -80,7 +98,7 @@ export async function runCli(argv = process.argv.slice(2)) {
   const workspace = typeof flags.workspace === 'string' ? flags.workspace : process.cwd()
   const ctx = { defaultWorkspace: workspace }
 
-  if (flags.version || command === 'version') {
+  if (flags.version || (command === 'version' && !positionals[1])) {
     console.log(`game-harness ${PACKAGE_VERSION}`)
     return
   }
@@ -267,6 +285,89 @@ export async function runCli(argv = process.argv.slice(2)) {
       if (!id) throw Object.assign(new Error('用法：game-harness cancel <jobId>'), { code: 'INVALID_INPUT' })
       console.log(await callTool('game_job_cancel', { workspace, id }, ctx))
       return
+    }
+    if (command === 'snapshot') {
+      const action = positionals[1]
+      if (action === 'create') {
+        const record = createSnapshot(workspace, {
+          reason: typeof flags.reason === 'string' ? flags.reason : 'cli',
+          summary: typeof flags.summary === 'string' ? flags.summary : '',
+        })
+        console.log(formatSnapshotRecord(record))
+        return
+      }
+      if (action === 'list') {
+        console.log(formatSnapshotList(listSnapshots(workspace)))
+        return
+      }
+      if (action === 'latest') {
+        const list = listSnapshots(workspace)
+        console.log(list.length ? formatSnapshotRecord(list[list.length - 1]) : '还没有快照。')
+        return
+      }
+      if (action === 'restore') {
+        const seq = Number(positionals[2])
+        if (!Number.isInteger(seq) || seq < 1) {
+          throw Object.assign(new Error('用法：game-harness snapshot restore <seq> [--workspace <dir>]'), { code: 'INVALID_INPUT' })
+        }
+        const result = restoreSnapshot(workspace, seq)
+        console.log(`已回退到第 ${result.restored.seq} 版快照（${result.restored.file_count} 个文件，摘要 ${result.digest.slice(0, 12)}… 校验一致）。\n回退前的状态已自动存为第 ${result.before.seq} 版。`)
+        return
+      }
+      throw Object.assign(new Error('用法：game-harness snapshot create|list|latest|restore <seq> [--workspace <dir>]'), { code: 'INVALID_INPUT' })
+    }
+    if (command === 'playtest') {
+      const action = positionals[1]
+      if (action === 'add') {
+        const payload = { workspace }
+        if (flags.fun !== undefined) payload.fun = Number(flags.fun)
+        if (flags.minutes !== undefined && flags.minutes !== true) payload.minutes = Number(flags.minutes)
+        if (typeof flags['build-label'] === 'string') payload.build_label = flags['build-label']
+        if (typeof flags.stuck === 'string') payload.stuck = flags.stuck
+        if (typeof flags.bored === 'string') payload.bored = flags.bored
+        if (typeof flags.wish === 'string') payload.wish = flags.wish
+        if (typeof flags.note === 'string') payload.note = flags.note
+        if (typeof flags.seq === 'string') payload.seq = Number(flags.seq)
+        const record = recordPlaytest(workspace, payload)
+        console.log(`已记录试玩 ${record.id}（第 ${record.seq} 版 · 好玩 ${record.fun}/5）\n${formatPlaytest(record)}`)
+        return
+      }
+      if (action === 'list') {
+        const list = listPlaytests(workspace)
+        console.log(list.length ? list.map(formatPlaytest).join('\n') : '还没有试玩记录。')
+        return
+      }
+      throw Object.assign(new Error('用法：game-harness playtest add --fun <1-5> ... | game-harness playtest list'), { code: 'INVALID_INPUT' })
+    }
+    if (command === 'version') {
+      const action = positionals[1]
+      if (action === 'add') {
+        const rawSummary = flags.summary === undefined ? [] : (Array.isArray(flags.summary) ? flags.summary : [flags.summary])
+        const version = await addVersion(workspace, {
+          title: typeof flags.title === 'string' ? flags.title : '',
+          summary: rawSummary,
+          playtest_id: typeof flags.playtest === 'string' ? flags.playtest : undefined,
+          snapshot_id: typeof flags.snapshot === 'string' ? Number(flags.snapshot) : undefined,
+        })
+        const diff = diffVersions(workspace, version.seq)
+        console.log(`已记录第 ${version.seq} 版「${version.title}」· ${version.auto_snapshot ? `已自动存为第 ${version.snapshot_id} 版快照` : `关联快照 ${version.snapshot_id}`}`)
+        for (const line of version.summary) console.log(`  · ${line}`)
+        if (diff) console.log(`\n与上一版对比：\n${diff.text}`)
+        return
+      }
+      if (action === 'list') {
+        const versions = listVersions(workspace)
+        console.log(versions.length ? versions.map(formatVersion).join('\n') : '还没有版本记录。')
+        return
+      }
+      if (action === 'show') {
+        const seq = positionals[2] === undefined ? null : Number(positionals[2])
+        if (seq !== null && (!Number.isInteger(seq) || seq < 1)) throw Object.assign(new Error('用法：game-harness version show [seq]'), { code: 'INVALID_INPUT' })
+        const diff = diffVersions(workspace, seq)
+        console.log(diff ? diff.text : '还没有版本记录。')
+        return
+      }
+      throw Object.assign(new Error('用法：game-harness version add --title <标题> --summary <人话>... | version list | version show [seq]'), { code: 'INVALID_INPUT' })
     }
     if (command === 'jobs') {
       const limit = typeof flags.limit === 'string' ? Number(flags.limit) : 20
