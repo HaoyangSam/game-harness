@@ -2396,7 +2396,179 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.13/)
+  assert.match(skill.content, /版本低于 0\.7\.14/)
+})
+
+test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
+  const base = { mesh_path: 'Assets/Game/MeshLab/ProbeMesh.asset' }
+  const get = buildRequestPayload('get_mesh', { ...base, include_geometry: true })
+  assert.equal(get.action, 'get_mesh')
+  assert.equal(get.mesh_path, base.mesh_path)
+  assert.equal(get.include_geometry, true)
+  assert.equal('translate' in get, false)
+  assert.equal('scale' in get, false)
+  assert.equal('flip_winding' in get, false)
+  assert.equal('recalculate_normals' in get, false)
+  assert.equal('recalculate_tangents' in get, false)
+
+  const plainGet = buildRequestPayload('get_mesh', base)
+  assert.equal('include_geometry' in plainGet, false)
+  assert.equal(buildRequestPayload('get_mesh', { mesh_path: 'Assets\\Game\\MeshLab\\ProbeMesh.asset' }).mesh_path, base.mesh_path)
+
+  const set = buildRequestPayload('set_mesh', {
+    ...base,
+    translate: [0, 0.5, 0],
+    scale: [2, 1, 0.5],
+    flip_winding: true,
+    recalculate_normals: true,
+    recalculate_tangents: true,
+  })
+  assert.equal(set.action, 'set_mesh')
+  assert.deepEqual(set.translate, [0, 0.5, 0])
+  assert.deepEqual(set.scale, [2, 1, 0.5])
+  assert.equal(set.flip_winding, true)
+  assert.equal(set.recalculate_normals, true)
+  assert.equal(set.recalculate_tangents, true)
+  assert.equal('include_geometry' in set, false)
+  const translateOnly = buildRequestPayload('set_mesh', { ...base, translate: [1, 0, 0] })
+  assert.equal('scale' in translateOnly, false, 'generic copyArray must not leak default scale')
+  assert.equal('flip_winding' in translateOnly, false)
+  const flipOnly = buildRequestPayload('set_mesh', { ...base, flip_winding: true })
+  assert.equal(flipOnly.flip_winding, true)
+
+  assert.throws(() => buildRequestPayload('get_mesh', {}), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { mesh_path: 'Assets/Game/MeshLab/ProbeMesh' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { mesh_path: 'Assets/Game/MeshLab/ProbeMesh.obj' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { mesh_path: 'Assets/../ProbeMesh.asset' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { mesh_path: 'ProbeMesh.asset' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, include_geometry: 'yes' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, translate: [1, 0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, scale: [1, 1, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, flip_winding: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, recalculate_normals: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, recalculate_tangents: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, component_type: 'MeshRenderer' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, properties: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { ...base, keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', {}), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', base), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, translate: [0, 0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, scale: [1, 1, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, scale: [1, 1, 1], translate: [0, 0, 0], flip_winding: false }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, scale: [1, 0, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, scale: [1, -1, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, scale: [1, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, scale: [1, 1, '2'] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, scale: [1, 1, 1e40] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, translate: [0, Number.NaN, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, translate: [0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, flip_winding: 'true' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, recalculate_normals: 1 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, recalculate_tangents: 0 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, translate: [0, 1, 0], include_geometry: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, translate: [0, 1, 0], component_index: 0 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { ...base, translate: [0, 1, 0], keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_hierarchy', { include_geometry: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_material', { material_path: 'Assets/A.mat', flip_winding: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_object', { scene_path: 'Assets/A.unity', recalculate_normals: true }), err => err.code === 'INVALID_INPUT')
+
+  const formatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-mesh', exit_code: 0 },
+    response: {
+      action: 'get_mesh',
+      message: '已读取网格信息。',
+      asset_path: base.mesh_path,
+      vertex_count: 18,
+      triangle_count: 8,
+      bounds_size: [4, 1, 0.5],
+      bounds_center: [0, 1, 0],
+      mesh_attributes: ['normal', 'uv0'],
+      mesh_readable: true,
+      submesh_count: 1,
+      geometry_truncated: false,
+      mesh_submeshes: [
+        { index: 0, topology: 'triangles', index_count: 24, triangle_count: 8, bounds_center: [0, 1, 0], bounds_size: [4, 1, 0.5] },
+      ],
+      mesh_vertices: [-2, 0.5, -0.25, 2, 0.5, -0.25, 2, 0.5, 0.25],
+      mesh_triangles: [0, 1, 2, 0, 2, 3, 4, 5, 6],
+    },
+  })
+  assert.match(formatted, /编辑器动作完成：get_mesh · job job-test-mesh \(exit=0\)/)
+  assert.match(formatted, /已读取网格信息。/)
+  assert.match(formatted, /网格：18 顶点 \/ 8 三角形 · 包围盒 4\.00×1\.00×0\.50/)
+  assert.match(formatted, /包围盒中心：0, 1, 0/)
+  assert.match(formatted, /网格属性：normal, uv0/)
+  assert.match(formatted, /子网格数量：1/)
+  assert.match(formatted, /- \[0\] triangles · 24 索引 \/ 8 三角形 · 包围盒 4×1×0\.5/)
+  assert.match(formatted, /顶点数据（3）：-2,0\.5,-0\.25 \| 2,0\.5,-0\.25 \| 2,0\.5,0\.25/)
+  assert.match(formatted, /三角形数据（3）：\[0,1,2\] \[0,2,3\] \[4,5,6\]/)
+  assert.match(formatted, /资源：Assets\/Game\/MeshLab\/ProbeMesh\.asset/)
+  assert.doesNotMatch(formatted, /几何采样已截断/)
+
+  const truncated = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-mesh-2', exit_code: 0 },
+    response: {
+      action: 'get_mesh',
+      asset_path: base.mesh_path,
+      vertex_count: 200,
+      triangle_count: 100,
+      bounds_size: [1, 1, 1],
+      bounds_center: [0, 0, 0],
+      mesh_attributes: [],
+      mesh_readable: false,
+      submesh_count: 1,
+      geometry_truncated: true,
+      mesh_submeshes: [{ index: 0, topology: 'triangles', index_count: 300, triangle_count: 100, bounds_center: [0, 0, 0], bounds_size: [1, 1, 1] }],
+      mesh_vertices: [0, 0, 0],
+      mesh_triangles: [],
+    },
+  })
+  assert.match(truncated, /网格属性：（无） · 不可读/)
+  assert.match(truncated, /几何采样已截断：仅返回前 128 顶点与前 128 三角形/)
+  assert.match(truncated, /顶点数据（1）：0,0,0/)
+  assert.doesNotMatch(truncated, /三角形数据/)
+
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  for (const action of ['get_mesh', 'set_mesh']) {
+    assert.ok(editorTool.parameters.properties.action.enum.includes(action))
+  }
+  assert.equal(editorTool.parameters.properties.translate.type, 'array')
+  assert.equal(editorTool.parameters.properties.translate.minItems, 3)
+  assert.equal(editorTool.parameters.properties.translate.maxItems, 3)
+  for (const field of ['flip_winding', 'recalculate_normals', 'recalculate_tangents', 'include_geometry']) {
+    assert.equal(editorTool.parameters.properties[field].type, 'boolean', field)
+  }
+  assert.match(skill.content, /get_mesh/)
+  assert.match(skill.content, /set_mesh/)
+  assert.match(skill.content, /版本低于 0\.7\.14/)
+
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    for (const action of ['get_mesh', 'set_mesh']) {
+      assert.match(bridge, new RegExp(`case "${action}"`))
+    }
+    for (const fragment of ['LoadMeshAsset(', 'FillMeshResponse(', 'GetMesh(', 'SetMesh(', 'BridgeMeshSubmeshInfo', 'MaxMeshGeometryVertices', 'MaxMeshGeometryTriangles', 'mesh.SetVertices(', 'mesh.SetTriangles(', 'mesh.RecalculateTangents(', 'mesh.SetTangents(']) {
+      assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
+    }
+  }
+  const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
+  const probeTest = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'MeshLab', 'Tests', 'Editor', 'MeshEditTests.cs'), 'utf8')
+  assert.match(probeTest, /mesh\.subMeshCount/)
+  assert.match(probeTest, /MeshTopology\.Triangles/)
+  assert.match(probeTest, /AssertVectorApproximately\(new Vector3\(1f, 2f, 2f\)/)
+  assert.match(probeTest, /flipped first triangle a/)
+  assert.match(probeTest, /tangent sign at /)
+  const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  assert.equal(probeTasks.tasks[0].id, 'T1')
+  assert.equal(probeTasks.tasks[0].status, 'done')
+  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.platform, 'EditMode')
+  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.passed, 9)
+  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.total, 9)
 })
 
 test('grid-content schema and validator accept the shipped template content and reject cross-field errors', () => {
@@ -2631,7 +2803,7 @@ test('template bridges, build scripts, content runtime and package version stay 
     .map(entry => String(entry).replace(/\\/g, '/'))
     .filter(entry => !entry.startsWith('node_modules/') && !entry.startsWith('.git/'))
   const bridges = all.filter(entry => entry.endsWith('/HarnessBridge.cs'))
-  assert.ok(bridges.length >= 7, `expected templates and probes bridges, got ${bridges.length}`)
+  assert.ok(bridges.length >= 10, `expected templates and probes bridges, got ${bridges.length}`)
   const referenceBridge = fs.readFileSync(path.join(root, bridges[0]), 'utf8')
   assert.match(referenceBridge, new RegExp(`public const string BridgeVersion = "${MIN_BRIDGE_VERSION.replace(/\./g, '\\.')}";`))
   assert.match(referenceBridge, /primitive and mesh_path are mutually exclusive/)

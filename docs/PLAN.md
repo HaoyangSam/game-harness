@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.13 更新）
+# Game Harness 项目方案（V0.7.14 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,6 +23,11 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
+- **V0.7.14 已验证部分（2026-12-23 · 网格资产读取与几何编辑）**：
+  - `game_unity_editor` 新增 `get_mesh` / `set_mesh`（编辑器桥 22 动作）：`get_mesh` 按 `mesh_path` 读取顶点/三角形/子网格/包围盒/属性摘要，`include_geometry: true` 返回前 128 顶点与前 128 三角形索引并标 `geometry_truncated`；`set_mesh` 支持 `translate`、`scale`（三分量 >0，先缩放后平移）、`flip_winding`（仅 triangles 且 baseVertex=0）、`recalculate_normals`、`recalculate_tangents`（需 UV0 与法线/同时重算法线；非均匀缩放且已有切线时必须同时重算）；整批预校验后一次保存，失败不落盘，不改拓扑/UV/顶点色。
+  - 新探针 `examples/probes/mesh-edit`（RollBall 同源自建，无第三方素材）：`create_procedural_mesh` 生成 `ProbeMesh.asset`（ramp 18/8，`job-mxzjlqf3-1747`）与 `ProbeMeshFlip.asset`（column 40/16，`job-mxzjmay7-7b99`）；`get_mesh` 几何读取 `job-mxzjmm9d-d66b`；`ProbeMesh` 缩放/平移 `job-mxzjmxom-ddd2` 后读回 `job-mxzjq1kv-f31e` 首顶点 `-2,0.5,-0.25`、包围盒 4×1×0.5；`ProbeMeshFlip` 翻转绕序并重算法线/切线 `job-mxzjngsz-cbc7`，读回 `job-mxzjo462-f019` 首三角形 `[0,1,2]`→`[0,2,1]`；非均匀缩放缺 `recalculate_tangents` 被拒 `job-mxzjns9n-0eb3` 且网格未变，补重算后 `job-mxzjobw8-342e` 包围盒 1×2×2；缺失资产 `job-mxzjomr8-2770` 被拒。
+  - EditMode：首轮 `job-mxzjpdso-0249` 因测试误写 `Mesh.submeshCount`（应为 `subMeshCount`）编译失败；修正后 `job-mxzjppdx-1d35` **9/9 通过**、`result=Passed`、`platform=EditMode`（RollBall 原有 7 项 + `MeshEditTests` 2 项），并回填 T1 done / G0 passed；G1–G5 pending。
+  - 全量 **60/60** 单测通过（新增网格动作 payload/负向输入/截断输出格式化、工具 schema、桥关键实现、探针测试与账本守护、10 份桥同步守护）；`npm run check` 通过；模板与全部探针桥（10 份）、`package.json` 同步 `0.7.14`；未打 release 包。
 - **V0.7.13 已验证部分（2026-12-23 · 材质属性读写）**：
   - `game_unity_editor` 新增 `get_material` / `set_material`（编辑器桥 20 动作）：按 `material_path` 读取 shader、keywords 与属性（`float / range / int / color / vector / texture`，贴图带 scale/offset；`get_material` 最多 256 项并标截断）；`set_material` 按 `properties` 写入并/或替换 `keywords`（`[]` 清空，省略不改），单次最多 64 项属性、先整批校验后保存一次，失败不落盘。
   - 真实 Unity 暴露并修正 API 细节：ShaderLab 旧式 `Int` 实际以 float 存储、`ShaderUtil` 报 `Float`；真正整数须声明 `Integer`，桥用 `Material.GetInteger/SetInteger` 读写（`GetInt/SetInt` 读不到 `Integer` 槽位）。
@@ -45,7 +50,7 @@
   - 桥与场景：`HarnessBridge.cs` 加 `BridgeVersion = "0.7.10"`，Node 侧按 `MIN_BRIDGE_VERSION` 拒绝缺失/过旧桥；`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建显式启用且存在的场景，缺失/空直接失败并输出场景清单，诊断校验清单数量；两份模板与 8 个 BuildGame 副本、7 份桥文件同步。
   - Sculta / APK：原生 sculta 必须 `--version` 报告 `0.4.7`（PATH 不兼容回退 npx，显式不兼容报错）；`script_path` 限 workspace 内 realpath 且 `.sculta` 后缀；同名输出默认拒绝覆盖（`SCULTA_TARGET_EXISTS`），`overwrite: true` 先备份 `.bak-<时间戳>` 并移除本次未生成的旧 PNG/GLB；APK 中央目录/条目数设上限，条目改为 64 KB 分块流式解压并硬截断输出（`uncompSize=0` zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），`libunity.so` 版本检测流式扫描不保留双份大内存。
   - 同步与文档：新增模板桥/构建脚本/示例副本/package 版本同步守护测试；`listJobs` 过滤遗留 `*.spec.json`；README 去掉状态表与历史小节双重记账；`npm run check` 纳入 `lib/ledger.mjs`；`npm test` 55/55 通过（含宿主 Windows 真实环境运行）；V0.7.9 的 4 个旧探针桥已同步为 0.7.10（旧桥拒绝由单测桩覆盖）。
-- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写），`npm run check` 通过。
+- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写）；V0.7.14 为 60/60（新增网格资产读取与几何编辑），`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -226,7 +231,7 @@
 - [x] 负向验证：循环挂父 `job-mxyv7sj2-6786`、缺失删除目标 `job-mxyv80oc-3dd3`、缺失预制体 `job-mxyvajhh-2227`、重复实例路径 `job-mxyvarf1-6508` 均被拒绝且未写入多余对象；最终 `get_hierarchy` job `job-mxyvg205-04e7` 读回 8 个对象（含 2 个 Connected 预制体实例）
 - [x] `SceneEditTests` 独立 EditMode 程序集断言层级、局部/世界变换、激活、删除、预制体实例链接、材质与 `BoxCollider`；`unity_editmode_tests` job `job-mxyvd9gq-959b` **8/8 通过**（7 RollBall + 1 SceneEdit）；`inspect` 错误 0/提醒 0；`set_build_scenes` job `job-mxyvbfaf-c32d` 将 `EditLab.unity` 设为唯一构建场景；`unity_build_windows` job `job-mxyvdkzc-8149` passed/exit=0（约 27.8 秒）；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0（`rollball-smoke-ok moved=4.19 collected=1`）
 - [x] Node 50/50 通过；更新 README、PLAN、WORKFLOW、CROSS_PROJECT_VALIDATION、OPEN_SOURCE_REFERENCES、探针 README；版本号 0.7.8（未打 release 包）
-- [ ] 后续（未开始）：~~组件/材质/网格属性修改与批量编辑事务~~（V0.7.9 已实现组件增删与简单顶层字段读写、`add_objects` 的 `prefab_path` 批量实例化；材质/网格字段直接编辑、数组/嵌套结构、预制体资产内部编辑与跨调用事务仍未做）、更多外部工程或完整游戏验证、贴图/有机美术路线、V0.4 软件化/MCP 配置生成/发布
+- [ ] 后续（未开始）：~~组件/材质/网格属性修改与批量编辑事务~~（V0.7.9 已实现组件增删与简单顶层字段读写、`add_objects` 的 `prefab_path` 批量实例化；材质属性与网格几何编辑已分别由 V0.7.13 / V0.7.14 完成；数组/嵌套结构、预制体资产内部编辑与跨调用事务仍未做）、更多外部工程或完整游戏验证、贴图/有机美术路线、V0.4 软件化/MCP 配置生成/发布
 
 ### V0.7.9 — 组件字段配置、批量预制体与旧桥检测（已完成）
 
@@ -239,7 +244,7 @@
 - [x] 负向：移除 Transform `job-mxyy2ay2-462e`、错误类型写 `m_Mass` `job-mxyy2jbl-0016`、未知组件 `job-mxyy2qui-4241`、添加 Transform `job-mxyy2ys7-cfb3` 均失败且未保存；最终 Rigidbody 读回 `job-mxyy4tmw-22df` 仍为 2.5/false/true；旧 `scene-edit` 工程调用新动作被 `BRIDGE_OUTDATED` 在启动 Unity 前拒绝（V0.7.10 已把各探针桥同步到 0.7.10，旧桥拒绝改由单测桩覆盖）
 - [x] 最终 `get_hierarchy` job `job-mxyy5201-e883` 读回 9 对象；`inspect` 错误 0/提醒 0（场景 2、预制体 1、材质 2、脚本 10、asmdef 7、构建场景 1/1）；`set_build_scenes` job `job-mxyy3bol-8316`；`unity_editmode_tests` job `job-mxyy3mnq-d058` **8/8 通过**（7 RollBall + 1 ComponentEdit）；`unity_build_windows` job `job-mxyy3x79-9423` passed/exit=0（约 27 秒）；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0，日志 `component-edit-smoke.log` 记录 `rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`
 - [x] Node 51/51 通过；更新 README、PLAN、WORKFLOW、CROSS_PROJECT_VALIDATION、OPEN_SOURCE_REFERENCES、探针 README；版本号 0.7.9（未打 release 包）
-- [ ] 后续（未开始）：在真实第三方 MIT Unity 工程副本复验 V0.7.7–V0.7.9 新编辑动作；材质/网格字段直接编辑、数组/嵌套结构与预制体资产编辑；V0.4 软件化/MCP 配置生成/npm 发布
+- [ ] 后续（未开始）：在真实第三方 MIT Unity 工程副本复验 V0.7.7–V0.7.9 新编辑动作；数组/嵌套结构与预制体资产编辑（材质与网格基础编辑已分别由 V0.7.13 / V0.7.14 完成）；V0.4 软件化/MCP 配置生成/npm 发布
 
 ### V0.7.10 — 审查清单收口：证据链、内容/桥/构建边界与 Sculta/APK 加固（已完成）
 
@@ -277,7 +282,15 @@
 - [x] `HarnessBridge.cs`：基于 `ShaderUtil` 枚举 shader 属性，读取/写入材质并输出 `shader / keywords / material_properties`；`Integer` 属性用 `GetInteger/SetInteger`；整批预校验后保存一次，类型不符、未知属性、缺失贴图、重复属性拒绝且不落盘；`get_material` 上限 256 项并标 `properties_truncated`
 - [x] 新探针 `examples/probes/material-edit`：原创最小 shader（Color/Range/Float/Vector/Integer/2D/Toggle 关键字）、自生成 4×4 棋盘贴图、两份材质与 `MaterialEditTests`；真实 Unity 跑通全部正/负路径与清空路径，EditMode **9/9 通过**（首轮 8/9 为测试误用 `GetInt`），T1 done / G0 passed
 - [x] 单元测试 59/59 通过（含材质参数校验、输出格式、探针源码与账本守护、模板/9 份探针桥同步守卫）；`npm run check` 通过；文档同步；桥与包版本 `0.7.13`（未打 release 包）
-- [ ] 后续：材质数组/纹理数组、预制体内嵌材质覆写、网格字段直接编辑、跨调用事务回滚、测试过滤/覆盖率、外部工程复验材质新动作
+- [ ] 后续：材质数组/纹理数组、预制体内嵌材质覆写、跨调用事务回滚、测试过滤/覆盖率、外部工程复验材质新动作（网格字段直接编辑已由 V0.7.14 完成）
+
+### V0.7.14 — 网格资产读取与几何编辑（已完成）
+
+- [x] `lib/unity.mjs` / `lib/tools.mjs`：`game_unity_editor` 新增 `get_mesh` / `set_mesh`（22 动作）；`mesh_path` 必须为 `Assets/` 下 `.asset` 且无 `..`；`get_mesh` 支持 `include_geometry`；`set_mesh` 支持 `translate` / `scale`（有限 float32 且 >0）/ `flip_winding` / `recalculate_normals` / `recalculate_tangents`，校验至少一项有效修改并拒绝组件/材质字段与 `include_geometry`；非网格动作拒绝网格专属字段
+- [x] `HarnessBridge.cs`：`BridgeVersion = "0.7.14"`；`GetMesh` / `SetMesh` 读取摘要与（可读时）前 128 顶点/三角形；`set_mesh` 整批校验并预生成数组后一次保存：先 scale 后 translate，已有法线逆缩放并归一化，翻转绕序交换每个三角形后两索引并翻转法线/切线 w，重算法线/切线，非均匀缩放且已有切线但未重算切线时拒绝，缺失/不可读资产拒绝
+- [x] 新探针 `examples/probes/mesh-edit`：RollBall 同源夹具 + `ProbeMesh` / `ProbeMeshFlip` + `MeshEditTests` 2 项；真实 Unity 跑通摘要/几何读取、缩放平移、绕序反转、切线重算、非均匀缩放边界与缺失资产拒绝，EditMode **9/9 通过**（`job-mxzjppdx-1d35`；首轮 `job-mxzjpdso-0249` 为 `submeshCount` 拼写错误），T1 done / G0 passed
+- [x] 单元测试 60/60 通过（含网格 payload/负向/截断格式化、工具 schema、桥关键实现、探针测试与账本守护、模板/10 份桥同步守卫）；`npm run check` 通过；文档同步；桥与包版本 `0.7.14`（未打 release 包）
+- [ ] 后续：拓扑/子网格编辑、逐顶点/UV/顶点色编辑、非可读网格处理、跨调用事务回滚、网格渲染画面与碰撞体联动验证、外部工程复验网格新动作
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

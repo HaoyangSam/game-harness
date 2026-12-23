@@ -1,0 +1,67 @@
+{
+  "next_task": 2,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "验证网格资产读取与几何编辑（get_mesh / set_mesh）",
+      "description": "在独立 mesh-edit 探针里用真实 Unity 验证 Mesh 资产读取、顶点缩放/平移、绕序反转、法线/切线重算与负向拒绝。",
+      "acceptance": "EditMode 测试覆盖并通过网格读取与几何编辑（MeshEditTests 断言最终网格包围盒、顶点、绕序与切线，XML 平台为 EditMode）",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzjppdx-1d35 passed；EditMode 9/9 通过",
+          "at": "2026-12-23T03:01:42.458Z",
+          "verified": {
+            "text": "job-mxzjppdx-1d35 passed；EditMode 9/9 通过",
+            "job_ids": [
+              "job-mxzjppdx-1d35"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzjppdx-1d35",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T03:00:55.368Z",
+                "finished_at": "2026-12-23T03:01:05.944Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-edit\\.game-harness\\jobs\\job-mxzjppdx-1d35.log",
+                "tests": {
+                  "total": 9,
+                  "passed": 9,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-edit\\.game-harness\\test-results\\editmode-job-mxzjppdx-1d35.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "9/9 通过"
+                },
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "EditMode 9/9"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T03:01:42.461Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T02:57:49.904Z",
+      "updated_at": "2026-12-23T03:01:42.461Z"
+    }
+  ]
+}

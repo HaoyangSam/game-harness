@@ -8,6 +8,7 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace GameHarness.Bridge
@@ -51,6 +52,11 @@ namespace GameHarness.Bridge
         public bool has_component_index;
         public BridgePropertySpec[] properties;
         public string[] keywords;
+        public float[] translate;
+        public bool flip_winding;
+        public bool recalculate_normals;
+        public bool recalculate_tangents;
+        public bool include_geometry;
     }
 
     [Serializable]
@@ -87,6 +93,17 @@ namespace GameHarness.Bridge
         public bool editable;
         public float[] scale;
         public float[] offset;
+    }
+
+    [Serializable]
+    public class BridgeMeshSubmeshInfo
+    {
+        public int index;
+        public string topology;
+        public int index_count;
+        public int triangle_count;
+        public float[] bounds_center;
+        public float[] bounds_size;
     }
 
     [Serializable]
@@ -155,6 +172,14 @@ namespace GameHarness.Bridge
         public string shader;
         public string[] keywords;
         public BridgeMaterialPropertyInfo[] material_properties;
+        public int submesh_count;
+        public float[] bounds_center;
+        public string[] mesh_attributes;
+        public bool mesh_readable;
+        public bool geometry_truncated;
+        public float[] mesh_vertices;
+        public int[] mesh_triangles;
+        public BridgeMeshSubmeshInfo[] mesh_submeshes;
 
         public BridgeResponse()
         {
@@ -180,6 +205,11 @@ namespace GameHarness.Bridge
             shader = "";
             keywords = new string[0];
             material_properties = new BridgeMaterialPropertyInfo[0];
+            bounds_center = new float[0];
+            mesh_attributes = new string[0];
+            mesh_vertices = new float[0];
+            mesh_triangles = new int[0];
+            mesh_submeshes = new BridgeMeshSubmeshInfo[0];
         }
     }
 
@@ -189,9 +219,11 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.13";
+        public const string BridgeVersion = "0.7.14";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
+        private const int MaxMeshGeometryVertices = 128;
+        private const int MaxMeshGeometryTriangles = 128;
 
         public static void Run()
         {
@@ -250,6 +282,8 @@ namespace GameHarness.Bridge
                 case "create_material": CreateMaterial(request, response); break;
                 case "get_material": GetMaterial(request, response); break;
                 case "set_material": SetMaterial(request, response); break;
+                case "get_mesh": GetMesh(request, response); break;
+                case "set_mesh": SetMesh(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
                 case "set_build_scenes": SetBuildScenes(request, response); break;
@@ -1420,6 +1454,267 @@ namespace GameHarness.Bridge
             AssetDatabase.Refresh();
             FillMaterialResponse(material, NormalizeAssetPath(request.material_path), response);
             response.message = "已更新材质属性。";
+        }
+
+        private static Mesh LoadMeshAsset(BridgeRequest request)
+        {
+            string raw = (request.mesh_path ?? "").Trim();
+            if (string.IsNullOrEmpty(raw)) throw new Exception("mesh_path is required");
+            string meshPath = NormalizeAssetPath(raw);
+            if (!meshPath.EndsWith(".asset", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("mesh_path must end with .asset");
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (mesh == null) throw new Exception("mesh not found: " + meshPath);
+            return mesh;
+        }
+
+        private static string MeshTopologyLabel(MeshTopology topology)
+        {
+            switch (topology)
+            {
+                case MeshTopology.Triangles: return "triangles";
+                case MeshTopology.Quads: return "quads";
+                case MeshTopology.Lines: return "lines";
+                case MeshTopology.LineStrip: return "line_strip";
+                case MeshTopology.Points: return "points";
+                default: return topology.ToString().ToLowerInvariant();
+            }
+        }
+
+        private static string[] MeshAttributeLabels(Mesh mesh)
+        {
+            var labels = new List<string>();
+            if (mesh.HasVertexAttribute(VertexAttribute.Normal)) labels.Add("normal");
+            if (mesh.HasVertexAttribute(VertexAttribute.Tangent)) labels.Add("tangent");
+            if (mesh.HasVertexAttribute(VertexAttribute.TexCoord0)) labels.Add("uv0");
+            if (mesh.HasVertexAttribute(VertexAttribute.Color)) labels.Add("color");
+            return labels.ToArray();
+        }
+
+        private static void FillMeshResponse(Mesh mesh, string meshPath, bool includeGeometry, BridgeResponse response)
+        {
+            response.asset_path = meshPath;
+            response.vertex_count = mesh.vertexCount;
+            response.submesh_count = mesh.subMeshCount;
+            Vector3 size = mesh.bounds.size;
+            Vector3 center = mesh.bounds.center;
+            response.bounds_size = new float[] { size.x, size.y, size.z };
+            response.bounds_center = new float[] { center.x, center.y, center.z };
+            response.mesh_readable = mesh.isReadable;
+            response.mesh_attributes = mesh.isReadable ? MeshAttributeLabels(mesh) : new string[0];
+
+            var submeshes = new List<BridgeMeshSubmeshInfo>();
+            int totalTriangles = 0;
+            for (int i = 0; i < mesh.subMeshCount; i++)
+            {
+                SubMeshDescriptor descriptor = mesh.GetSubMesh(i);
+                int triangles = descriptor.topology == MeshTopology.Triangles ? descriptor.indexCount / 3 : 0;
+                totalTriangles += triangles;
+                submeshes.Add(new BridgeMeshSubmeshInfo
+                {
+                    index = i,
+                    topology = MeshTopologyLabel(descriptor.topology),
+                    index_count = descriptor.indexCount,
+                    triangle_count = triangles,
+                    bounds_center = new float[] { descriptor.bounds.center.x, descriptor.bounds.center.y, descriptor.bounds.center.z },
+                    bounds_size = new float[] { descriptor.bounds.size.x, descriptor.bounds.size.y, descriptor.bounds.size.z },
+                });
+            }
+            response.triangle_count = totalTriangles;
+            response.mesh_submeshes = submeshes.ToArray();
+            response.geometry_truncated = false;
+            if (!includeGeometry) return;
+            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+
+            Vector3[] vertices = mesh.vertices;
+            int vertexLimit = Math.Min(vertices.Length, MaxMeshGeometryVertices);
+            var flatVertices = new List<float>(vertexLimit * 3);
+            for (int i = 0; i < vertexLimit; i++)
+            {
+                flatVertices.Add(vertices[i].x);
+                flatVertices.Add(vertices[i].y);
+                flatVertices.Add(vertices[i].z);
+            }
+            response.mesh_vertices = flatVertices.ToArray();
+            bool truncated = vertices.Length > vertexLimit;
+
+            var flatTriangles = new List<int>(Math.Min(totalTriangles, MaxMeshGeometryTriangles) * 3);
+            int trianglesTaken = 0;
+            for (int i = 0; i < mesh.subMeshCount; i++)
+            {
+                if (mesh.GetTopology(i) != MeshTopology.Triangles)
+                {
+                    truncated = true;
+                    continue;
+                }
+                int[] indices = mesh.GetIndices(i);
+                for (int t = 0; t + 2 < indices.Length; t += 3)
+                {
+                    if (trianglesTaken >= MaxMeshGeometryTriangles)
+                    {
+                        truncated = true;
+                        break;
+                    }
+                    flatTriangles.Add(indices[t]);
+                    flatTriangles.Add(indices[t + 1]);
+                    flatTriangles.Add(indices[t + 2]);
+                    trianglesTaken++;
+                }
+            }
+            response.mesh_triangles = flatTriangles.ToArray();
+            response.geometry_truncated = truncated;
+        }
+
+        private static void GetMesh(BridgeRequest request, BridgeResponse response)
+        {
+            Mesh mesh = LoadMeshAsset(request);
+            string meshPath = NormalizeAssetPath(request.mesh_path);
+            if (request.include_geometry && !mesh.isReadable)
+                throw new Exception("mesh is not readable: " + meshPath);
+            FillMeshResponse(mesh, meshPath, request.include_geometry, response);
+            response.message = "已读取网格信息。";
+        }
+
+        private static void SetMesh(BridgeRequest request, BridgeResponse response)
+        {
+            Mesh mesh = LoadMeshAsset(request);
+            string meshPath = NormalizeAssetPath(request.mesh_path);
+            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (request.include_geometry) throw new Exception("set_mesh does not accept include_geometry; use get_mesh");
+            int vertexCount = mesh.vertexCount;
+            if (vertexCount <= 0) throw new Exception("mesh has no vertices: " + meshPath);
+
+            bool hasTranslate = request.translate != null && request.translate.Length > 0;
+            bool hasScale = request.scale != null && request.scale.Length > 0;
+            Vector3 translate = Vector3.zero;
+            Vector3 scale = Vector3.one;
+            if (hasTranslate)
+            {
+                if (request.translate.Length != 3) throw new Exception("translate needs 3 numbers");
+                if (request.translate.Any(v => float.IsNaN(v) || float.IsInfinity(v)))
+                    throw new Exception("translate values must be finite");
+                translate = new Vector3(request.translate[0], request.translate[1], request.translate[2]);
+            }
+            if (hasScale)
+            {
+                if (request.scale.Length != 3) throw new Exception("scale needs 3 numbers");
+                if (request.scale.Any(v => float.IsNaN(v) || float.IsInfinity(v)))
+                    throw new Exception("scale values must be finite");
+                if (request.scale[0] <= 0f || request.scale[1] <= 0f || request.scale[2] <= 0f)
+                    throw new Exception("scale values must be positive");
+                scale = new Vector3(request.scale[0], request.scale[1], request.scale[2]);
+            }
+            bool translateChanged = hasTranslate && (translate.x != 0f || translate.y != 0f || translate.z != 0f);
+            bool scaleChanged = hasScale && (scale.x != 1f || scale.y != 1f || scale.z != 1f);
+            bool flip = request.flip_winding;
+            bool recalcNormals = request.recalculate_normals;
+            bool recalcTangents = request.recalculate_tangents;
+            if (!translateChanged && !scaleChanged && !flip && !recalcNormals && !recalcTangents)
+                throw new Exception("set_mesh requires at least one effective change: translate / scale / flip_winding / recalculate_normals / recalculate_tangents");
+
+            Vector3[] vertices = mesh.vertices;
+            if (vertices == null || vertices.Length != vertexCount)
+                throw new Exception("mesh vertices could not be read: " + meshPath);
+            Vector3[] normals = mesh.normals;
+            Vector4[] tangents = mesh.tangents;
+            Vector2[] uvs = mesh.uv;
+            bool hasNormals = normals != null && normals.Length == vertexCount;
+            bool hasTangents = tangents != null && tangents.Length == vertexCount;
+            bool hasUvs = uvs != null && uvs.Length == vertexCount;
+            bool nonUniformScale = scaleChanged && (scale.x != scale.y || scale.y != scale.z);
+            if (recalcTangents && !hasUvs)
+                throw new Exception("recalculate_tangents requires UV0 on every vertex");
+            if (recalcTangents && !hasNormals && !recalcNormals)
+                throw new Exception("recalculate_tangents requires existing normals or recalculate_normals: true");
+            if (nonUniformScale && hasTangents && !recalcTangents)
+                throw new Exception("mesh has tangents; non-uniform scale requires recalculate_tangents: true");
+
+            if (flip)
+            {
+                for (int i = 0; i < mesh.subMeshCount; i++)
+                {
+                    SubMeshDescriptor descriptor = mesh.GetSubMesh(i);
+                    if (descriptor.topology != MeshTopology.Triangles)
+                        throw new Exception("flip_winding supports triangle submeshes only (submesh " + i + " is " + MeshTopologyLabel(descriptor.topology) + ")");
+                    if (descriptor.baseVertex != 0)
+                        throw new Exception("flip_winding does not support submesh baseVertex (submesh " + i + ")");
+                }
+            }
+
+            var newVertices = new Vector3[vertexCount];
+            for (int i = 0; i < vertexCount; i++)
+            {
+                Vector3 v = vertices[i];
+                if (scaleChanged) v = new Vector3(v.x * scale.x, v.y * scale.y, v.z * scale.z);
+                if (translateChanged) v += translate;
+                newVertices[i] = v;
+            }
+            Vector3[] newNormals = null;
+            if (hasNormals && !recalcNormals && (scaleChanged || flip))
+            {
+                newNormals = new Vector3[vertexCount];
+                for (int i = 0; i < vertexCount; i++)
+                {
+                    Vector3 n = normals[i];
+                    if (scaleChanged) n = new Vector3(n.x / scale.x, n.y / scale.y, n.z / scale.z);
+                    if (flip) n = -n;
+                    if (n.sqrMagnitude > 1e-20f) n.Normalize();
+                    newNormals[i] = n;
+                }
+            }
+            Vector4[] newTangents = null;
+            if (hasTangents && !recalcTangents && flip)
+            {
+                newTangents = new Vector4[vertexCount];
+                for (int i = 0; i < vertexCount; i++)
+                {
+                    Vector4 tangent = tangents[i];
+                    tangent.w = -tangent.w;
+                    newTangents[i] = tangent;
+                }
+            }
+            int[][] flippedTriangles = null;
+            if (flip)
+            {
+                flippedTriangles = new int[mesh.subMeshCount][];
+                for (int i = 0; i < mesh.subMeshCount; i++)
+                {
+                    int[] indices = mesh.GetTriangles(i);
+                    if (indices.Length % 3 != 0)
+                        throw new Exception("flip_winding requires triangle submesh index count divisible by 3 (submesh " + i + ")");
+                    for (int t = 0; t + 2 < indices.Length; t += 3)
+                    {
+                        int tmp = indices[t + 1];
+                        indices[t + 1] = indices[t + 2];
+                        indices[t + 2] = tmp;
+                    }
+                    flippedTriangles[i] = indices;
+                }
+            }
+
+            mesh.SetVertices(newVertices);
+            if (flip)
+            {
+                for (int i = 0; i < flippedTriangles.Length; i++)
+                    mesh.SetTriangles(flippedTriangles[i], i);
+            }
+            if (recalcNormals) mesh.RecalculateNormals();
+            else if (newNormals != null) mesh.SetNormals(newNormals);
+            if (recalcTangents) mesh.RecalculateTangents();
+            else if (newTangents != null) mesh.SetTangents(newTangents);
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            FillMeshResponse(mesh, meshPath, false, response);
+
+            var operations = new List<string>();
+            if (scaleChanged) operations.Add("scale " + FormatNumbers(scale.x, scale.y, scale.z));
+            if (translateChanged) operations.Add("translate " + FormatNumbers(translate.x, translate.y, translate.z));
+            if (flip) operations.Add("flip_winding");
+            if (recalcNormals) operations.Add("recalculate_normals");
+            if (recalcTangents) operations.Add("recalculate_tangents");
+            response.message = "已更新网格：" + string.Join(", ", operations.ToArray()) + "。";
         }
 
         private static void CreatePrefab(BridgeRequest request, BridgeResponse response)
