@@ -2396,7 +2396,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.15/)
+  assert.match(skill.content, /版本低于 0\.7\.16/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2543,7 +2543,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.15/)
+  assert.match(skill.content, /版本低于 0\.7\.16/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2742,7 +2742,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.equal(schema.background_color.maxItems, 4)
   assert.match(skill.content, /set_mesh_topology/)
   assert.match(skill.content, /capture_preview/)
-  assert.match(skill.content, /版本低于 0\.7\.15/)
+  assert.match(skill.content, /版本低于 0\.7\.16/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2779,8 +2779,14 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   const previewTests = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'PreviewLab', 'Tests', 'Editor', 'PreviewTests.cs'), 'utf8')
   assert.match(previewTests, /0x89, 0x50, 0x4E, 0x47/)
   assert.match(previewTests, /AssertPng\(ReadPreview\("scene\.png"\), 960, 540/)
+  assert.match(previewTests, /AssertPng\(ReadPreview\("scene-nocamera\.png"\), 960, 540/)
   assert.match(previewTests, /AssertPng\(ReadPreview\("mesh\.png"\), 512, 512/)
-  for (const file of ['scene.png', 'mesh.png', 'mesh-tangent.png', 'material.png']) {
+  assert.match(previewTests, /AssertPng\(ReadPreview\("texture\.png"\), 512, 512/)
+  assert.match(previewTests, /AssertPng\(ReadPreview\("material-slots\.png"\), 960, 540/)
+  assert.match(previewTests, /SlotScenePersistsTwoMaterialPaths/)
+  assert.match(previewTests, /Assets\/Game\/PreviewLab\/PreviewMatB\.mat/)
+  assert.match(previewTests, /NoCameraSceneHasNoPersistedCameraAndRenderedPreview/)
+  for (const file of ['scene.png', 'scene-nocamera.png', 'mesh.png', 'mesh-tangent.png', 'material.png', 'texture.png', 'material-slots.png']) {
     const png = path.join(probeRoot, 'Previews', file)
     assert.ok(fs.existsSync(png), `missing probe preview ${file}`)
     assert.equal(fs.readFileSync(png).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${file} PNG header`)
@@ -2788,12 +2794,63 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
   assert.equal(probeTasks.tasks[0].id, 'T1')
   assert.equal(probeTasks.tasks[0].status, 'done')
-  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.platform, 'EditMode')
-  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.passed, 12)
-  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.total, 12)
+  const latestEvidence = probeTasks.tasks[0].evidence.at(-1)
+  assert.equal(latestEvidence.verified.checks[0].tests.platform, 'EditMode')
+  assert.equal(latestEvidence.verified.checks[0].tests.passed, 15)
+  assert.equal(latestEvidence.verified.checks[0].tests.total, 15)
   const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
   assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
   assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')
+})
+
+test('renderer material slots validate payloads, formatting, schema and bridge implementation', () => {
+  const read = buildRequestPayload('get_renderer_materials', { object_path: 'TopoMesh' })
+  assert.deepEqual(read, { action: 'get_renderer_materials', object_path: 'TopoMesh' })
+  assert.throws(() => buildRequestPayload('get_renderer_materials', {}), err => err.code === 'INVALID_INPUT' && /object_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('get_renderer_materials', { object_path: 'A', material_path: 'Assets/M.mat' }), err => err.code === 'INVALID_INPUT' && /不接受 material_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('get_renderer_materials', { object_path: 'A', material_paths: ['Assets/M.mat'] }), err => err.code === 'INVALID_INPUT')
+
+  const single = buildRequestPayload('assign_material', { object_path: 'A', material_path: 'Assets\\Game\\M.mat' })
+  assert.equal(single.material_path, 'Assets/Game/M.mat')
+  assert.equal(single.save, true)
+  assert.equal('material_paths' in single, false)
+  const multi = buildRequestPayload('assign_material', { object_path: 'A', material_paths: ['Assets/Game/A.mat', 'Assets/Game/B.mat'], save: false })
+  assert.deepEqual(multi.material_paths, ['Assets/Game/A.mat', 'Assets/Game/B.mat'])
+  assert.equal(multi.save, false)
+  assert.equal('material_path' in multi, false)
+
+  assert.throws(() => buildRequestPayload('assign_material', { object_path: 'A' }), err => err.code === 'INVALID_INPUT' && /material_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('assign_material', { object_path: 'A', material_path: 'Assets/M.mat', material_paths: ['Assets/M.mat'] }), err => err.code === 'INVALID_INPUT' && /不能同时传/.test(err.message))
+  assert.throws(() => buildRequestPayload('assign_material', { object_path: 'A', material_paths: [] }), err => err.code === 'INVALID_INPUT' && /非空数组/.test(err.message))
+  assert.throws(() => buildRequestPayload('assign_material', { object_path: 'A', material_paths: Array.from({ length: 17 }, (_, i) => `Assets/M${i}.mat`) }), err => err.code === 'INVALID_INPUT' && /最多 16/.test(err.message))
+  assert.throws(() => buildRequestPayload('assign_material', { object_path: 'A', material_paths: ['Assets/../Secret.mat'] }), err => err.code === 'INVALID_INPUT' && /不带 \.\./.test(err.message))
+  assert.throws(() => buildRequestPayload('assign_material', { object_path: 'A', material_paths: ['Assets/M.png'] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('assign_material', { object_path: 'A', material_paths: [123] }), err => err.code === 'INVALID_INPUT')
+
+  const formattedRead = formatEditorResult({
+    job: { id: 'job-test-0001', exit_code: 0 },
+    response: { action: 'get_renderer_materials', scene_path: 'Assets/S.unity', object_path: 'TopoMesh', material_paths: ['Assets/A.mat', ''], material_count: 2, mesh_submesh_count: 2, message: '已读取对象的 2 个材质槽。' },
+  })
+  assert.match(formattedRead, /材质槽数量：2 · 网格子网格 2/)
+  assert.match(formattedRead, /- \[0\] Assets\/A\.mat/)
+  assert.match(formattedRead, /- \[1\] （空）/)
+  const formattedMulti = formatEditorResult({
+    job: { id: 'job-test-0002', exit_code: 0 },
+    response: { action: 'assign_material', scene_path: 'Assets/S.unity', object_path: 'TopoMesh', material_paths: ['Assets/A.mat', 'Assets/B.mat'], material_count: 2, mesh_submesh_count: 2, message: '已给对象赋 2 个材质槽。' },
+  })
+  assert.match(formattedMulti, /已给对象赋 2 个材质槽/)
+  assert.match(formattedMulti, /材质槽数量：2 · 网格子网格 2/)
+
+  const editorTool = tools.find(tool => tool.name === 'game_unity_editor')
+  assert.ok(editorTool.parameters.properties.action.enum.includes('get_renderer_materials'))
+  assert.equal(editorTool.parameters.properties.material_paths.maxItems, 16)
+  assert.match(editorTool.description, /get_renderer_materials/)
+
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const bridge = fs.readFileSync(path.join(root, 'templates', 'rollball-3d', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+  for (const fragment of ['case "get_renderer_materials"', 'GetRendererMaterials(', 'request.material_paths.Length != mesh.subMeshCount', 'renderer.sharedMaterials = materials;', 'assign_material accepts either material_path or material_paths, not both', 'NormalizeMaterialPath(']) {
+    assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
+  }
 })
 
 test('grid-content schema and validator accept the shipped template content and reject cross-field errors', () => {

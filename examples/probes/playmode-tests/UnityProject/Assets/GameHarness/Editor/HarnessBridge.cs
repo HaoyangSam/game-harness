@@ -28,6 +28,7 @@ namespace GameHarness.Bridge
         public float[] rotation;
         public float[] scale;
         public string material_path;
+        public string[] material_paths;
         public string prefab_path;
         public string object_path;
         public float[] color;
@@ -169,6 +170,9 @@ namespace GameHarness.Bridge
         public BridgeHierarchyItem[] hierarchy;
         public string scene_path;
         public string asset_path;
+        public string[] material_paths;
+        public int material_count;
+        public int mesh_submesh_count;
         public string object_path;
         public string[] object_paths;
         public string[] scene_paths;
@@ -214,6 +218,7 @@ namespace GameHarness.Bridge
             hierarchy = new BridgeHierarchyItem[0];
             scene_path = "";
             asset_path = "";
+            material_paths = new string[0];
             object_path = "";
             object_paths = new string[0];
             scene_paths = new string[0];
@@ -241,7 +246,7 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.15";
+        public const string BridgeVersion = "0.7.16";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
@@ -314,6 +319,7 @@ namespace GameHarness.Bridge
                 case "capture_preview": CapturePreview(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
+                case "get_renderer_materials": GetRendererMaterials(request, response); break;
                 case "set_build_scenes": SetBuildScenes(request, response); break;
                 case "create_procedural_mesh": CreateProceduralMesh(request, response); break;
                 default: throw new Exception("unknown bridge action: " + request.action);
@@ -1875,22 +1881,99 @@ namespace GameHarness.Bridge
             response.message = "已从场景对象创建预制体。";
         }
 
+        private static Mesh MeshOfRenderer(GameObject go, Renderer renderer)
+        {
+            MeshFilter meshFilter = go.GetComponent<MeshFilter>();
+            if (meshFilter != null && meshFilter.sharedMesh != null) return meshFilter.sharedMesh;
+            SkinnedMeshRenderer skinned = renderer as SkinnedMeshRenderer;
+            if (skinned != null && skinned.sharedMesh != null) return skinned.sharedMesh;
+            return null;
+        }
+
+        private static string NormalizeMaterialPath(string raw)
+        {
+            string materialPath = NormalizeAssetPath(raw);
+            if (Array.IndexOf(materialPath.Split('/'), "..") >= 0)
+                throw new Exception("material path cannot contain '..': " + raw);
+            if (!materialPath.EndsWith(".mat", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("material path must end with .mat: " + raw);
+            return materialPath;
+        }
+
+        private static void GetRendererMaterials(BridgeRequest request, BridgeResponse response)
+        {
+            Scene scene = ActiveSceneFor(request);
+            GameObject go = FindByPath(scene, request.object_path);
+            if (go == null) throw new Exception("object not found: " + request.object_path);
+            Renderer renderer = go.GetComponent<Renderer>();
+            if (renderer == null) throw new Exception("object has no Renderer; cannot read materials");
+            Material[] materials = renderer.sharedMaterials ?? new Material[0];
+            string[] paths = new string[materials.Length];
+            for (int i = 0; i < materials.Length; i++)
+                paths[i] = materials[i] == null ? "" : AssetDatabase.GetAssetPath(materials[i]);
+            Mesh mesh = MeshOfRenderer(go, renderer);
+            response.scene_path = scene.path ?? "";
+            response.object_path = request.object_path;
+            response.material_paths = paths;
+            response.material_count = paths.Length;
+            response.mesh_submesh_count = mesh == null ? 0 : mesh.subMeshCount;
+            response.message = "已读取对象的 " + paths.Length + " 个材质槽。";
+        }
+
         private static void AssignMaterial(BridgeRequest request, BridgeResponse response)
         {
             Scene scene = ActiveSceneFor(request);
             GameObject go = FindByPath(scene, request.object_path);
             if (go == null) throw new Exception("object not found: " + request.object_path);
-            Material material = AssetDatabase.LoadAssetAtPath<Material>(NormalizeAssetPath(request.material_path));
-            if (material == null) throw new Exception("material not found: " + request.material_path);
             Renderer renderer = go.GetComponent<Renderer>();
             if (renderer == null) throw new Exception("object has no Renderer; cannot assign material");
-            renderer.sharedMaterial = material;
-            if (request.save) EditorSceneManager.SaveScene(scene);
-            AssetDatabase.Refresh();
+            bool hasMulti = request.material_paths != null;
+            bool hasSingle = !string.IsNullOrEmpty(request.material_path);
+            if (hasMulti && hasSingle)
+                throw new Exception("assign_material accepts either material_path or material_paths, not both");
+            if (!hasMulti && !hasSingle)
+                throw new Exception("assign_material requires material_path or material_paths");
+            Mesh mesh = MeshOfRenderer(go, renderer);
             response.scene_path = scene.path ?? "";
             response.object_path = request.object_path;
-            response.asset_path = NormalizeAssetPath(request.material_path);
-            response.message = "已给对象赋材质。";
+            response.mesh_submesh_count = mesh == null ? 0 : mesh.subMeshCount;
+            if (hasMulti)
+            {
+                if (request.material_paths.Length == 0)
+                    throw new Exception("material_paths must not be empty");
+                if (mesh == null)
+                    throw new Exception("material_paths requires a MeshFilter or SkinnedMeshRenderer with a mesh");
+                if (request.material_paths.Length != mesh.subMeshCount)
+                    throw new Exception("material_paths count (" + request.material_paths.Length + ") must equal mesh submesh count (" + mesh.subMeshCount + ")");
+                Material[] materials = new Material[request.material_paths.Length];
+                string[] normalized = new string[request.material_paths.Length];
+                for (int i = 0; i < request.material_paths.Length; i++)
+                {
+                    string materialPath = NormalizeMaterialPath(request.material_paths[i]);
+                    Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+                    if (material == null) throw new Exception("material not found: " + materialPath);
+                    materials[i] = material;
+                    normalized[i] = materialPath;
+                }
+                renderer.sharedMaterials = materials;
+                response.material_paths = normalized;
+                response.material_count = materials.Length;
+                response.asset_path = normalized.Length == 1 ? normalized[0] : "";
+                response.message = "已给对象赋 " + materials.Length + " 个材质槽。";
+            }
+            else
+            {
+                string materialPath = NormalizeMaterialPath(request.material_path);
+                Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+                if (material == null) throw new Exception("material not found: " + materialPath);
+                renderer.sharedMaterial = material;
+                response.asset_path = materialPath;
+                response.material_paths = new string[] { materialPath };
+                response.material_count = 1;
+                response.message = "已给对象赋材质。";
+            }
+            if (request.save) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.Refresh();
         }
 
         private static void SetBuildScenes(BridgeRequest request, BridgeResponse response)

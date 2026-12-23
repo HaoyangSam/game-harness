@@ -1,5 +1,7 @@
 using System.IO;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace GameHarness.PreviewLab.Tests
@@ -27,9 +29,10 @@ namespace GameHarness.PreviewLab.Tests
         }
 
         [Test]
-        public void ScenePreviewPngHasExpectedDimensions()
+        public void ScenePreviewPngsHaveExpectedDimensions()
         {
             AssertPng(ReadPreview("scene.png"), 960, 540, "scene");
+            AssertPng(ReadPreview("scene-nocamera.png"), 960, 540, "scene-nocamera");
         }
 
         [Test]
@@ -43,6 +46,38 @@ namespace GameHarness.PreviewLab.Tests
         public void MaterialPreviewPngHasExpectedDimensions()
         {
             AssertPng(ReadPreview("material.png"), 512, 512, "material");
+        }
+
+        [Test]
+        public void TextureAndMaterialSlotPreviewPngsHaveExpectedDimensions()
+        {
+            AssertPng(ReadPreview("texture.png"), 512, 512, "texture");
+            AssertPng(ReadPreview("material-slots.png"), 960, 540, "material-slots");
+        }
+
+        [Test]
+        public void SlotScenePersistsTwoMaterialPaths()
+        {
+            EditorSceneManager.OpenScene("Assets/Game/PreviewLab/SlotScene.unity", OpenSceneMode.Single);
+            GameObject slotCube = GameObject.Find("SlotCube");
+            Assert.IsNotNull(slotCube, "SlotCube missing from SlotScene");
+            MeshRenderer renderer = slotCube.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(renderer, "SlotCube needs MeshRenderer");
+            Material[] materials = renderer.sharedMaterials;
+            Assert.AreEqual(2, materials.Length, "material slot count");
+            Assert.IsNotNull(materials[0], "slot 0 material missing");
+            Assert.IsNotNull(materials[1], "slot 1 material missing");
+            Assert.AreEqual("Assets/Game/PreviewLab/PreviewMat.mat", AssetDatabase.GetAssetPath(materials[0]), "slot 0 path");
+            Assert.AreEqual("Assets/Game/PreviewLab/PreviewMatB.mat", AssetDatabase.GetAssetPath(materials[1]), "slot 1 path");
+        }
+
+        [Test]
+        public void NoCameraSceneHasNoPersistedCameraAndRenderedPreview()
+        {
+            EditorSceneManager.OpenScene("Assets/Game/PreviewLab/PreviewNoCamera.unity", OpenSceneMode.Single);
+            Assert.IsNull(Object.FindObjectOfType<Camera>(), "PreviewNoCamera should not persist a camera");
+            Assert.IsNotNull(GameObject.Find("LoneCube"), "LoneCube missing from PreviewNoCamera");
+            AssertPng(ReadPreview("scene-nocamera.png"), 960, 540, "scene-nocamera");
         }
     }
 }

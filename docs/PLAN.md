@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.15 更新）
+# Game Harness 项目方案（V0.7.16 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,6 +23,11 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
+- **V0.7.16 已验证部分（2026-12-23 · 渲染器材质槽读写与预览边界补齐）**：
+  - `game_unity_editor` 新增 `get_renderer_materials`，扩展 `assign_material` 支持整组 `material_paths`（编辑器桥 25 动作）：读取/返回 `material_paths`（空串为空槽）、`material_count` 与 `mesh_submesh_count`；多槽要求非空数组最多 16 项且数量严格等于网格子网格数、整组写入 `renderer.sharedMaterials`；单槽 `material_path` 保留写入 `sharedMaterial` 的旧语义，两者互斥；桥侧数量不符/缺材质拒绝且不保存。
+  - 自建探针 `examples/probes/mesh-topology-preview` 补齐：`SlotScene.unity`（`SlotCube` 两子网格 + `PreviewMat` / `PreviewMatB`，`Previews/material-slots.png`）、`PreviewTexture.png` 资产预览（`Previews/texture.png`）、无相机 `PreviewNoCamera.unity` 自动相机/方向光预览（`Previews/scene-nocamera.png`）；`PreviewTests` 增至 6 项，断言材质槽持久化、无相机场景不保存相机与新增 PNG。真实 Unity EditMode `job-mxzruo2p-6610` **15/15 通过**（RollBall 7 + 拓扑 2 + 预览 6），T1 done / G0 passed。
+  - 外部 RedRunner 验证副本更新桥至 `0.7.16`，复验 V0.7.13–V0.7.16 动作：`get_material` / `set_material` / `get_mesh` / `set_mesh` / `set_mesh_topology` / `capture_preview` / `get_renderer_materials` / `assign_material` 全部 exit=0（T6 done，证据 job `job-mxzrxp9s-2455`、`job-mxzrxyoc-d9de`、`job-mxzry7o1-1fa6`、`job-mxzryrwh-baa6`、`job-mxzrz0yz-bd04`、`job-mxzs0a0k-be63`、`job-mxzrzx9o-1314`、`job-mxzrzoaw-db65`）；新增验证资产与预览仅在 `Assets/Validation/V0716*`、`M_V0716*.mat` 与 `docs/validation/v0716-*.png`，未改业务源码/上游场景。
+  - 全量 **62/62** 单测通过（新增材质槽 payload/负向输入/输出格式化/工具 schema/桥实现断言，扩展探针 PNG 与 15/15 账本守护）；`npm run check` 通过；模板与全部 11 份桥、`package.json` 同步 `0.7.16`；未打 release 包。
 - **V0.7.15 已验证部分（2026-12-23 · 网格拓扑编辑与预览截图）**：
   - `game_unity_editor` 新增 `set_mesh_topology` / `capture_preview`（编辑器桥 24 动作）：`set_mesh_topology` 对 `Assets/` 下可读 `.asset` 网格重建子网格/拓扑（`submeshes` 最多 16 项、索引合计最多 131072，支持 `triangles / quads / lines / line_strip / points`，可选 `recalculate_normals / recalculate_tangents`，重算切线要求全部 triangles；整批校验后一次保存、失败不落盘）；`capture_preview` 按 `scene_path` 或 `asset_path` 二选一输出 PNG（场景默认 960×540、资产默认 512×512；支持 prefab/model、mesh、material、texture；`output_path` 必须位于 workspace 内，`background_color` 3/4 个 0–1 数字；以带图形模式启动 Unity、省略 `-nographics`，在当前活动场景创建临时对象渲染后销毁，不保存场景）。
   - 新探针 `examples/probes/mesh-topology-preview`（RollBall 同源自建，无第三方素材）：`TopoMesh` 混合拓扑 6 子网格/44 索引 `job-mxzkavhw-b6ca`、`TopoTangent` 全三角形重算法线/切线 `job-mxzkb7cl-ce01`（属性含 `tangent`）、越界索引 `99` 被拒 `job-mxzkbjb4-b32a`；场景预览 `job-mxzkkaw7-5ab4`（960×540、96833 字节，自动选 `Main Camera`），网格资产预览 `job-mxzkkjge-69dc`（9721 字节）与 `job-mxzkkrfc-9be4`（10563 字节），材质资产预览 `job-mxzkkzdz-0a63`（49783 字节，橙色高光球体）；预制体预览 `job-mxzkhdm5-f433`（14655 字节，仅调试输出）。
@@ -56,7 +61,7 @@
   - 桥与场景：`HarnessBridge.cs` 加 `BridgeVersion = "0.7.10"`，Node 侧按 `MIN_BRIDGE_VERSION` 拒绝缺失/过旧桥；`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建显式启用且存在的场景，缺失/空直接失败并输出场景清单，诊断校验清单数量；两份模板与 8 个 BuildGame 副本、7 份桥文件同步。
   - Sculta / APK：原生 sculta 必须 `--version` 报告 `0.4.7`（PATH 不兼容回退 npx，显式不兼容报错）；`script_path` 限 workspace 内 realpath 且 `.sculta` 后缀；同名输出默认拒绝覆盖（`SCULTA_TARGET_EXISTS`），`overwrite: true` 先备份 `.bak-<时间戳>` 并移除本次未生成的旧 PNG/GLB；APK 中央目录/条目数设上限，条目改为 64 KB 分块流式解压并硬截断输出（`uncompSize=0` zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），`libunity.so` 版本检测流式扫描不保留双份大内存。
   - 同步与文档：新增模板桥/构建脚本/示例副本/package 版本同步守护测试；`listJobs` 过滤遗留 `*.spec.json`；README 去掉状态表与历史小节双重记账；`npm run check` 纳入 `lib/ledger.mjs`；`npm test` 55/55 通过（含宿主 Windows 真实环境运行）；V0.7.9 的 4 个旧探针桥已同步为 0.7.10（旧桥拒绝由单测桩覆盖）。
-- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写）；V0.7.14 为 60/60（新增网格资产读取与几何编辑）；V0.7.15 为 61/61（新增网格拓扑编辑与预览截图），`npm run check` 通过。
+- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写）；V0.7.14 为 60/60（新增网格资产读取与几何编辑）；V0.7.15 为 61/61（新增网格拓扑编辑与预览截图）；V0.7.16 为 62/62（新增渲染器材质槽读写与预览边界补齐），`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -304,7 +309,15 @@
 - [x] `HarnessBridge.cs`：`BridgeVersion = "0.7.15"`；`SetMeshTopology` 先设 `subMeshCount` 再逐子网格 `SetIndices`，可选 `RecalculateNormals` / `RecalculateTangents`，读写索引越界/拓扑规则/切线前提校验，失败不落盘；`CapturePreview` 支持场景（`object_path` 指定相机、否则 `Camera.main`/任意相机/临时相机+方向光）与资产（prefab/model、Mesh、Material 球体、Texture2D Quad）；在活动场景创建临时对象并 `finally` 清理，ARGB32 RenderTexture `ReadPixels` 输出 RGB24 PNG；多子网格 `sharedMaterials` 填满与八角点包围盒取景修复
 - [x] 新探针 `examples/probes/mesh-topology-preview`：`TopoMesh` / `TopoTangent` / `PreviewScene.unity` / `PreviewMat.mat` / `Previews/*.png` / `MeshTopologyTests` + `PreviewTests` 5 项；真实 Unity 跑通混合拓扑、重算切线、越界拒绝、场景/网格/材质预览；EditMode **12/12 通过**（`job-mxzklkwd-8392`），T1 done / G0 passed
 - [x] 单元测试 61/61 通过（含拓扑/预览 payload/负向/格式化、工具 schema、桥关键实现、探针测试与账本守护、模板/11 份桥同步守卫）；`npm run check` 通过；文档同步；桥与包版本 `0.7.15`（未打 release 包）
-- [ ] 后续：UV/顶点色编辑、逐顶点/逐三角形增删与索引重排工具、网格法线/切线分量级编辑、外部工程复验拓扑/预览动作、预览纹理/贴图资产验证与更丰富灯光/取景参数
+- [ ] 后续：UV/顶点色编辑、逐顶点/逐三角形增删与索引重排工具、网格法线/切线分量级编辑、预览更丰富灯光/取景参数（预览纹理与外部工程复验已由 V0.7.16 完成）
+
+### V0.7.16 — 渲染器材质槽读写与预览边界补齐（已完成）
+
+- [x] `lib/unity.mjs` / `lib/tools.mjs`：`game_unity_editor` 新增 `get_renderer_materials`，扩展 `assign_material`（25 动作）；校验 `object_path`、单槽 `material_path` 与整组 `material_paths` 互斥/非空/最多 16 项/Assets 下 `.mat`；拒绝组件/材质属性字段；输出材质槽数量、网格子网格数与逐槽路径（空槽显示“（空）”）；`MIN_BRIDGE_VERSION` 与 `package.json` 至 `0.7.16`
+- [x] `HarnessBridge.cs`：`BridgeVersion = "0.7.16"`；`GetRendererMaterials` 读 `renderer.sharedMaterials` 与网格子网格数；`AssignMaterial` 支持 `material_paths` 整组写入并校验数量等于 `MeshFilter.sharedMesh.subMeshCount` / `SkinnedMeshRenderer.sharedMesh.subMeshCount`，缺失材质/数量不符/路径非法拒绝且不保存；保留单槽 `sharedMaterial` 兼容语义；响应增 `material_paths / material_count / mesh_submesh_count`
+- [x] 探针 `mesh-topology-preview`：新增 `SlotScene` 双材质槽、`PreviewMatB`、`PreviewTexture.png`、`PreviewNoCamera.unity`、`Previews/material-slots.png` / `texture.png` / `scene-nocamera.png`，`PreviewTests` 增材质槽持久化与无相机场景断言；EditMode **15/15 通过**（`job-mxzruo2p-6610`），T1 done / G0 passed
+- [x] 外部 RedRunner 副本更新 0.7.16 并复验 V0.7.13–V0.7.16 动作，T6 done（8 个核心 job 全 exit=0，预览 PNG 在 `docs/validation/v0716-*.png`）
+- [x] 单元测试 62/62 通过（含材质槽动作与探针守护）；`npm run check` 通过；11 份桥同步 `0.7.16`；文档同步；未打 release 包
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

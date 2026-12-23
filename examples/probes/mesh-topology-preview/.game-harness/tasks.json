@@ -57,16 +57,68 @@
             },
             "verified_at": "2026-12-23T03:26:07.205Z"
           }
+        },
+        {
+          "text": "job-mxzruo2p-6610 passed；EditMode 15/15 通过",
+          "at": "2026-12-23T06:54:34.800Z",
+          "verified": {
+            "text": "job-mxzruo2p-6610 passed；EditMode 15/15 通过",
+            "job_ids": [
+              "job-mxzruo2p-6610"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzruo2p-6610",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T06:48:43.875Z",
+                "finished_at": "2026-12-23T06:48:54.432Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\jobs\\job-mxzruo2p-6610.log",
+                "tests": {
+                  "total": 15,
+                  "passed": 15,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-topology-preview\\.game-harness\\test-results\\editmode-job-mxzruo2p-6610.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 15,
+                  "total": 15,
+                  "raw": "15/15 通过"
+                },
+                {
+                  "passed": 15,
+                  "total": 15,
+                  "raw": "EditMode 15/15"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T06:54:34.800Z"
+          }
         }
       ],
       "notes": [
         {
           "text": "真实 Unity 6000.7.1f1 验证 set_mesh_topology（混合拓扑 6 子网格、全三角重算法线/切线、越界拒绝）与 capture_preview（场景、网格资产、材质资产预览 PNG）。",
           "at": "2026-12-23T03:26:07.196Z"
+        },
+        {
+          "text": "补充真实 Unity 验证：Texture2D 资产预览、无相机场景自动相机/方向光预览、SlotScene 持久化双材质槽（PreviewMat + PreviewMatB），并新增 material-slots.png / texture.png / scene-nocamera.png。",
+          "at": "2026-12-23T06:54:34.794Z"
         }
       ],
       "created_at": "2026-12-23T03:16:24.946Z",
-      "updated_at": "2026-12-23T03:26:07.205Z"
+      "updated_at": "2026-12-23T06:54:34.800Z"
     }
   ]
 }
