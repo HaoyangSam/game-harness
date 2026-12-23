@@ -1,6 +1,6 @@
 # Game Harness 下一阶段路线图（V0.7.19 – V0.7.23）
 
-> 当前进度：V0.7.20 已完成（2026-12-23），下一步 V0.7.21 动画片段与预览采样。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
+> 当前进度：V0.7.21 已完成（2026-12-23），下一步 V0.7.22 Play Mode 运行态验证。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
 
 ## 总览
 
@@ -43,7 +43,7 @@
 - 复制动作只处理单个 Mesh，不处理骨骼/BlendShape/动画片段；不把 ModelImporter 保持为可读。
 - 刷新动作只作用于当前打开的场景对象，不遍历所有未打开场景或预制体资产内部引用；不提供跨调用事务回滚。
 
-## V0.7.20 预制体资产读写与批处理编辑（已完成，下一步 V0.7.21）
+## V0.7.20 预制体资产读写与批处理编辑（已完成）
 
 **目标**：补齐预制体资产本身的读取与修改，不再只能“实例化”或“从场景创建”。
 
@@ -64,7 +64,7 @@
 - 单元测试 **65/65 通过**、`npm run check` 通过；12 份仓库内桥与 `package.json` 同步 `0.7.20`；文档同步；未打 release 包。
 - 取舍：`create_prefab_variant` 是路线图可选项，本版不硬凑，留到确有需求时再评估；预制体 override 合并、预制体阶段 UI、数组/嵌套 struct 与 UI 画布仍不在本版能力内。
 
-## V0.7.21 动画片段与预览采样（下一步）
+## V0.7.21 动画片段与预览采样（已完成，下一步 V0.7.22）
 
 **目标**：让 AI 能创建/读取简单动画片段，并在静态预览里查看指定时间点的姿态。
 
@@ -78,7 +78,14 @@
 
 **边界**：不编辑 Animator Controller 状态机、不处理人形骨骼/BlendShape/事件轨道/时间轴，不支持序列帧或视频；复杂状态机仍需脚本或后续版本。
 
-## V0.7.22 Play Mode 运行态验证
+**完成结果（2026-12-23）**：
+- 新增 `get_animation_clip` / `set_animation_clip`（动作数 33，桥 `0.7.21`），`capture_preview` 扩展 `animation_clip_path / animation_object_path / animation_time` 动画采样参数。`set_animation_clip` 仅支持 Transform 的 `localPosition / localRotation / localScale` 标量曲线，限制 24 组曲线 / 每曲线 256 帧 / 总 4096 帧 / 总 64 条标量绑定，整批校验后一次保存、失败不落盘；采样结果由 `SampleTransformAnimation` 按绑定路径直接评估 Transform 曲线（不依赖 `AnimationClip.SampleAnimation` 在批次编辑态的隐式行为），场景对象采样后恢复全部后代 Transform 姿态与 activeSelf，资产预览仅允许 prefab/model、渲染后销毁临时对象，均不保存场景/资产。
+- 自建探针 `examples/probes/animation-clip`：真实动作创建 `Lift.anim`（SHA256 `8D5F1D0D…`，10 条标量曲线 / 6 关键帧 / 1 秒 / 30fps / Loop）与 `Actor.prefab`；场景 t=0/1 预览 `Previews/scene-t0.png` 5084 字节、`scene-t1.png` 6201 字节，两图内容不同且 t0 仍为恢复后的静止姿态；透明资产预览 `actor-t0.png` 5410 字节、`actor-t1.png` 8095 字节（RGBA）内容不同；负向时间越界、缺失目标、非法曲线均被拒且不落盘。EditMode `job-my06ufv5-3666` **9/9 通过**（RollBall 7 + `AnimationClipTests` 2），T1 done / G0 passed。
+- 外部 RedRunner 验证副本更新 0.7.21，复验 `V0721Lift.anim` 读取（`job-my06t9ts-7e02`）、场景动画采样（`job-my06tirq-1bf1`）与透明资产动画预览（`job-my06tsd7-411b`）均 exit=0，预览在 `docs/validation/v0721-scene-t0.png`、`v0721-scene-t1.png`、`v0721-actor.png`；T11 done。
+- 单元测试 **66/66 通过**、`npm run check` 通过；13 份仓库内桥（2 模板 + 11 探针）与 `package.json` 同步 `0.7.21`；文档同步；未打 release 包。
+- 边界与取舍：只处理 Transform 标量曲线，不评估 Animator Controller 状态/脚本属性绑定、骨骼/BlendShape/事件轨道；`smooth`（ClampedAuto）在真实 Unity 中两关键帧切线读回为 0，采样按曲线求值（中点平滑过渡），不承诺复杂曲线的自动切线重建；未做 Animator 集成。
+
+## V0.7.22 Play Mode 运行态验证（下一步）
 
 **目标**：把预览从“编辑态静态截图”扩展到“进入 Play Mode 运行若干帧后的运行态截图与状态快照”。
 

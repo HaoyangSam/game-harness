@@ -22,7 +22,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, MESH_TOPOLOGIES, MESH_ATTRIBUTE_NAMES, PREFAB_STEP_OPS, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, MESH_TOPOLOGIES, MESH_ATTRIBUTE_NAMES, PREFAB_STEP_OPS, ANIMATION_PROPERTY_TYPES, ANIMATION_INTERPOLATIONS, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
@@ -2397,7 +2397,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.20/)
+  assert.match(skill.content, /版本低于 0\.7\.21/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2544,7 +2544,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.20/)
+  assert.match(skill.content, /版本低于 0\.7\.21/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2714,7 +2714,7 @@ test('buildRequestPayload validates mesh attribute and vertex replacement action
     for (const fragment of ['SetMeshAttributes(', 'SetMeshVertices(', 'ValidateSubmeshSpecs(', 'MaxMeshVertices', 'mesh.Clear(false)', 'mesh_normals', 'mesh_tangents', 'mesh_uvs', 'mesh_colors', 'dropped_attributes', 'RequireFinite(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /BridgeVersion = "0\.7\.20"/)
+    assert.match(bridge, /BridgeVersion = "0\.7\.21"/)
   }
 
   const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
@@ -2978,7 +2978,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.match(skill.content, /capture_preview/)
   assert.match(skill.content, /camera_position/)
   assert.match(skill.content, /transparent_background/)
-  assert.match(skill.content, /版本低于 0\.7\.20/)
+  assert.match(skill.content, /版本低于 0\.7\.21/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2988,7 +2988,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
     for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'ParsePreviewSettings(', 'ApplyExplicitPreviewCamera(', 'ApplySceneCameraOverrides(', 'ComputePreviewOrthoSize(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'preview_transparent', 'transparent_background', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /public const string BridgeVersion = "0\.7\.20"/)
+    assert.match(bridge, /public const string BridgeVersion = "0\.7\.21"/)
   }
 
   const wsCmd = tempDir()
@@ -3182,7 +3182,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
   assert.match(schema.asset_path.description, /copy_mesh_to_asset/)
   assert.match(schema.mesh_path.description, /sync_mesh_references/)
   assert.match(schema.save.description, /sync_mesh_references/)
-  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0\\.7\\.20']) {
+  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0\\.7\\.21']) {
     assert.ok(skill.content.includes(fragment.replace(/\\/g, '')) || new RegExp(fragment).test(skill.content), `skill missing ${fragment}`)
   }
 
@@ -3191,7 +3191,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
     for (const action of ['copy_mesh_to_asset', 'sync_mesh_references']) {
       assert.match(bridge, new RegExp(`case "${action}"`))
     }
-    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.20"']) {
+    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.21"']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
   }
@@ -3365,7 +3365,7 @@ test('prefab asset actions validate payloads, formatting, schema and bridge impl
   assert.equal(schema.steps.items.additionalProperties, false)
   assert.deepEqual(schema.steps.items.properties.primitive.enum, ['empty', 'cube', 'sphere', 'capsule', 'cylinder', 'plane', 'quad'])
   assert.equal(schema.steps.items.properties.properties.items.properties.type.enum.includes('object'), true)
-  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 0.7.20']) {
+  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 0.7.21']) {
     assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
   }
   assert.match(skill.content, /不落盘|不保存/)
@@ -3373,7 +3373,7 @@ test('prefab asset actions validate payloads, formatting, schema and bridge impl
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
     for (const action of ['get_prefab', 'edit_prefab']) assert.match(bridge, new RegExp(`case "${action}"`))
-    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "0.7.20"']) {
+    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "0.7.21"']) {
       assert.ok(bridge.includes(fragment), `${template} bridge is missing ${fragment}`)
     }
   }
@@ -4028,5 +4028,318 @@ test('Sculta built-in prop recipes are listed, validated and passed through gene
   const cliStatus = spawnSync(process.execPath, [CLI_PATH, 'sculta', 'status', '--workspace', ws, '--sculta-bin', fake], { encoding: 'utf8' })
   assert.equal(cliStatus.status, 0, cliStatus.stderr)
   assert.match(cliStatus.stdout, /内置道具配方：8 个/)
+})
+
+test('animation clip actions validate payloads, formatting, schema and bridge implementation', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const clipPath = 'Assets/Game/Animations/Door.anim'
+  const scenePath = 'Assets/Game/Animations/Lab.unity'
+  const prefabPath = 'Assets/Game/Animations/Actor.prefab'
+
+  assert.deepEqual(ANIMATION_PROPERTY_TYPES, ['localPosition', 'localRotation', 'localScale'])
+  assert.deepEqual(ANIMATION_INTERPOLATIONS, ['linear', 'constant', 'smooth'])
+
+  const read = buildRequestPayload('get_animation_clip', { animation_clip_path: 'Assets\\Game\\Animations\\Door.anim' })
+  assert.deepEqual(read, { action: 'get_animation_clip', animation_clip_path: clipPath })
+  assert.throws(() => buildRequestPayload('get_animation_clip', {}), err => err.code === 'INVALID_INPUT' && /animation_clip_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('get_animation_clip', { animation_clip_path: 'Assets/Game/Animations/Door.controller' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_animation_clip', { animation_clip_path: 'Assets/Game/Animations/Door.anim.meta' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_animation_clip', { animation_clip_path: 'Assets/../Door.anim' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_animation_clip', { animation_clip_path: clipPath, loop: false }), err => err.code === 'INVALID_INPUT' && /不接受字段 loop/.test(err.message))
+
+  const written = buildRequestPayload('set_animation_clip', {
+    animation_clip_path: 'Assets\\Game\\Animations\\Door.anim',
+    loop: false,
+    frame_rate: 24,
+    curves: [
+      { property: 'localPosition', keys: [{ time: 0, value: [0, 0, 0] }, { time: 1, value: [0, 1, 0], interpolation: 'SMOOTH' }] },
+      { path: ' Arm ', property: 'localRotation', keys: [{ time: 0, value: [0, 0, 0, 2], interpolation: 'constant' }, { time: 0.5, value: [0, 0.7071, 0, 0.7071] }] },
+    ],
+  })
+  assert.equal(written.action, 'set_animation_clip')
+  assert.equal(written.animation_clip_path, clipPath)
+  assert.equal(written.loop, false)
+  assert.equal(written.frame_rate, 24)
+  assert.deepEqual(written.curves[0], {
+    path: '',
+    property: 'localPosition',
+    keys: [{ time: 0, value: [0, 0, 0], interpolation: 'linear' }, { time: 1, value: [0, 1, 0], interpolation: 'smooth' }],
+  })
+  assert.equal(written.curves[1].path, 'Arm')
+  assert.deepEqual(written.curves[1].keys[0], { time: 0, value: [0, 0, 0, 2], interpolation: 'constant' })
+  assert.deepEqual(written.curves[1].keys[1], { time: 0.5, value: [0, 0.7071, 0, 0.7071], interpolation: 'linear' })
+
+  const minimalWrite = buildRequestPayload('set_animation_clip', {
+    animation_clip_path: clipPath,
+    curves: [{ property: 'localScale', keys: [{ time: 0, value: [1, 1, 1] }] }],
+  })
+  assert.equal(minimalWrite.loop, true)
+  assert.equal(minimalWrite.frame_rate, 30)
+  assert.equal(minimalWrite.curves[0].path, '')
+
+  const curve = (property = 'localPosition', extra = {}) => ({ property, keys: [{ time: 0, value: property === 'localRotation' ? [0, 0, 0, 1] : [0, 0, 0] }], ...extra })
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath }), err => err.code === 'INVALID_INPUT' && /非空 curves/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: 'x' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: Array.from({ length: 25 }, (_, i) => curve('localPosition', { path: `C${i}` })) }), err => err.code === 'INVALID_INPUT' && /最多 24 组曲线/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve(), curve()] }), err => err.code === 'INVALID_INPUT' && /重复/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { path: '/Body' })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { path: 'Body/' })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { path: 'Body//Arm' })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { path: '../Arm' })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { path: 3 })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localEulerAngles')] }), err => err.code === 'INVALID_INPUT' && /localPosition/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { tangents: [] })] }), err => err.code === 'INVALID_INPUT' && /不是动画曲线支持的字段/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [] })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: Array.from({ length: 257 }, (_, i) => ({ time: i, value: [0, 0, 0] })) })] }), err => err.code === 'INVALID_INPUT' && /最多 256 个关键帧/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [null] })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: 0, value: [0, 0, 0], easing: 'x' }] })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: -1, value: [0, 0, 0] }] })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: 3601, value: [0, 0, 0] }] })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: '0', value: [0, 0, 0] }] })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: 0, value: [0, 0, 0] }, { time: 0, value: [1, 0, 0] }] })] }), err => err.code === 'INVALID_INPUT' && /严格递增/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: 0, value: [0, 0] }] })] }), err => err.code === 'INVALID_INPUT' && /3 个有限数字/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: 0, value: [0, 0, '1'] }] })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: 0, value: [0, 0, 1e7] }] })] }), err => err.code === 'INVALID_INPUT' && /1e6/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localRotation', { keys: [{ time: 0, value: [0, 0, 0, 0] }] })] }), err => err.code === 'INVALID_INPUT' && /零向量/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localRotation', { keys: [{ time: 0, value: [0, 0, 0] }] })] }), err => err.code === 'INVALID_INPUT' && /4 个有限数字/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: 0, value: [0, 0, 0], interpolation: 'bezier' }] })] }), err => err.code === 'INVALID_INPUT' && /linear \/ constant \/ smooth/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, curves: [curve('localPosition', { keys: [{ time: 0, value: [0, 0, 0], interpolation: 1 }] })] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, loop: 'false', curves: [curve()] }), err => err.code === 'INVALID_INPUT' && /loop 必须是布尔值/.test(err.message))
+  for (const badFrameRate of [0, 241, 1.5, '30']) {
+    assert.throws(() => buildRequestPayload('set_animation_clip', { animation_clip_path: clipPath, frame_rate: badFrameRate, curves: [curve()] }), err => err.code === 'INVALID_INPUT' && /frame_rate/.test(err.message))
+  }
+  assert.throws(() => buildRequestPayload('set_animation_clip', {
+    animation_clip_path: clipPath,
+    curves: Array.from({ length: 17 }, (_, i) => curve('localPosition', { path: `T${i}`, keys: Array.from({ length: 241 }, (_, k) => ({ time: k, value: [0, 0, 0] })) })),
+  }), err => err.code === 'INVALID_INPUT' && /关键帧总数最多 4096/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_animation_clip', {
+    animation_clip_path: clipPath,
+    curves: Array.from({ length: 17 }, (_, i) => curve('localRotation', { path: `J${i}` })),
+  }), err => err.code === 'INVALID_INPUT' && /标量曲线最多 64/.test(err.message))
+
+  const scenePreview = buildRequestPayload('capture_preview', {
+    scene_path: scenePath,
+    animation_clip_path: clipPath,
+    animation_object_path: ' Actor/Arm ',
+    animation_time: 1,
+    width: 128,
+    height: 128,
+  })
+  assert.equal(scenePreview.action, 'capture_preview')
+  assert.equal(scenePreview.animation_clip_path, clipPath)
+  assert.equal(scenePreview.animation_object_path, 'Actor/Arm')
+  assert.equal(scenePreview.animation_time, 1)
+  assert.equal(scenePreview.has_animation_time, true)
+
+  const assetPreview = buildRequestPayload('capture_preview', { asset_path: prefabPath, animation_clip_path: clipPath, animation_time: 0, width: 128, height: 128 })
+  assert.equal(assetPreview.asset_path, prefabPath)
+  assert.equal(assetPreview.has_animation_time, true)
+  assert.equal('animation_object_path' in assetPreview, false)
+  const modelPreview = buildRequestPayload('capture_preview', { asset_path: 'Assets/Game/Models/Rig.fbx', animation_clip_path: clipPath, animation_object_path: 'Rig/Arm', animation_time: 0, width: 128, height: 128 })
+  assert.equal(modelPreview.animation_object_path, 'Rig/Arm')
+
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, animation_clip_path: clipPath, animation_time: 0 }), err => err.code === 'INVALID_INPUT' && /需要 animation_object_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, animation_clip_path: clipPath, animation_object_path: '   ', animation_time: 0 }), err => err.code === 'INVALID_INPUT' && /animation_object_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, animation_clip_path: clipPath, animation_object_path: 'Actor', animation_time: -1 }), err => err.code === 'INVALID_INPUT' && /animation_time/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, animation_clip_path: clipPath, animation_object_path: 'Actor', animation_time: 3601 }), err => err.code === 'INVALID_INPUT' && /animation_time/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, animation_clip_path: clipPath, animation_object_path: 'Actor', animation_time: '1' }), err => err.code === 'INVALID_INPUT' && /animation_time/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, animation_clip_path: clipPath, animation_object_path: 'Actor' }), err => err.code === 'INVALID_INPUT' && /animation_time/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, animation_object_path: 'Actor', animation_time: 0 }), err => err.code === 'INVALID_INPUT' && /animation_clip_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: 'Assets/Game/Materials/M.mat', animation_clip_path: clipPath, animation_time: 0 }), err => err.code === 'INVALID_INPUT' && /prefab\/model/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: prefabPath, animation_clip_path: clipPath, animation_object_path: 5, animation_time: 0 }), err => err.code === 'INVALID_INPUT' && /路径字符串/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { asset_path: prefabPath, animation_clip_path: 'Assets/Game/Door.anim.meta', animation_time: 0 }), err => err.code === 'INVALID_INPUT' && /animation_clip_path/.test(err.message))
+
+  const readFormatted = formatEditorResult({
+    job: { id: 'job-test-anim-read', exit_code: 0 },
+    response: {
+      action: 'get_animation_clip',
+      message: '已读取动画片段（10 条标量曲线，时长 1 秒，只读未保存）。',
+      animation_clip_path: clipPath,
+      animation_length: 1,
+      animation_frame_rate: 30,
+      animation_wrap_mode: 'Loop',
+      animation_loop: true,
+      animation_curve_count: 10,
+      animation_curves: [
+        {
+          path: '',
+          property: 'localPosition.y',
+          unity_property: 'm_LocalPosition.y',
+          property_type: 'Transform',
+          type: 'float',
+          key_count: 2,
+          keys: [
+            { time: 0, value: 0, in_tangent: 0, out_tangent: 1.5, in_weight: 0, out_weight: 0, interpolation: 'linear' },
+            { time: 1, value: 1.5, in_tangent: 1.5, out_tangent: 0, in_weight: 0, out_weight: 0, interpolation: 'linear' },
+          ],
+        },
+      ],
+      saved: false,
+    },
+  })
+  assert.match(readFormatted, /编辑器动作完成：get_animation_clip · job job-test-anim-read \(exit=0\)/)
+  assert.match(readFormatted, /动画片段：Assets\/Game\/Animations\/Door\.anim/)
+  assert.match(readFormatted, /时长：1 秒 · 采样率：30 fps · 循环：是 \(Loop\) · 曲线数：10/)
+  assert.match(readFormatted, /- \(根对象\) localPosition\.y \(m_LocalPosition\.y\) · Transform\/float · 2 关键帧/)
+  assert.match(readFormatted, /t=0 value=0 in=0 out=1\.5 interp=linear/)
+  assert.match(readFormatted, /t=1 value=1\.5 in=1\.5 out=0 interp=linear/)
+
+  const writeFormatted = formatEditorResult({
+    job: { id: 'job-test-anim-write', exit_code: 0 },
+    response: {
+      action: 'set_animation_clip',
+      message: '已替换动画片段（1 组曲线 / 3 条标量曲线 / 2 关键帧）并保存。',
+      animation_clip_path: clipPath,
+      animation_length: 1,
+      animation_frame_rate: 30,
+      animation_wrap_mode: 'Loop',
+      animation_loop: true,
+      animation_curve_count: 3,
+      animation_curves: [],
+      animation_clip_created: false,
+      applied_curve_count: 1,
+      animation_binding_count: 3,
+      keyframe_count: 2,
+      saved: true,
+    },
+  })
+  assert.match(writeFormatted, /编辑器动作完成：set_animation_clip · job job-test-anim-write \(exit=0\)/)
+  assert.match(writeFormatted, /写入：替换 · 1 组曲线 \/ 3 条标量曲线 \/ 2 关键帧 · 已保存动画片段/)
+
+  const previewFormatted = formatEditorResult({
+    job: { id: 'job-test-anim-preview', exit_code: 0 },
+    response: {
+      action: 'capture_preview',
+      message: '已生成场景预览截图：scene / scene · 320×320（7173 字节）。',
+      preview_kind: 'scene',
+      preview_width: 320,
+      preview_height: 320,
+      preview_bytes: 7173,
+      preview_path: '/tmp/preview.png',
+      scene_path: scenePath,
+      preview_animation_applied: true,
+      preview_animation_clip_path: clipPath,
+      preview_animation_object_path: 'Actor',
+      preview_animation_time: 1,
+      preview_animation_length: 1,
+    },
+  })
+  assert.match(previewFormatted, /动画采样：Assets\/Game\/Animations\/Door\.anim → Actor @ 1 秒（片段长度 1 秒）/)
+  const assetFormatted = formatEditorResult({
+    job: { id: 'job-test-anim-asset-preview', exit_code: 0 },
+    response: {
+      action: 'capture_preview',
+      message: '已生成资产预览截图：asset / prefab · 320×320（8095 字节）。',
+      preview_kind: 'asset',
+      preview_asset_type: 'prefab',
+      preview_width: 320,
+      preview_height: 320,
+      preview_bytes: 8095,
+      preview_path: '/tmp/actor.png',
+      asset_path: prefabPath,
+      preview_transparent: true,
+      preview_animation_applied: true,
+      preview_animation_clip_path: clipPath,
+      preview_animation_object_path: '',
+      preview_animation_time: 1,
+      preview_animation_length: 1,
+    },
+  })
+  assert.match(assetFormatted, /透明背景 RGBA/)
+  assert.match(assetFormatted, /动画采样：Assets\/Game\/Animations\/Door\.anim → \(根对象\) @ 1 秒（片段长度 1 秒）/)
+
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  const schema = editorTool.parameters.properties
+  for (const action of ['get_animation_clip', 'set_animation_clip']) assert.ok(schema.action.enum.includes(action), action)
+  assert.match(editorTool.description, /get_animation_clip/)
+  assert.match(editorTool.description, /set_animation_clip/)
+  assert.match(editorTool.description, /SampleAnimation|采样/)
+  assert.equal(schema.animation_clip_path.type, 'string')
+  assert.equal(schema.animation_object_path.type, 'string')
+  assert.equal(schema.animation_time.type, 'number')
+  assert.equal(schema.animation_time.minimum, 0)
+  assert.equal(schema.animation_time.maximum, 3600)
+  assert.equal(schema.loop.type, 'boolean')
+  assert.equal(schema.frame_rate.type, 'integer')
+  assert.equal(schema.frame_rate.minimum, 1)
+  assert.equal(schema.frame_rate.maximum, 240)
+  assert.equal(schema.curves.type, 'array')
+  assert.equal(schema.curves.minItems, 1)
+  assert.equal(schema.curves.maxItems, 24)
+  assert.deepEqual(schema.curves.items.required, ['property', 'keys'])
+  assert.equal(schema.curves.items.additionalProperties, false)
+  assert.deepEqual(schema.curves.items.properties.property.enum, ANIMATION_PROPERTY_TYPES)
+  assert.equal(schema.curves.items.properties.keys.minItems, 1)
+  assert.equal(schema.curves.items.properties.keys.maxItems, 256)
+  assert.deepEqual(schema.curves.items.properties.keys.items.required, ['time', 'value'])
+  assert.deepEqual(schema.curves.items.properties.keys.items.properties.interpolation.enum, ANIMATION_INTERPOLATIONS)
+  for (const fragment of ['get_animation_clip', 'set_animation_clip', 'animation_object_path', '版本低于 0.7.21']) {
+    assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
+  }
+
+  const templatePath = path.join(root, 'templates', 'unity-slice', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
+  const templateBridge = fs.readFileSync(templatePath, 'utf8')
+  for (const fragment of [
+    'GetAnimationClip(', 'SetAnimationClip(', 'FillAnimationClipResponse(', 'SampleTransformAnimation(', 'ApplyScenePreviewAnimation(',
+    'AnimationPoseBackup', 'LoadPreviewAnimationClip(', 'ResolveAssetAnimationTarget(', 'FindRelativeTransform(', 'NormalizeAnimationBindingPath(',
+    'MapAnimationPropertyName(', 'AnimationKeyInterpolation(', 'ClampForever', 'preview_animation_applied', 'has_animation_time',
+    'animation_clip_created', 'request.curves', 'm_LocalRotation.', 'exceeds clip length', 'animation target object not found',
+    'animation_object_path', 'animation_clip_path', 'BridgeVersion = "0.7.21"',
+  ]) {
+    assert.ok(templateBridge.includes(fragment), `unity-slice bridge is missing ${fragment}`)
+  }
+
+  const templateHash = createHash('sha256').update(templateBridge).digest('hex')
+  const bridgePaths = [templatePath]
+  for (const template of ['rollball-3d']) bridgePaths.push(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'))
+  for (const entry of fs.readdirSync(path.join(root, 'examples', 'probes'), { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const probeBridge = path.join(root, 'examples', 'probes', entry.name, 'UnityProject', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
+    if (fs.existsSync(probeBridge)) bridgePaths.push(probeBridge)
+  }
+  assert.equal(bridgePaths.length, 13, 'expected 2 template bridges + 11 probe bridges')
+  for (const bridgePath of bridgePaths) {
+    assert.ok(fs.existsSync(bridgePath), `${bridgePath} missing`)
+    const hash = createHash('sha256').update(fs.readFileSync(bridgePath)).digest('hex')
+    assert.equal(hash, templateHash, `${path.relative(root, bridgePath)} bridge is not synced to ${MIN_BRIDGE_VERSION}`)
+  }
+
+  const probeRoot = path.join(root, 'examples', 'probes', 'animation-clip')
+  const probeTest = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'AnimLab', 'Tests', 'Editor', 'AnimationClipTests.cs'), 'utf8')
+  for (const fragment of ['LiftClipHasExpectedTransformCurves', 'ActorPrefabMatchesAnimationRig', 'm_LocalPosition.y', 'm_LocalRotation.y', 'Smooth two-key curve should ease through 1.2 at mid-time', 'Actor should contain root + Cube + Arm']) {
+    assert.ok(probeTest.includes(fragment), `animation-clip probe test is missing ${fragment}`)
+  }
+  const animDir = path.join(probeRoot, 'UnityProject', 'Assets', 'AnimLab')
+  for (const file of ['Lift.anim', 'Actor.prefab', 'Lab.unity', 'Accent.mat', 'Dark.mat']) {
+    assert.ok(fs.existsSync(path.join(animDir, file)), `${file} missing`)
+  }
+  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(animDir, 'Lift.anim'))).digest('hex').toUpperCase(), '8D5F1D0DF3ED42EBCFD5ADEB75DFAAD7E966BB499BFFA22325082E616853F511')
+  for (const [file, bytes, colorType] of [
+    ['Previews/scene-t0.png', 5084, 2],
+    ['Previews/scene-t1.png', 6201, 2],
+    ['Previews/actor-t0.png', 5410, 6],
+    ['Previews/actor-t1.png', 8095, 6],
+  ]) {
+    const filePath = path.join(probeRoot, file)
+    const buffer = fs.readFileSync(filePath)
+    assert.equal(buffer.length, bytes, `${file} size changed`)
+    assert.deepEqual(imageDimensions(filePath), { width: 320, height: 320, format: 'png' })
+    assert.equal(buffer[25], colorType, `${file} PNG color type`)
+  }
+  assert.notDeepEqual(fs.readFileSync(path.join(probeRoot, 'Previews/scene-t0.png')), fs.readFileSync(path.join(probeRoot, 'Previews/scene-t1.png')))
+  assert.notDeepEqual(fs.readFileSync(path.join(probeRoot, 'Previews/actor-t0.png')), fs.readFileSync(path.join(probeRoot, 'Previews/actor-t1.png')))
+
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  assert.equal(probeTasks.tasks[0].id, 'T1')
+  assert.equal(probeTasks.tasks[0].status, 'done')
+  const latestEvidence = probeTasks.tasks[0].evidence.at(-1)
+  const editModeCheck = latestEvidence.verified.checks.find(check => check.tests && check.tests.platform === 'EditMode')
+  assert.ok(editModeCheck, 'EditMode check missing from animation-clip probe evidence')
+  assert.equal(editModeCheck.tests.passed, 9)
+  assert.equal(editModeCheck.tests.total, 9)
+  const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')
 })
 

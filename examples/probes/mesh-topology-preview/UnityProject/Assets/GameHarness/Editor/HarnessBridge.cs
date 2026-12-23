@@ -86,6 +86,13 @@ namespace GameHarness.Bridge
         public int mesh_index;
         public bool overwrite;
         public BridgePrefabStep[] steps;
+        public string animation_clip_path;
+        public string animation_object_path;
+        public float animation_time;
+        public bool has_animation_time;
+        public bool loop;
+        public int frame_rate;
+        public BridgeAnimationCurveSpec[] curves;
     }
 
     [Serializable]
@@ -186,6 +193,46 @@ namespace GameHarness.Bridge
         public string[] material_paths;
         public int material_count;
         public int mesh_submesh_count;
+    }
+
+    [Serializable]
+    public class BridgeAnimationKeyframeSpec
+    {
+        public float time;
+        public float[] value;
+        public string interpolation;
+    }
+
+    [Serializable]
+    public class BridgeAnimationCurveSpec
+    {
+        public string path;
+        public string property;
+        public BridgeAnimationKeyframeSpec[] keys;
+    }
+
+    [Serializable]
+    public class BridgeAnimationKeyframeInfo
+    {
+        public float time;
+        public float value;
+        public float in_tangent;
+        public float out_tangent;
+        public float in_weight;
+        public float out_weight;
+        public string interpolation;
+    }
+
+    [Serializable]
+    public class BridgeAnimationCurveInfo
+    {
+        public string path;
+        public string property;
+        public string unity_property;
+        public string property_type;
+        public string type;
+        public int key_count;
+        public BridgeAnimationKeyframeInfo[] keys;
     }
 
     [Serializable]
@@ -296,6 +343,23 @@ namespace GameHarness.Bridge
         public float[] prefab_bounds_size;
         public int applied_count;
         public string[] modified_paths;
+        public string animation_clip_path;
+        public string animation_clip_name;
+        public float animation_length;
+        public float animation_frame_rate;
+        public string animation_wrap_mode;
+        public bool animation_loop;
+        public BridgeAnimationCurveInfo[] animation_curves;
+        public int animation_curve_count;
+        public int animation_binding_count;
+        public int applied_curve_count;
+        public int keyframe_count;
+        public bool animation_clip_created;
+        public bool preview_animation_applied;
+        public string preview_animation_clip_path;
+        public string preview_animation_object_path;
+        public float preview_animation_time;
+        public float preview_animation_length;
 
         public BridgeResponse()
         {
@@ -344,6 +408,12 @@ namespace GameHarness.Bridge
             prefab_bounds_center = new float[0];
             prefab_bounds_size = new float[0];
             modified_paths = new string[0];
+            animation_clip_path = "";
+            animation_clip_name = "";
+            animation_wrap_mode = "";
+            animation_curves = new BridgeAnimationCurveInfo[0];
+            preview_animation_clip_path = "";
+            preview_animation_object_path = "";
         }
     }
 
@@ -353,7 +423,7 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.20";
+        public const string BridgeVersion = "0.7.21";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
@@ -369,6 +439,12 @@ namespace GameHarness.Bridge
         private const float MaxPreviewOrthoSize = 10000f;
         private const float MinPreviewLightIntensity = 0.01f;
         private const float MaxPreviewLightIntensity = 8f;
+        private const int MaxAnimationCurves = 24;
+        private const int MaxAnimationKeysPerCurve = 256;
+        private const int MaxAnimationTotalKeys = 4096;
+        private const int MaxAnimationBindings = 64;
+        private const int MaxAnimationFrameRate = 240;
+        private const float MaxAnimationTime = 3600f;
 
         private sealed class PreviewSettings
         {
@@ -464,6 +540,8 @@ namespace GameHarness.Bridge
                 case "sync_mesh_references": SyncMeshReferences(request, response); break;
                 case "get_prefab": GetPrefab(request, response); break;
                 case "edit_prefab": EditPrefab(request, response); break;
+                case "get_animation_clip": GetAnimationClip(request, response); break;
+                case "set_animation_clip": SetAnimationClip(request, response); break;
                 case "capture_preview": CapturePreview(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
@@ -2690,6 +2768,241 @@ namespace GameHarness.Bridge
             return prefabPath;
         }
 
+        private static string NormalizeAnimationClipPath(string raw)
+        {
+            string clipPath = NormalizeAssetPath(raw);
+            if (Array.IndexOf(clipPath.Split('/'), "..") >= 0)
+                throw new Exception("animation clip path cannot contain '..': " + raw);
+            if (!clipPath.EndsWith(".anim", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("animation_clip_path must end with .anim: " + raw);
+            return clipPath;
+        }
+
+        private static string NormalizeAnimationBindingPath(string raw)
+        {
+            string p = (raw ?? "").Trim().Replace('\\', '/');
+            if (p.Length == 0) return "";
+            if (p.StartsWith("/", StringComparison.Ordinal) || p.EndsWith("/", StringComparison.Ordinal) || p.Contains("//"))
+                throw new Exception("animation curve path cannot start/end with '/' or contain '//': " + raw);
+            foreach (string part in p.Split('/'))
+                if (part.Length == 0 || part == "." || part == "..")
+                    throw new Exception("animation curve path contains an invalid segment: " + raw);
+            return p;
+        }
+
+        private static string MapAnimationPropertyName(string propertyName)
+        {
+            string name = propertyName ?? "";
+            if (name.StartsWith("m_LocalPosition.", StringComparison.Ordinal)) return "localPosition." + name.Substring("m_LocalPosition.".Length);
+            if (name.StartsWith("m_LocalRotation.", StringComparison.Ordinal)) return "localRotation." + name.Substring("m_LocalRotation.".Length);
+            if (name.StartsWith("m_LocalScale.", StringComparison.Ordinal)) return "localScale." + name.Substring("m_LocalScale.".Length);
+            return name;
+        }
+
+        private static AnimationUtility.TangentMode AnimationTangentMode(string interpolation)
+        {
+            switch ((interpolation ?? "linear").Trim().ToLowerInvariant())
+            {
+                case "constant": return AnimationUtility.TangentMode.Constant;
+                case "smooth": return AnimationUtility.TangentMode.ClampedAuto;
+                default: return AnimationUtility.TangentMode.Linear;
+            }
+        }
+
+        private static string AnimationKeyInterpolation(AnimationCurve curve, int index)
+        {
+            AnimationUtility.TangentMode left = AnimationUtility.GetKeyLeftTangentMode(curve, index);
+            AnimationUtility.TangentMode right = AnimationUtility.GetKeyRightTangentMode(curve, index);
+            if (left == AnimationUtility.TangentMode.Constant && right == AnimationUtility.TangentMode.Constant) return "constant";
+            if (left == AnimationUtility.TangentMode.Linear && right == AnimationUtility.TangentMode.Linear) return "linear";
+            return "smooth";
+        }
+
+        private static void FillAnimationClipResponse(AnimationClip clip, string clipPath, BridgeResponse response)
+        {
+            response.animation_clip_path = clipPath;
+            response.animation_clip_name = clip.name;
+            response.animation_length = clip.length;
+            response.animation_frame_rate = clip.frameRate;
+            response.animation_wrap_mode = clip.wrapMode.ToString();
+            response.animation_loop = clip.wrapMode == WrapMode.Loop || clip.wrapMode == WrapMode.PingPong;
+            EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+            var rows = new List<BridgeAnimationCurveInfo>();
+            foreach (EditorCurveBinding binding in bindings)
+            {
+                AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, binding);
+                if (curve == null) continue;
+                Keyframe[] rawKeys = curve.keys ?? new Keyframe[0];
+                var keyRows = new List<BridgeAnimationKeyframeInfo>();
+                for (int i = 0; i < rawKeys.Length; i++)
+                {
+                    Keyframe key = rawKeys[i];
+                    keyRows.Add(new BridgeAnimationKeyframeInfo
+                    {
+                        time = key.time,
+                        value = key.value,
+                        in_tangent = key.inTangent,
+                        out_tangent = key.outTangent,
+                        in_weight = key.inWeight,
+                        out_weight = key.outWeight,
+                        interpolation = AnimationKeyInterpolation(curve, i),
+                    });
+                }
+                rows.Add(new BridgeAnimationCurveInfo
+                {
+                    path = binding.path ?? "",
+                    property = MapAnimationPropertyName(binding.propertyName),
+                    unity_property = binding.propertyName ?? "",
+                    property_type = binding.type != null ? binding.type.Name : "",
+                    type = "float",
+                    key_count = rawKeys.Length,
+                    keys = keyRows.ToArray(),
+                });
+            }
+            rows.Sort((a, b) =>
+            {
+                int byPath = StringComparer.Ordinal.Compare(a.path ?? "", b.path ?? "");
+                return byPath != 0 ? byPath : StringComparer.Ordinal.Compare(a.unity_property ?? "", b.unity_property ?? "");
+            });
+            response.animation_curves = rows.ToArray();
+            response.animation_curve_count = rows.Count;
+            response.animation_binding_count = rows.Count;
+        }
+
+        private static void GetAnimationClip(BridgeRequest request, BridgeResponse response)
+        {
+            string clipPath = NormalizeAnimationClipPath(request.animation_clip_path);
+            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+            if (clip == null) throw new Exception("animation clip not found: " + clipPath);
+            FillAnimationClipResponse(clip, clipPath, response);
+            response.saved = false;
+            response.message = "已读取动画片段（" + response.animation_curve_count + " 条标量曲线，时长 "
+                + response.animation_length.ToString("0.###", CultureInfo.InvariantCulture) + " 秒，只读未保存）。";
+        }
+
+        private static void SetAnimationClip(BridgeRequest request, BridgeResponse response)
+        {
+            string clipPath = NormalizeAnimationClipPath(request.animation_clip_path);
+            int frameRate = request.frame_rate > 0 ? request.frame_rate : 30;
+            if (frameRate < 1 || frameRate > MaxAnimationFrameRate)
+                throw new Exception("frame_rate must be between 1 and " + MaxAnimationFrameRate);
+            BridgeAnimationCurveSpec[] specs = request.curves ?? new BridgeAnimationCurveSpec[0];
+            if (specs.Length == 0) throw new Exception("set_animation_clip requires at least one curve");
+            if (specs.Length > MaxAnimationCurves)
+                throw new Exception("set_animation_clip is limited to " + MaxAnimationCurves + " curves per call");
+            var pendingBindings = new List<EditorCurveBinding>();
+            var pendingCurves = new List<AnimationCurve>();
+            var seenCurves = new HashSet<string>();
+            int totalKeys = 0;
+            for (int curveIndex = 0; curveIndex < specs.Length; curveIndex++)
+            {
+                BridgeAnimationCurveSpec spec = specs[curveIndex];
+                if (spec == null) throw new Exception("curves[" + curveIndex + "] is null");
+                string property = (spec.property ?? "").Trim();
+                string prefix;
+                string[] axes;
+                bool isRotation = false;
+                if (property == "localPosition") { prefix = "m_LocalPosition"; axes = new[] { "x", "y", "z" }; }
+                else if (property == "localRotation") { prefix = "m_LocalRotation"; axes = new[] { "x", "y", "z", "w" }; isRotation = true; }
+                else if (property == "localScale") { prefix = "m_LocalScale"; axes = new[] { "x", "y", "z" }; }
+                else throw new Exception("curves[" + curveIndex + "].property must be localPosition / localRotation / localScale: " + (spec.property ?? ""));
+                string path = NormalizeAnimationBindingPath(spec.path);
+                string identity = path + "|" + property;
+                if (!seenCurves.Add(identity))
+                    throw new Exception("curves[" + curveIndex + "] duplicates path/property: " + (path.Length == 0 ? "(root)" : path) + " / " + property);
+                BridgeAnimationKeyframeSpec[] keys = spec.keys ?? new BridgeAnimationKeyframeSpec[0];
+                if (keys.Length == 0) throw new Exception("curves[" + curveIndex + "] requires at least one keyframe");
+                if (keys.Length > MaxAnimationKeysPerCurve)
+                    throw new Exception("curves[" + curveIndex + "] is limited to " + MaxAnimationKeysPerCurve + " keyframes");
+                totalKeys += keys.Length;
+                if (totalKeys > MaxAnimationTotalKeys)
+                    throw new Exception("set_animation_clip is limited to " + MaxAnimationTotalKeys + " keyframes in total");
+                var componentKeys = new Keyframe[axes.Length][];
+                for (int c = 0; c < axes.Length; c++) componentKeys[c] = new Keyframe[keys.Length];
+                string[] interpolations = new string[keys.Length];
+                float previousTime = float.NegativeInfinity;
+                for (int keyIndex = 0; keyIndex < keys.Length; keyIndex++)
+                {
+                    BridgeAnimationKeyframeSpec key = keys[keyIndex];
+                    if (key == null) throw new Exception("curves[" + curveIndex + "].keys[" + keyIndex + "] is null");
+                    RequireFinite(key.time, "curves[" + curveIndex + "].keys[" + keyIndex + "].time");
+                    if (key.time < 0f || key.time > MaxAnimationTime)
+                        throw new Exception("curves[" + curveIndex + "].keys[" + keyIndex + "].time must be between 0 and " + MaxAnimationTime);
+                    if (key.time <= previousTime)
+                        throw new Exception("curves[" + curveIndex + "].keys[" + keyIndex + "].time must be strictly increasing");
+                    previousTime = key.time;
+                    float[] values = key.value ?? new float[0];
+                    if (values.Length != axes.Length)
+                        throw new Exception("curves[" + curveIndex + "].keys[" + keyIndex + "].value must have " + axes.Length + " numbers for " + property);
+                    float[] copy = new float[axes.Length];
+                    for (int c = 0; c < axes.Length; c++)
+                    {
+                        RequireFinite(values[c], "curves[" + curveIndex + "].keys[" + keyIndex + "].value[" + c + "]");
+                        if (Mathf.Abs(values[c]) > 1e6f) throw new Exception("curves[" + curveIndex + "].keys[" + keyIndex + "].value[" + c + "] exceeds magnitude limit 1e6");
+                        copy[c] = values[c];
+                    }
+                    if (isRotation)
+                    {
+                        double len = Math.Sqrt((double)copy[0] * copy[0] + (double)copy[1] * copy[1] + (double)copy[2] * copy[2] + (double)copy[3] * copy[3]);
+                        if (len < 1e-4) throw new Exception("curves[" + curveIndex + "].keys[" + keyIndex + "].value quaternion cannot be zero (x,y,z,w)");
+                        for (int c = 0; c < axes.Length; c++) copy[c] = (float)(copy[c] / len);
+                    }
+                    string interpolation = string.IsNullOrEmpty(key.interpolation) ? "linear" : key.interpolation.Trim().ToLowerInvariant();
+                    if (interpolation != "linear" && interpolation != "constant" && interpolation != "smooth")
+                        throw new Exception("curves[" + curveIndex + "].keys[" + keyIndex + "].interpolation must be linear / constant / smooth: " + key.interpolation);
+                    interpolations[keyIndex] = interpolation;
+                    for (int c = 0; c < axes.Length; c++)
+                        componentKeys[c][keyIndex] = new Keyframe(key.time, copy[c], 0f, 0f);
+                }
+                int nextBindings = pendingBindings.Count + axes.Length;
+                if (nextBindings > MaxAnimationBindings)
+                    throw new Exception("set_animation_clip expands to more than " + MaxAnimationBindings + " scalar curves");
+                for (int c = 0; c < axes.Length; c++)
+                {
+                    AnimationCurve scalar = new AnimationCurve(componentKeys[c]);
+                    for (int keyIndex = 0; keyIndex < keys.Length; keyIndex++)
+                    {
+                        AnimationUtility.TangentMode mode = AnimationTangentMode(interpolations[keyIndex]);
+                        AnimationUtility.SetKeyLeftTangentMode(scalar, keyIndex, mode);
+                        AnimationUtility.SetKeyRightTangentMode(scalar, keyIndex, mode);
+                    }
+                    pendingCurves.Add(scalar);
+                    pendingBindings.Add(EditorCurveBinding.FloatCurve(path, typeof(Transform), prefix + "." + axes[c]));
+                }
+            }
+            bool created = false;
+            bool existed = File.Exists(Path.Combine(ProjectRoot(), clipPath));
+            AnimationClip clip;
+            if (existed)
+            {
+                clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+                if (clip == null) throw new Exception("asset exists but is not an AnimationClip: " + clipPath);
+                clip.ClearCurves();
+            }
+            else
+            {
+                EnsureAssetFolder(Path.GetDirectoryName(clipPath).Replace('\\', '/'));
+                clip = new AnimationClip();
+                AssetDatabase.CreateAsset(clip, clipPath);
+                created = true;
+            }
+            clip.frameRate = frameRate;
+            clip.wrapMode = request.loop ? WrapMode.Loop : WrapMode.ClampForever;
+            for (int i = 0; i < pendingBindings.Count; i++)
+                AnimationUtility.SetEditorCurve(clip, pendingBindings[i], pendingCurves[i]);
+            EditorUtility.SetDirty(clip);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            AnimationClip savedClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath) ?? clip;
+            FillAnimationClipResponse(savedClip, clipPath, response);
+            response.animation_clip_created = created;
+            response.applied_curve_count = specs.Length;
+            response.keyframe_count = totalKeys;
+            response.saved = true;
+            response.message = "已" + (created ? "创建" : "替换") + "动画片段（" + specs.Length + " 组曲线 / "
+                + pendingBindings.Count + " 条标量曲线 / " + totalKeys + " 关键帧）并保存。";
+        }
+
         private static GameObject FindPrefabObject(GameObject root, string objectPath)
         {
             if (root == null || string.IsNullOrEmpty(objectPath)) return null;
@@ -3776,6 +4089,21 @@ namespace GameHarness.Bridge
         private static void CaptureScenePreview(BridgeRequest request, string outputPath, int width, int height, Color background, bool hasBackgroundOverride, PreviewSettings settings, BridgeResponse response)
         {
             Scene scene = ActiveSceneFor(request);
+            AnimationClip animationClip = LoadPreviewAnimationClip(request);
+            GameObject animationTarget = null;
+            AnimationPoseBackup backup = ApplyScenePreviewAnimation(scene, request, animationClip, out animationTarget);
+            try
+            {
+                CaptureScenePreviewInScene(request, scene, outputPath, width, height, background, hasBackgroundOverride, settings, response, animationClip, animationTarget);
+            }
+            finally
+            {
+                if (backup != null) backup.Restore();
+            }
+        }
+
+        private static void CaptureScenePreviewInScene(BridgeRequest request, Scene scene, string outputPath, int width, int height, Color background, bool hasBackgroundOverride, PreviewSettings settings, BridgeResponse response, AnimationClip animationClip, GameObject animationTarget)
+        {
             Camera cam = null;
             string cameraPath = "";
             if (!string.IsNullOrEmpty(request.object_path))
@@ -3907,6 +4235,14 @@ namespace GameHarness.Bridge
                 response.preview_transparent = settings.transparentBackground;
                 response.scene_path = scene.path ?? "";
                 if (!string.IsNullOrEmpty(cameraPath)) response.object_path = cameraPath;
+                if (animationClip != null)
+                {
+                    response.preview_animation_applied = true;
+                    response.preview_animation_clip_path = AssetDatabase.GetAssetPath(animationClip) ?? "";
+                    response.preview_animation_object_path = PathOf(animationTarget.transform);
+                    response.preview_animation_time = request.animation_time;
+                    response.preview_animation_length = animationClip.length;
+                }
             }
             finally
             {
@@ -4000,6 +4336,19 @@ namespace GameHarness.Bridge
                 }
                 if (root.scene != activeScene) SceneManager.MoveGameObjectToScene(root, activeScene);
 
+                AnimationClip animationClip = null;
+                GameObject animationTarget = null;
+                if (request.has_animation_time)
+                {
+                    animationClip = LoadPreviewAnimationClip(request);
+                    if (!(asset is GameObject))
+                        throw new Exception("capture_preview animation sampling requires a prefab or model asset: " + assetPath);
+                    animationTarget = ResolveAssetAnimationTarget(root, request.animation_object_path);
+                    if (animationTarget == null)
+                        throw new Exception("animation target object not found in asset: " + (request.animation_object_path ?? ""));
+                    SampleTransformAnimation(animationTarget, animationClip, request.animation_time);
+                }
+
                 Bounds bounds;
                 if (!TryGetObjectRendererBounds(root, out bounds))
                     throw new Exception("asset has no enabled Renderer to preview: " + assetPath);
@@ -4036,6 +4385,14 @@ namespace GameHarness.Bridge
                 response.preview_bytes = png.Length;
                 response.preview_transparent = settings.transparentBackground;
                 response.asset_path = assetPath;
+                if (animationClip != null)
+                {
+                    response.preview_animation_applied = true;
+                    response.preview_animation_clip_path = AssetDatabase.GetAssetPath(animationClip) ?? "";
+                    response.preview_animation_object_path = PathOf(animationTarget.transform);
+                    response.preview_animation_time = request.animation_time;
+                    response.preview_animation_length = animationClip.length;
+                }
             }
             finally
             {
@@ -4047,6 +4404,188 @@ namespace GameHarness.Bridge
                 foreach (UnityEngine.Object temp in tempObjects)
                     if (temp != null) UnityEngine.Object.DestroyImmediate(temp);
             }
+        }
+
+        private sealed class TransformPoseSnapshot
+        {
+            public Transform transform;
+            public Vector3 localPosition;
+            public Quaternion localRotation;
+            public Vector3 localScale;
+            public bool activeSelf;
+        }
+
+        private sealed class AnimationPoseBackup
+        {
+            public readonly List<TransformPoseSnapshot> items = new List<TransformPoseSnapshot>();
+
+            public void Restore()
+            {
+                foreach (TransformPoseSnapshot item in items)
+                {
+                    if (item.transform == null) continue;
+                    item.transform.localPosition = item.localPosition;
+                    item.transform.localRotation = item.localRotation;
+                    item.transform.localScale = item.localScale;
+                    if (item.transform.gameObject.activeSelf != item.activeSelf)
+                        item.transform.gameObject.SetActive(item.activeSelf);
+                }
+            }
+        }
+
+        private static AnimationClip LoadPreviewAnimationClip(BridgeRequest request)
+        {
+            string rawClip = (request.animation_clip_path ?? "").Trim();
+            bool hasClip = rawClip.Length > 0;
+            if (!request.has_animation_time)
+            {
+                if (hasClip) throw new Exception("animation_time is required when animation_clip_path is set");
+                if (!string.IsNullOrEmpty((request.animation_object_path ?? "").Trim()))
+                    throw new Exception("animation_object_path requires animation_clip_path and animation_time");
+                return null;
+            }
+            if (!hasClip) throw new Exception("animation_clip_path is required when animation_time is set");
+            string clipPath = NormalizeAnimationClipPath(rawClip);
+            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+            if (clip == null) throw new Exception("animation clip not found: " + clipPath);
+            RequireFinite(request.animation_time, "animation_time");
+            if (request.animation_time < 0f || request.animation_time > MaxAnimationTime)
+                throw new Exception("animation_time must be between 0 and " + MaxAnimationTime);
+            if (request.animation_time > clip.length + 0.0001f)
+                throw new Exception("animation_time " + request.animation_time.ToString("0.###", CultureInfo.InvariantCulture)
+                    + " exceeds clip length " + clip.length.ToString("0.###", CultureInfo.InvariantCulture));
+            return clip;
+        }
+
+        private static Transform FindRelativeTransform(Transform root, string relativePath)
+        {
+            if (root == null) return null;
+            if (string.IsNullOrEmpty(relativePath)) return root;
+            string[] parts = relativePath.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            Transform current = root;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                current = current.Find(parts[i]);
+                if (current == null) return null;
+            }
+            return current;
+        }
+
+        private static int AxisIndex(char axis)
+        {
+            if (axis == 'x') return 0;
+            if (axis == 'y') return 1;
+            if (axis == 'z') return 2;
+            if (axis == 'w') return 3;
+            return -1;
+        }
+
+        private static void SampleTransformAnimation(GameObject target, AnimationClip clip, float time)
+        {
+            if (target == null || clip == null) return;
+            EditorCurveBinding[] bindings = AnimationUtility.GetCurveBindings(clip);
+            var positions = new Dictionary<Transform, Vector3>();
+            var rotations = new Dictionary<Transform, Quaternion>();
+            var scales = new Dictionary<Transform, Vector3>();
+            foreach (EditorCurveBinding binding in bindings)
+            {
+                if (binding.type != typeof(Transform)) continue;
+                string propertyName = binding.propertyName ?? "";
+                int dot = propertyName.LastIndexOf('.');
+                if (dot < 0) continue;
+                string prefix = propertyName.Substring(0, dot);
+                int axis = AxisIndex(propertyName[dot + 1]);
+                if (axis < 0) continue;
+                bool isPosition = prefix == "m_LocalPosition";
+                bool isRotation = prefix == "m_LocalRotation";
+                bool isScale = prefix == "m_LocalScale";
+                if (!isPosition && !isRotation && !isScale) continue;
+                Transform targetTransform = FindRelativeTransform(target.transform, binding.path);
+                if (targetTransform == null) continue;
+                AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, binding);
+                if (curve == null) continue;
+                float value = curve.Evaluate(time);
+                if (isPosition)
+                {
+                    Vector3 current;
+                    if (!positions.TryGetValue(targetTransform, out current)) current = targetTransform.localPosition;
+                    current[axis] = value;
+                    positions[targetTransform] = current;
+                }
+                else if (isScale)
+                {
+                    Vector3 current;
+                    if (!scales.TryGetValue(targetTransform, out current)) current = targetTransform.localScale;
+                    current[axis] = value;
+                    scales[targetTransform] = current;
+                }
+                else
+                {
+                    Quaternion current;
+                    if (!rotations.TryGetValue(targetTransform, out current)) current = targetTransform.localRotation;
+                    if (axis == 0) current.x = value;
+                    else if (axis == 1) current.y = value;
+                    else if (axis == 2) current.z = value;
+                    else current.w = value;
+                    rotations[targetTransform] = current;
+                }
+            }
+            foreach (KeyValuePair<Transform, Vector3> pair in positions)
+                if (pair.Key != null) pair.Key.localPosition = pair.Value;
+            foreach (KeyValuePair<Transform, Vector3> pair in scales)
+                if (pair.Key != null) pair.Key.localScale = pair.Value;
+            foreach (KeyValuePair<Transform, Quaternion> pair in rotations)
+            {
+                if (pair.Key == null) continue;
+                Quaternion q = pair.Value;
+                double length = Math.Sqrt((double)q.x * q.x + (double)q.y * q.y + (double)q.z * q.z + (double)q.w * q.w);
+                if (length > 1e-6) q = new Quaternion((float)(q.x / length), (float)(q.y / length), (float)(q.z / length), (float)(q.w / length));
+                pair.Key.localRotation = q;
+            }
+        }
+
+        private static AnimationPoseBackup ApplyScenePreviewAnimation(Scene scene, BridgeRequest request, AnimationClip clip, out GameObject target)
+        {
+            target = null;
+            if (clip == null) return null;
+            string targetPath = NormalizeObjectPath(request.animation_object_path ?? "");
+            if (string.IsNullOrEmpty(targetPath))
+                throw new Exception("animation_object_path is required for scene preview animation sampling");
+            target = FindByPath(scene, targetPath);
+            if (target == null)
+                throw new Exception("animation target object not found: " + (request.animation_object_path ?? ""));
+            var backup = new AnimationPoseBackup();
+            foreach (Transform t in target.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == null) continue;
+                backup.items.Add(new TransformPoseSnapshot
+                {
+                    transform = t,
+                    localPosition = t.localPosition,
+                    localRotation = t.localRotation,
+                    localScale = t.localScale,
+                    activeSelf = t.gameObject.activeSelf,
+                });
+            }
+            SampleTransformAnimation(target, clip, request.animation_time);
+            return backup;
+        }
+
+        private static GameObject ResolveAssetAnimationTarget(GameObject root, string rawPath)
+        {
+            if (root == null) return null;
+            string path = NormalizeAnimationBindingPath(rawPath);
+            if (path.Length == 0) return root;
+            string[] parts = path.Split('/');
+            if (parts.Length == 1 && parts[0] == root.name) return root;
+            Transform current = root.transform;
+            int start = parts.Length > 1 && parts[0] == root.name ? 1 : 0;
+            for (int i = start; i < parts.Length; i++)
+            {
+                current = current.Find(parts[i]);
+                if (current == null) return null;
+            }
+            return current == null ? null : current.gameObject;
         }
 
         private static void CapturePreview(BridgeRequest request, BridgeResponse response)

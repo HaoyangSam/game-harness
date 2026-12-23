@@ -1,0 +1,95 @@
+{
+  "next_task": 2,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "新建 animation-clip 探针并真实 Unity 验证 V0.7.21",
+      "description": "在独立探针工程中通过真实编辑器动作搭建 Actor 动画夹具、读写 Lift.anim、采样场景与预制体预览，并补 EditMode 数据测试。",
+      "acceptance": "AnimationClipTests 及探针 EditMode 测试全部通过，且在 t=0/t=1 产出内容不同的场景预览与透明资产预览 PNG",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-my06ufv5-3666 passed，EditMode 9/9（含 AnimationClipTests 2/2）通过；job-my06us09-c0ae passed（scene t1）；job-my06v0ch-77d0 passed（scene t0）；job-my06v8hn-ba36 passed（prefab 透明资产 t1）",
+          "at": "2026-12-23T13:49:22.736Z",
+          "verified": {
+            "text": "job-my06ufv5-3666 passed，EditMode 9/9（含 AnimationClipTests 2/2）通过；job-my06us09-c0ae passed（scene t1）；job-my06v0ch-77d0 passed（scene t0）；job-my06v8hn-ba36 passed（prefab 透明资产 t1）",
+            "job_ids": [
+              "job-my06ufv5-3666",
+              "job-my06us09-c0ae",
+              "job-my06v0ch-77d0",
+              "job-my06v8hn-ba36"
+            ],
+            "checks": [
+              {
+                "job_id": "job-my06ufv5-3666",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T13:48:27.476Z",
+                "finished_at": "2026-12-23T13:48:37.490Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\animation-clip\\.game-harness\\jobs\\job-my06ufv5-3666.log",
+                "tests": {
+                  "total": 9,
+                  "passed": 9,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\animation-clip\\.game-harness\\test-results\\editmode-job-my06ufv5-3666.xml"
+                }
+              },
+              {
+                "job_id": "job-my06us09-c0ae",
+                "preset": "unity_bridge",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T13:48:43.211Z",
+                "finished_at": "2026-12-23T13:48:53.709Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\animation-clip\\.game-harness\\jobs\\job-my06us09-c0ae.log",
+                "tests": null
+              },
+              {
+                "job_id": "job-my06v0ch-77d0",
+                "preset": "unity_bridge",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T13:48:54.019Z",
+                "finished_at": "2026-12-23T13:49:04.209Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\animation-clip\\.game-harness\\jobs\\job-my06v0ch-77d0.log",
+                "tests": null
+              },
+              {
+                "job_id": "job-my06v8hn-ba36",
+                "preset": "unity_bridge",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T13:49:04.574Z",
+                "finished_at": "2026-12-23T13:49:14.767Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\animation-clip\\.game-harness\\jobs\\job-my06v8hn-ba36.log",
+                "tests": null
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "EditMode 9/9"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T13:49:22.743Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T13:48:22.828Z",
+      "updated_at": "2026-12-23T13:49:22.744Z"
+    }
+  ]
+}
