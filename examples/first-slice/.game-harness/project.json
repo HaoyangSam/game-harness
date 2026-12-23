@@ -17,23 +17,129 @@
     {
       "id": "G0",
       "name": "环境就绪",
-      "status": "pending",
-      "evidence": [],
-      "updated_at": "2026-12-21T01:56:00.199Z"
+      "status": "passed",
+      "evidence": [
+        {
+          "note": "job-mxzfyoaf-b8e7 passed；Windows 构建成功，打包 Assets/Game/Scenes/Main.unity",
+          "at": "2026-12-23T01:16:18.067Z",
+          "verified": {
+            "text": "job-mxzfyoaf-b8e7 passed；Windows 构建成功，打包 Assets/Game/Scenes/Main.unity",
+            "job_ids": [
+              "job-mxzfyoaf-b8e7"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzfyoaf-b8e7",
+                "preset": "unity_build_windows",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T01:15:55.386Z",
+                "finished_at": "2026-12-23T01:16:10.439Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfyoaf-b8e7.log",
+                "tests": null
+              }
+            ],
+            "claims": {
+              "ratioClaims": [],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T01:20:03.852Z"
+          }
+        }
+      ],
+      "updated_at": "2026-12-23T01:16:18.067Z"
     },
     {
       "id": "G1",
       "name": "垂直切片定义",
-      "status": "pending",
-      "evidence": [],
-      "updated_at": "2026-12-21T01:56:00.199Z"
+      "status": "passed",
+      "evidence": [
+        {
+          "note": "job-mxzfxjde-52a2 passed；GDD 核心循环/3 机制/20 升级条目与 SCOPE 一致",
+          "at": "2026-12-23T01:16:18.252Z",
+          "verified": {
+            "text": "job-mxzfxjde-52a2 passed；GDD 核心循环/3 机制/20 升级条目与 SCOPE 一致",
+            "job_ids": [
+              "job-mxzfxjde-52a2"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzfxjde-52a2",
+                "preset": "custom",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T01:15:02.355Z",
+                "finished_at": "2026-12-23T01:15:02.612Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfxjde-52a2.log",
+                "tests": null
+              }
+            ],
+            "claims": {
+              "ratioClaims": [],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T01:20:03.854Z"
+          }
+        }
+      ],
+      "updated_at": "2026-12-23T01:16:18.252Z"
     },
     {
       "id": "G2",
       "name": "核心循环可玩",
-      "status": "pending",
-      "evidence": [],
-      "updated_at": "2026-12-21T01:56:00.199Z"
+      "status": "passed",
+      "evidence": [
+        {
+          "note": "job-mxzfxsyj-dc6f passed；EditMode 24/24 通过，核心循环与胜负规则有测试",
+          "at": "2026-12-23T01:16:18.425Z",
+          "verified": {
+            "text": "job-mxzfxsyj-dc6f passed；EditMode 24/24 通过，核心循环与胜负规则有测试",
+            "job_ids": [
+              "job-mxzfxsyj-dc6f"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzfxsyj-dc6f",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T01:15:14.782Z",
+                "finished_at": "2026-12-23T01:15:26.730Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfxsyj-dc6f.log",
+                "tests": {
+                  "total": 24,
+                  "passed": 24,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\test-results\\editmode-job-mxzfxsyj-dc6f.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 24,
+                  "total": 24,
+                  "raw": "24/24 通过"
+                },
+                {
+                  "passed": 24,
+                  "total": 24,
+                  "raw": "EditMode 24/24"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T01:20:03.857Z"
+          }
+        }
+      ],
+      "updated_at": "2026-12-23T01:16:18.425Z"
     },
     {
       "id": "G3",
@@ -45,9 +151,57 @@
     {
       "id": "G4",
       "name": "内容管线",
-      "status": "pending",
-      "evidence": [],
-      "updated_at": "2026-12-21T01:56:00.199Z"
+      "status": "passed",
+      "evidence": [
+        {
+          "note": "job-mxzfy6sd-2d72 passed；EditMode 24/24 通过，含 GridContentTests 数据内容校验",
+          "at": "2026-12-23T01:16:18.603Z",
+          "verified": {
+            "text": "job-mxzfy6sd-2d72 passed；EditMode 24/24 通过，含 GridContentTests 数据内容校验",
+            "job_ids": [
+              "job-mxzfy6sd-2d72"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzfy6sd-2d72",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T01:15:32.704Z",
+                "finished_at": "2026-12-23T01:15:42.980Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfy6sd-2d72.log",
+                "tests": {
+                  "total": 24,
+                  "passed": 24,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\test-results\\editmode-job-mxzfy6sd-2d72.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 24,
+                  "total": 24,
+                  "raw": "24/24 通过"
+                },
+                {
+                  "passed": 24,
+                  "total": 24,
+                  "raw": "EditMode 24/24"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T01:20:03.861Z"
+          }
+        }
+      ],
+      "updated_at": "2026-12-23T01:16:18.603Z"
     },
     {
       "id": "G5",
@@ -58,5 +212,7 @@
     }
   ],
   "created_at": "2026-12-21T01:56:00.199Z",
-  "updated_at": "2026-12-21T01:56:00.199Z"
+  "updated_at": "2026-12-23T01:16:18.603Z",
+  "mode": "guided",
+  "mode_policy": "user_only"
 }

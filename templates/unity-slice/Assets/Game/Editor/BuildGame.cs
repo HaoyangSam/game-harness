@@ -1,24 +1,22 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace GameHarness.EditorTools
 {
     /// <summary>
     /// Batch entry point used by `game_preset_run` (preset: unity_build_windows).
-    /// Prefers enabled scenes from EditorBuildSettings; falls back to all scenes under Assets,
-    /// or creates a minimal placeholder scene when the project has none.
+    /// Builds ONLY the enabled scenes already present in EditorBuildSettings.
+    /// If no scene is enabled (or an enabled scene file is missing), the build fails
+    /// explicitly: call game_unity_editor set_build_scenes first. Never auto-discovers
+    /// other scenes under Assets or invents placeholder scenes.
     /// Override output directory with the GAME_HARNESS_BUILD_DIR environment variable.
     /// </summary>
     public static class BuildGame
     {
-        private const string PlaceholderScenePath = "Assets/Game/Scenes/Main.unity";
-
         public static void BuildWindows()
         {
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
@@ -51,54 +49,34 @@ namespace GameHarness.EditorTools
         private static string[] ResolveScenes(string projectRoot)
         {
             var enabled = new List<string>();
+            var missing = new List<string>();
             foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
             {
-                if (scene != null && scene.enabled && !string.IsNullOrEmpty(scene.path)
-                    && File.Exists(ToAbsolutePath(projectRoot, scene.path)))
+                if (scene == null || !scene.enabled || string.IsNullOrEmpty(scene.path)) continue;
+                if (!File.Exists(ToAbsolutePath(projectRoot, scene.path)))
                 {
-                    enabled.Add(scene.path);
+                    missing.Add(scene.path);
+                    continue;
                 }
+                enabled.Add(scene.path);
             }
-            if (enabled.Count > 0) return enabled.ToArray();
-
-            string[] guids = AssetDatabase.FindAssets("t:Scene", new[] { "Assets" });
-            var discovered = guids
-                .Select(AssetDatabase.GUIDToAssetPath)
-                .Where(scenePath => !string.IsNullOrEmpty(scenePath)
-                    && scenePath.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)
-                    && File.Exists(ToAbsolutePath(projectRoot, scenePath)))
-                .Distinct()
-                .OrderBy(scenePath => scenePath, StringComparer.Ordinal)
-                .ToArray();
-            if (discovered.Length > 0)
+            if (missing.Count > 0)
             {
-                Debug.Log($"[GameHarness] No enabled build scenes; using {discovered.Length} scene(s) found under Assets.");
-                return discovered;
+                throw new Exception(
+                    "Enabled build scene file(s) missing on disk: " + string.Join(", ", missing)
+                    + ". Fix Build Settings or call game_unity_editor set_build_scenes before building.");
             }
-
-            EnsurePlaceholderScene(projectRoot);
-            return new[] { PlaceholderScenePath };
+            if (enabled.Count == 0)
+            {
+                throw new Exception(
+                    "No enabled scenes in Build Settings. Call game_unity_editor set_build_scenes with the intended scenes before building; BuildGame will not include every scene under Assets.");
+            }
+            return enabled.ToArray();
         }
 
         private static string ToAbsolutePath(string projectRoot, string assetPath)
         {
             return Path.Combine(projectRoot, assetPath.Replace('/', Path.DirectorySeparatorChar));
-        }
-
-        private static void EnsurePlaceholderScene(string projectRoot)
-        {
-            string absoluteScenePath = ToAbsolutePath(projectRoot, PlaceholderScenePath);
-            if (!File.Exists(absoluteScenePath))
-            {
-                string dir = Path.GetDirectoryName(absoluteScenePath);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                var marker = new GameObject("GameHarness Placeholder Scene");
-                marker.transform.position = Vector3.zero;
-                EditorSceneManager.SaveScene(scene, PlaceholderScenePath);
-                AssetDatabase.Refresh();
-            }
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(PlaceholderScenePath, true) };
         }
     }
 }

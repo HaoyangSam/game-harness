@@ -1,0 +1,49 @@
+{
+  "id": "job-mxzfy6sd-2d72",
+  "preset": "unity_editmode_tests",
+  "label": "Unity EditMode 测试",
+  "command": "C:\\Program Files\\Unity\\Hub\\Editor\\6000.7.1f1\\Editor\\Unity.exe",
+  "args": [
+    "-batchmode",
+    "-nographics",
+    "-projectPath",
+    "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\UnityProject",
+    "-runTests",
+    "-testPlatform",
+    "EditMode",
+    "-testResults",
+    "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\test-results\\editmode-job-mxzfy6sd-2d72.xml",
+    "-logFile",
+    "-"
+  ],
+  "env_keys": [],
+  "cwd": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice",
+  "status": "passed",
+  "exit_code": 0,
+  "error": "",
+  "pid": 22132,
+  "timeout_ms": 1800000,
+  "lock_key": "unity:C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\UnityProject",
+  "test_results_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\test-results\\editmode-job-mxzfy6sd-2d72.xml",
+  "tests": {
+    "total": 24,
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "inconclusive": 0,
+    "result": "Passed",
+    "duration": "0.1418743",
+    "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\test-results\\editmode-job-mxzfy6sd-2d72.xml",
+    "xml_sha256": "e239739f5fba9fff5c1559502fa7f3d8541f521561b7a2285fb4675576262d07"
+  },
+  "cancel_requested": false,
+  "cancel_requested_at": null,
+  "started_at": "2026-12-23T01:15:32.704Z",
+  "finished_at": "2026-12-23T01:15:42.980Z",
+  "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfy6sd-2d72.log",
+  "log_sha256": "6b689e08b25b8c36c80b1ba8950f2eb6dd4ac4e5c4f2c93f817294567e2d58d6",
+  "integrity": {
+    "alg": "hmac-sha256",
+    "value": "d41f33f7e8231b02b853567b9e959e5742ce998bbc3e0f37d4bbd7af5c3627af"
+  }
+}

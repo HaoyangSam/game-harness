@@ -119,5 +119,13 @@ namespace GameHarness.Game.Tests
             Assert.Throws<FormatException>(() => GridContent.Parse(CustomJson.Replace("\"attackPerFloorDivisor\":1", "\"attackPerFloorDivisor\":0")));
             Assert.Throws<FormatException>(() => GridContent.Parse("{\"schemaVersion\":1,}"));
         }
+
+        [Test]
+        public void Parse_RejectsDecimalTokenAndDuplicateKeys()
+        {
+            Assert.Throws<FormatException>(() => GridContent.Parse(CustomJson.Replace("\"startHp\":15", "\"startHp\":15.0")));
+            Assert.Throws<FormatException>(() => GridContent.Parse(CustomJson.Replace("\"id\":\"test-slice\"", "\"id\":\"test-slice\",\"id\":\"test-slice\"")));
+            Assert.Throws<FormatException>(() => GridContent.Parse(CustomJson.Replace("\"startAttack\":12", "\"startAttack\":1.2e1")));
+        }
     }
 }

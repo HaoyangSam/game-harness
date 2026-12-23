@@ -169,6 +169,7 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
+        public const string BridgeVersion = "0.7.10";
         private const int MaxAssets = 200;
 
         public static void Run()
@@ -369,10 +370,16 @@ namespace GameHarness.Bridge
                 BridgeObjectSpec spec = specs[i];
                 if (spec == null) throw new Exception("objects[" + i + "] is null");
                 bool hasPrefab = !string.IsNullOrEmpty(spec.prefab_path);
+                bool hasPrimitive = !string.IsNullOrEmpty(spec.primitive);
+                bool hasMesh = !string.IsNullOrEmpty(spec.mesh_path);
                 if (hasPrefab)
                 {
-                    if (!string.IsNullOrEmpty(spec.primitive) || !string.IsNullOrEmpty(spec.mesh_path) || !string.IsNullOrEmpty(spec.material_path) || spec.add_collider)
+                    if (hasPrimitive || hasMesh || !string.IsNullOrEmpty(spec.material_path) || spec.add_collider)
                         throw new Exception("objects[" + i + "].prefab_path cannot be combined with primitive, mesh_path, material_path or add_collider");
+                }
+                else if (hasPrimitive && hasMesh)
+                {
+                    throw new Exception("objects[" + i + "].primitive and mesh_path are mutually exclusive");
                 }
                 string name = (spec.name ?? "").Trim();
                 if (string.IsNullOrEmpty(name))

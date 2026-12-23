@@ -59,5 +59,6 @@
     }
   ],
   "created_at": "2026-12-21T09:37:55.527Z",
-  "updated_at": "2026-12-21T09:37:55.527Z"
+  "updated_at": "2026-12-21T09:37:55.527Z",
+  "mode_policy": "user_only"
 }

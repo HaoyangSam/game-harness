@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.7.9）
+# AI 开发工作流（V0.7.10）
 
 ## 先看项目模式
 
@@ -6,14 +6,15 @@
 
 - **guided（默认）**：按阶段门推进，一次只做一个 P0，没有可回查的 job 证据不标 done。
 - **free（强代理 / 想自由发挥）**：阶段门、范围卡、P0 上限只是可选账本，可并行任务、自由扩展、跳过流程；但任务标 `done` 仍必须引用真实通过、可由工具回查的 job 证据。
-- **模式只能由用户切换**：初始化时由用户选择，之后只能在终端运行 `game-harness mode guided|free --workspace <dir>`。代理调用 `game_project_update` 改模式会被 `MODE_USER_ONLY` 拒绝，错误文案也不会教代理切 `free`。
+- **模式切换由用户执行 CLI**：初始化时由用户选择，之后由用户运行 `game-harness mode guided|free --workspace <dir>`。工具不提供代理改模式的入口：`game_project_update` 不含 `mode`，`game_project_init` 对非用户传 `free` 会报 `MODE_USER_ONLY`，错误文案不会教代理切 `free`。`project.json` 位于工作区，`mode_policy: "user_only"` 是流程约束和工具侧校验，不是操作系统权限隔离。
 
-## 证据与后台任务纪律（V0.7.1）
+## 证据与后台任务纪律（V0.7.10）
 
-- `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）；工具回查 `jobs/<id>.json` 的 `status/exit_code`、日志非空、本任务测试 XML 与测试数，并核对 evidence 里的 `7/7 通过`、`passed=7`、`failed=1` 等数字，对不上就拒绝。
+- `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）。job 记录由独立监管进程写入并带 HMAC-SHA256 签名（密钥默认 `~/.game-harness/ledger.key`，可用 `GAME_HARNESS_LEDGER_KEY_FILE` 覆盖），同时记录日志与测试 XML 的 SHA256。工具回查签名、`status/exit_code`、日志非空、摘要一致性、本任务测试 XML 与测试数，并核对 evidence 里的 `7/7 通过`、`passed=7`、`failed=1` 等数字，对不上就拒绝。这是防误改/防直接手写 job 的证据校验（tamper-evident），不是 OS 权限隔离；有本机文件权限且能读取密钥的人仍可重签。
+- 时效与归属：job 必须晚于任务的工作基线（创建、标 `doing`、修改标题/验收/领域/优先级时刷新）或阶段门上次更新时间；一个 job 不能同时给多个任务当完成证据；任务标 `done` 时会重验全部已存证据。验收文本提到“测试 / 用例 / EditMode / test”等时，标 `done` 必须包含 `unity_editmode_tests` 且 XML 全部通过的证据，不能用编译 job 顶替。
 - EditMode 测试结果按 job 隔离为 `.game-harness/test-results/editmode-<jobId>.xml`；缺本任务 XML、XML 无效、`tests === null`、有失败或跳过都判“未验证/失败”，不再读共享 `editmode.xml`。
 - 每个 job 由独立监管进程管理，记录 `pid`、`timeout_ms` 与测试快照；`game_job_cancel` / `game-harness cancel <jobId>` 会终止进程树并释放锁；超时任务标 `timed_out`，取消任务标 `cancelled`。
-- 同一 Unity 工程同时只允许一个引擎任务：`unity_compile / unity_editmode_tests / unity_build_windows / unity_open` 与编辑器桥使用同一把启动锁，冲突时返回 `JOB_LOCKED` 并提示正在运行的 job/pid；先等待或取消，再启动。
+- 启动锁只覆盖 harness 自己发起的引擎任务：`unity_compile / unity_editmode_tests / unity_build_windows / unity_open` 与编辑器桥使用同一把 `unity:<工程路径>` 锁，冲突时返回 `JOB_LOCKED` 并提示正在运行的 job/pid；`game_custom_run` 直接调用 Unity 不经过该锁。先等待或取消，再启动。
 - 默认超时：`game_preset_run` 批任务与 `game_custom_run` 为 30 分钟，可用 `timeout_ms` 覆盖；`unity_open` 默认不超时。CLI 启动任务后立即返回，后台继续执行。
 - 当前仅支持 Unity；Unreal 探测与预设已移除。
 
@@ -54,7 +55,7 @@ game_project_get
 
 guided 规则：
 
-- 没有真实 job id、或 job 未通过/缺本任务 XML/数字对不上，任务不能标 `done`；
+- 没有真实 job id、或 job 未通过/缺本任务 XML/数字对不上/签名或时效不符，任务不能标 `done`；验收提到测试时必须提供通过的 `unity_editmode_tests` 证据；
 - 同时最多一个 `doing` 的 P0 任务；
 - 当前 P0 没通过编译/测试前不新增机制；
 - 机制上限 3 个；G3 前默认只使用占位美术。
@@ -65,7 +66,7 @@ guided 规则：
 - `game_preset_run` 仍然可用：`unity_compile`、`unity_editmode_tests`、`unity_build_windows`、`unity_open`；需要更自由的操作直接写代码/Editor 脚本或 `game_custom_run`。
 - `game_unity_inspect` / `game_unity_editor` / `game_unity_diagnose` 也完全可用，属于可选的效率工具而非强制流程。
 - 阶段门和任务板可按节奏使用；`free` 不放宽任务 `done` 的真实性要求——仍必须提供可回查的通过 job 证据。
-- 模式本身不能由代理切换，只能由用户在终端运行 `game-harness mode free|guided`。
+- 模式切换由用户执行 CLI（`game-harness mode free|guided`）；工具不提供代理改模式的入口。
 - 不会限制功能数量、架构选择、引擎扩展（当前实际支持的引擎为 Unity）或并行任务。
 
 ## 阶段门（guided 参考）
@@ -74,19 +75,19 @@ guided 规则：
 | --- | --- | --- |
 | G0 | 环境就绪 | Unity 已找到且许可可用；guided 下 `passed` 需引用一个真实通过 job（例如用 `game_custom_run` 跑的探测命令），或由用户切到 free 后无证据通过 |
 | G1 | 垂直切片定义 | GDD 写完：1 个核心循环、≤3 个机制、胜负条件；guided 下仍需引用可回查 job 证据 |
-
-> 注意：`game_gate_set` 在 guided 模式下对所有阶段门（含 G0/G1 这类非执行门）都要求已验证 job 证据；如果只是记录人工确认，可由用户在终端切到 `free` 或先跑一个真实检查/测试 job 再引用。
 | G2 | 核心循环可玩 | 编译 + EditMode 测试 job 通过 |
 | G3 | 10 分钟切片 | 10–15 分钟可玩；`game_playtest_add` ≥ 5 次 |
 | G4 | 内容管线 | 数据驱动扩展后自动测试仍通过 |
 | G5 | 发布候选 | `unity_build_windows` 构建成功、存档/设置检查、素材许可记录完成 |
+
+> 注意：`game_gate_set` 在 guided 模式下对所有阶段门（含 G0/G1 这类非执行门）都要求已验证 job 证据，且 job 必须晚于阶段门上次更新时间；如果只是记录人工确认，可由用户切到 `free` 或先跑一个真实检查/测试 job 再引用。
 
 ## 美术与内容（V0.7 扩展）
 
 - 默认占位优先：Cube / Sphere / 纯色 / 程序化纹理 / UI 卡片；3D 低模优先用 `game_unity_editor(action=create_procedural_mesh)` 直接生成 `ramp / stairs / arch / column / disc / rock`；
 - 外部素材：先放 `ArtIncoming/` → `game_art_inspect` 检查 → 移入 `Assets/Art/...` → 记录 `docs/assets/ASSETS.md`（来源、作者、许可、状态）；
 - 免费 CC0 素材（Kenney / Quaternius / Poly Haven / ambientCG）、Blender 脚本路线见 `docs/ART_PIPELINE.md`；Blender 需用户先安装；
-- 硬表面低模可选 Sculta（外部 GPL-3.0-or-later 工具，不随 Game Harness 分发）：先 `game_sculta_status` 检查；优先用 `game_sculta_generate(recipe=...)` 的 8 个内置模板（`crate/barrel/platform/door/barrier/wall_module/pipe/gear`，也可 `sculta recipes` 查看），或传 `script`/`script_path` 自定义脚本生成 OBJ/PNG/源脚本并复制到 `Assets/Art/Sculta/`；脚本用 `align(z, min, 0)` 贴地，Unity `add_object` 用 `rotation: [-90, 0, 0]`（批量布置用 `add_objects` 并在 items 里逐项写同一旋转）；OBJ 无 UV/法线，只适合纯色低模原型；先 `game_art_inspect` 确认再入场景；
+- 硬表面低模可选 Sculta（外部 GPL-3.0-or-later 工具，不随 Game Harness 分发）：先 `game_sculta_status` 检查；原生二进制必须通过 `--version` 确认版本为适配器支持的 0.4.7（PATH 中不兼容时回退 npx；显式 `sculta_bin` 不兼容直接报错）；优先用 `game_sculta_generate(recipe=...)` 的 8 个内置模板（`crate/barrel/platform/door/barrier/wall_module/pipe/gear`，也可 `sculta recipes` 查看），或传 `script`/`script_path`（必须在 workspace 内且为 `.sculta` 后缀）自定义脚本生成 OBJ/PNG/源脚本并复制到 `Assets/Art/Sculta/`；同名目标默认拒绝覆盖，需显式 `overwrite: true`（先备份为 `.bak-<时间戳>`）；脚本用 `align(z, min, 0)` 贴地，Unity `add_object` 用 `rotation: [-90, 0, 0]`（批量布置用 `add_objects` 并在 items 里逐项写同一旋转）；OBJ 无 UV/法线，只适合纯色低模原型；先 `game_art_inspect` 确认再入场景；
 - 不复制任何参考游戏的代码、素材、内部命名或界面。
 
 ## REA 参考拆解的位置（V0.7）

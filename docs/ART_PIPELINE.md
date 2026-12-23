@@ -104,7 +104,8 @@ Sculta（`wrong-nebula/sculta`，npm 包 `sculta-3d`）是面向 AI 代理的声
 | `gear` | `gear.sculta` | 0.84 × 0.84 × 0.18 | 704 | 12 齿、中心孔直径 0.16m 齿轮 |
 
 - 以上 8 个 recipe 均经 `npx -y sculta-3d@0.4.7 eval --strict --json` 实测水密；`recipes.json` 的 `expected` 记录尺寸、三角数和 `watertight`。
-- `recipe` 与 `script`、`script_path` 三选一；生成的 `SourceArt/Sculta/<name>.sculta` 可继续人工修改后再传 `script_path`。清单入口：`node bin/game-harness.mjs sculta recipes` 或 `templates/sculta-props/README.md`。
+- 脚本输入：`recipe` 与 `script`、`script_path` 三选一；生成的 `SourceArt/Sculta/<name>.sculta` 可继续人工修改后再传 `script_path`（必须在当前 workspace 内、经 realpath 校验不逃逸符号链接，且只接受 `.sculta` 后缀、≤1 MB）。清单入口：`node bin/game-harness.mjs sculta recipes` 或 `templates/sculta-props/README.md`。
+- 覆盖保护：同名输出（`SourceArt/Sculta/<name>.*` 与 `UnityProject/Assets/Art/Sculta/<name>.obj`）默认拒绝（`SCULTA_TARGET_EXISTS`）；显式 `overwrite: true` / CLI `--overwrite` 时先把已有目标备份为同目录 `.bak-<时间戳>`，并备份移除本次未生成的旧 PNG/GLB，报告与输出会列出备份路径。
 - **Unity 实测边界**：导入 OBJ 的包围盒（Unity 局部轴仍为 Sculta 的 X/Y/Z）与 `expected.size` 一致；`add_object` 统一 `rotation:[-90,0,0]` 后 Z-up 立成 Y-up 且底面落 y=0。复合/布尔开槽脚本可能产生 n 边形，Unity 重三角化后的三角数可能与 Sculta 的 `tris` 统计不同（旧版布尔开槽 `wall_module` 316→276）；模板包把 `wall_module` 改为横梁+立柱全盒体组合后 Sculta 与 Unity 均为 228 三角，探针测试逐项校验。
 
 ### 许可边界（重要）
@@ -114,8 +115,8 @@ Sculta（`wrong-nebula/sculta`，npm 包 `sculta-3d`）是面向 AI 代理的声
 
 ### 推荐下载/调用方式
 
-1. **快速使用（推荐）**：直接调用 `game_sculta_generate`。工具会优先检测 `SCULTA_BIN` / `sculta_bin` / PATH 中的原生二进制；没有时回退 `npx -y sculta-3d@0.4.7`（固定版本，首次需要联网下载到 npm 缓存；不随 Game Harness 分发）。
-2. **离线/稳定使用**：从 <https://github.com/wrong-nebula/sculta/releases> 下载原生二进制，放进 PATH，或设置环境变量 `SCULTA_BIN` / 给工具传 `sculta_bin`。工具不自动安装软件。
+1. **快速使用（推荐）**：直接调用 `game_sculta_generate`。工具会检测 `SCULTA_BIN` / `sculta_bin` / PATH 中的原生二进制，并要求其 `--version` 报告固定支持版本 `0.4.7`；PATH 中不兼容会跳过并回退 `npx -y sculta-3d@0.4.7`，显式指定不兼容二进制直接报错；没有原生二进制时同样回退 npx（固定版本，首次需要联网下载到 npm 缓存；不随 Game Harness 分发）。
+2. **离线/稳定使用**：从 <https://github.com/wrong-nebula/sculta/releases> 下载原生二进制 **0.4.7**，放进 PATH，或设置环境变量 `SCULTA_BIN` / 给工具传 `sculta_bin`。工具不自动安装软件，也不信任任意版本的 `sculta`。
 3. **先检查状态**：`game_sculta_status`（可带 `check_version: true`）或 `node bin/game-harness.mjs sculta status`。
 
 ### 工具用法与产物
@@ -140,7 +141,7 @@ node bin/game-harness.mjs sculta Crate --workspace <workspace> --script-file cra
 - Unity：`game_art_inspect` 会识别 `Assets/Art/Sculta/<name>.obj` 为模型；用 `game_unity_editor add_object` 加进场景（`add_collider: true` 可加碰撞体）。
 - 硬表面脚本建议：在末尾加 `align(z, min, 0)` 让底面落在 z=0。Sculta 默认 **Z-up / 米**，实测 Unity 6000.7.1f1 对 OBJ 不做轴向烘焙（`bakeAxisConversion: 0`），`add_object` 时使用 `rotation: [-90, 0, 0]` 可把 Z-up 立成 Unity Y-up 且底面落在 y=0。
 - **OBJ 限制（实测 0.4.7）**：Sculta 默认 OBJ 只有顶点和面，即使脚本加 `unwrap()`/`smooth()` 导出的 OBJ 仍没有 `vt`/`vn`（`vt=0, vn=0`），适合纯色/扁平/低模占位；需要贴图/UV/切线时用 `include_glb: true` 并在 Unity 安装 glTFast/UnityGLTF，或经 Blender 转换。
-- **能力与当前验证边界**：Sculta 的声明式语法、水密/流形校验、四视图预览和 OBJ 导出在 Windows Node 22.23.2 + Unity 6000.7.1f1 上实测通过（24 顶点/26 面/44 三角箱子，`watertight=true`；`art-inspect` 识别模型，`add_object` 放入 `Showcase.unity` 并读回 `MeshFilter/MeshRenderer/MeshCollider`）；第三方评测指出其不适合替代 Blender、部分“重写 Blender”宣传夸大、npm 版 `inspect` 子命令缺失、性能基准有争议。请固定 `sculta-3d@0.4.7` 并检查 `--json` 的水密/流形结果，不把营销数字当保证。
+- **能力与当前验证边界**：Sculta 的声明式语法、水密/流形校验、四视图预览和 OBJ 导出在 Windows Node 22.23.2 + Unity 6000.7.1f1 上实测通过（24 顶点/26 面/44 三角箱子，`watertight=true`；`art-inspect` 识别模型，`add_object` 放入 `Showcase.unity` 并读回 `MeshFilter/MeshRenderer/MeshCollider`）；第三方评测指出其不适合替代 Blender、部分“重写 Blender”宣传夸大、npm 版 `inspect` 子命令缺失、性能基准有争议。请固定 `sculta-3d@0.4.7` 并检查 `--json` 的水密/流形结果，不把营销数字当保证。原生二进制和 npx 路线的版本、`--strict --json --out` 参数与返回字段均按 0.4.7 适配；换版本前需要同步更新适配器与测试。
 
 ## 其他资源怎么解决
 

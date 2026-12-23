@@ -20,7 +20,7 @@
 | 静态检查 | `inspect` | 错误 0 · 提醒 0；场景 2、预制体 1、材质 2、脚本 10、asmdef 7；构建场景 1/1（`Assets/Game/ComponentLab/Lab.unity`） |
 | EditMode 测试 | `preset unity_editmode_tests` | job `job-mxyy3mnq-d058` **8/8 通过**（RollBall 原有 7 项 + `ComponentEditTests` 1 项），exit=0，result=Passed |
 | Windows 构建与冒烟 | `set_build_scenes` → `preset unity_build_windows` → `GameHarness.exe -batchmode -nographics -rb-smoke` | `set_build_scenes` job `job-mxyy3bol-8316`；构建 job `job-mxyy3x79-9423` passed/exit=0（约 27 秒）；冒烟退出 0，日志 `C:\Users\admin\Documents\game-harness-validation\component-edit-smoke.log` 记录 `[GameHarness] rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing` |
-| 旧桥拒绝 | 用 `examples/probes/scene-edit`（旧 `HarnessBridge.cs`）调用 `get_component` | CLI 启动 Unity 前直接返回 `BRIDGE_OUTDATED`，提示用最新模板覆盖 `Assets/GameHarness/Editor/HarnessBridge.cs`；未启动任务、未改写旧工程 |
+| 旧桥拒绝（V0.7.9 当时） | 用 `examples/probes/scene-edit`（旧 `HarnessBridge.cs`）调用 `get_component` | CLI 启动 Unity 前直接返回 `BRIDGE_OUTDATED`，提示用最新模板覆盖 `Assets/GameHarness/Editor/HarnessBridge.cs`；未启动任务、未改写旧工程。V0.7.10 起所有探针桥已统一同步到 0.7.10，旧桥拒绝改由单测桩覆盖 |
 
 ## 最终场景 `Assets/Game/ComponentLab/Lab.unity`（`get_hierarchy` job `job-mxyy5201-e883`）
 

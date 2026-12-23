@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="24" result="Passed" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.1418743">
+  <test-suite type="TestSuite" id="1000" name="UnityProject" fullname="UnityProject" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.141874" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1028" name="Game.Tests.EditMode.dll" fullname="C:/Users/admin/Documents/game-harness/examples/first-slice/UnityProject/Library/ScriptAssemblies/Game.Tests.EditMode.dll" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.127638" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="22132" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1029" name="GameHarness" fullname="GameHarness" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.127298" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1031" name="Game" fullname="GameHarness.Game" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.064329" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1032" name="Tests" fullname="GameHarness.Game.Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.064143" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1022" name="GridContentTests" fullname="GameHarness.Game.Tests.GridContentTests" classname="GameHarness.Game.Tests.GridContentTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.062983" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1024" name="DefaultContent_MatchesLegacyTuning" fullname="GameHarness.Game.Tests.GridContentTests.DefaultContent_MatchesLegacyTuning" methodname="DefaultContent_MatchesLegacyTuning" classname="GameHarness.Game.Tests.GridContentTests" runstate="Runnable" seed="1477832136" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.020455" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1027" name="Parse_RejectsDecimalTokenAndDuplicateKeys" fullname="GameHarness.Game.Tests.GridContentTests.Parse_RejectsDecimalTokenAndDuplicateKeys" methodname="Parse_RejectsDecimalTokenAndDuplicateKeys" classname="GameHarness.Game.Tests.GridContentTests" runstate="Runnable" seed="1823876278" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.012545" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1026" name="Parse_RejectsInvalidJsonReferencesAndUnknownFields" fullname="GameHarness.Game.Tests.GridContentTests.Parse_RejectsInvalidJsonReferencesAndUnknownFields" methodname="Parse_RejectsInvalidJsonReferencesAndUnknownFields" classname="GameHarness.Game.Tests.GridContentTests" runstate="Runnable" seed="1384616077" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.001709" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1025" name="ParsedContent_DrivesBoardEnemiesUpgradeChoicesAndFloorSpawns" fullname="GameHarness.Game.Tests.GridContentTests.ParsedContent_DrivesBoardEnemiesUpgradeChoicesAndFloorSpawns" methodname="ParsedContent_DrivesBoardEnemiesUpgradeChoicesAndFloorSpawns" classname="GameHarness.Game.Tests.GridContentTests" runstate="Runnable" seed="1951585181" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.005874" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1023" name="ResourcesGridContent_LoadsAndParsesTemplateJson" fullname="GameHarness.Game.Tests.GridContentTests.ResourcesGridContent_LoadsAndParsesTemplateJson" methodname="ResourcesGridContent_LoadsAndParsesTemplateJson" classname="GameHarness.Game.Tests.GridContentTests" runstate="Runnable" seed="2050859850" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.004811" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+        <test-suite type="TestSuite" id="1030" name="Tests" fullname="GameHarness.Tests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.062783" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1001" name="GridRunTests" fullname="GameHarness.Tests.GridRunTests" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.019512" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1005" name="BumpAttackDamagesEnemyAndAdjacentEnemyRetaliates" fullname="GameHarness.Tests.GridRunTests.BumpAttackDamagesEnemyAndAdjacentEnemyRetaliates" methodname="BumpAttackDamagesEnemyAndAdjacentEnemyRetaliates" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="1512787151" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.001754" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1016" name="DeepBreathHealsWithoutRaisingMaxHp" fullname="GameHarness.Tests.GridRunTests.DeepBreathHealsWithoutRaisingMaxHp" methodname="DeepBreathHealsWithoutRaisingMaxHp" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="1455264406" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000463" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1009" name="DefeatWhenHpReachesZeroAndTerminalActionsAreRejected" fullname="GameHarness.Tests.GridRunTests.DefeatWhenHpReachesZeroAndTerminalActionsAreRejected" methodname="DefeatWhenHpReachesZeroAndTerminalActionsAreRejected" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="1564984299" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000656" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1017" name="DevourAddsHealOnKill" fullname="GameHarness.Tests.GridRunTests.DevourAddsHealOnKill" methodname="DevourAddsHealOnKill" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="475445624" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000359" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1007" name="EnemyChasesThenAttacksAndBlocksWhileAlive" fullname="GameHarness.Tests.GridRunTests.EnemyChasesThenAttacksAndBlocksWhileAlive" methodname="EnemyChasesThenAttacksAndBlocksWhileAlive" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="206901511" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000895" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1004" name="ExitIsLockedUntilAllEnemiesAreDefeated" fullname="GameHarness.Tests.GridRunTests.ExitIsLockedUntilAllEnemiesAreDefeated" methodname="ExitIsLockedUntilAllEnemiesAreDefeated" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="930160949" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000370" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1010" name="ExitOffersThreeUniqueUpgradesThenAdvancesFloor" fullname="GameHarness.Tests.GridRunTests.ExitOffersThreeUniqueUpgradesThenAdvancesFloor" methodname="ExitOffersThreeUniqueUpgradesThenAdvancesFloor" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="1143652853" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.002655" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1013" name="FloorCompositionAndEnemyScalingRampAcrossTenFloors" fullname="GameHarness.Tests.GridRunTests.FloorCompositionAndEnemyScalingRampAcrossTenFloors" methodname="FloorCompositionAndEnemyScalingRampAcrossTenFloors" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="1056106624" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000533" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1015" name="HeavyStrikeTradesMaxHpForAttack" fullname="GameHarness.Tests.GridRunTests.HeavyStrikeTradesMaxHpForAttack" methodname="HeavyStrikeTradesMaxHpForAttack" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="1302737469" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000248" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1006" name="KillingBlowRemovesEnemyAndUnlocksExit" fullname="GameHarness.Tests.GridRunTests.KillingBlowRemovesEnemyAndUnlocksExit" methodname="KillingBlowRemovesEnemyAndUnlocksExit" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="1871334603" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.001763" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1003" name="MoveRejectsOutOfBoundsWithoutAdvancingTurn" fullname="GameHarness.Tests.GridRunTests.MoveRejectsOutOfBoundsWithoutAdvancingTurn" methodname="MoveRejectsOutOfBoundsWithoutAdvancingTurn" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="95783444" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.002061" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1011" name="ReachingFinalExitWinsWithoutUpgrade" fullname="GameHarness.Tests.GridRunTests.ReachingFinalExitWinsWithoutUpgrade" methodname="ReachingFinalExitWinsWithoutUpgrade" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="2058411457" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000314" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1012" name="SameSeedIsDeterministic" fullname="GameHarness.Tests.GridRunTests.SameSeedIsDeterministic" methodname="SameSeedIsDeterministic" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="251981140" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000869" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1002" name="StartsOnFirstFloorWithExpectedSetup" fullname="GameHarness.Tests.GridRunTests.StartsOnFirstFloorWithExpectedSetup" methodname="StartsOnFirstFloorWithExpectedSetup" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="1998946639" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000810" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1014" name="UpgradePoolOffersAllSixDistinctOptions" fullname="GameHarness.Tests.GridRunTests.UpgradePoolOffersAllSixDistinctOptions" methodname="UpgradePoolOffersAllSixDistinctOptions" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="987064678" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.003047" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1008" name="WaitLetsAdjacentEnemiesAttack" fullname="GameHarness.Tests.GridRunTests.WaitLetsAdjacentEnemiesAttack" methodname="WaitLetsAdjacentEnemiesAttack" classname="GameHarness.Tests.GridRunTests" runstate="Runnable" seed="956817554" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.000280" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1018" name="MetaProgressTests" fullname="GameHarness.Tests.MetaProgressTests" classname="GameHarness.Tests.MetaProgressTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.042380" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1021" name="MissingCorruptAndNegativeValuesDegradeGracefully" fullname="GameHarness.Tests.MetaProgressTests.MissingCorruptAndNegativeValuesDegradeGracefully" methodname="MissingCorruptAndNegativeValuesDegradeGracefully" classname="GameHarness.Tests.MetaProgressTests" runstate="Runnable" seed="1467618458" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.011849" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1019" name="RecordRunTracksRunsWinsAndBestValues" fullname="GameHarness.Tests.MetaProgressTests.RecordRunTracksRunsWinsAndBestValues" methodname="RecordRunTracksRunsWinsAndBestValues" classname="GameHarness.Tests.MetaProgressTests" runstate="Runnable" seed="179808976" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.001941" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1020" name="SaveAndLoadRoundTripSurvivesOverwrite" fullname="GameHarness.Tests.MetaProgressTests.SaveAndLoadRoundTripSurvivesOverwrite" methodname="SaveAndLoadRoundTripSurvivesOverwrite" classname="GameHarness.Tests.MetaProgressTests" runstate="Runnable" seed="1857392592" result="Passed" start-time="2026-12-23 01:15:42Z" end-time="2026-12-23 01:15:42Z" duration="0.027213" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Saving results to: C:\Users\admin\Documents\game-harness\examples\first-slice\.game-harness\test-results\editmode-job-mxzfy6sd-2d72.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

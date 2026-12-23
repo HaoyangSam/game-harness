@@ -17,7 +17,7 @@
 - **Unity 编辑器构建**（`.exe` + `*_Data/Managed/Assembly-CSharp.dll`）是 Mono 后端，REA 可直接分析托管 DLL；不需要先“解包资源”。
 - **Windows Unity IL2CPP 构建**（存在 `GameAssembly.dll`）是原生代码 + 打包数据，本管线**不脱壳、不反编译、不破解资源包**；只做数据文件清点并提示改用开源工程、源码授权的工程或 Mono 构建。
 - **APK（V0.7.2）**支持两种常见形态：
-  - **Unity IL2CPP / Mono APK**：读取 `AndroidManifest.xml` 的包名/版本/SDK/权限/启动 Activity；识别 ABI、原生库 Top 清单、资源体积；从 `libunity.so` 读取 Unity 版本（多个候选时选最高有效版本并报告候选）；读取 `global-metadata.dat` 魔数与元数据版本；列出 `ScriptingAssemblies.json` 的程序集名称。**仅读名字和文件头，不脱壳、不反编译、不解析方法体、不提取资源**。
+  - **Unity IL2CPP / Mono APK**：读取 `AndroidManifest.xml` 的包名/版本/SDK/权限/启动 Activity；识别 ABI、原生库 Top 清单、资源体积；从 `libunity.so` 逐块流式扫描 Unity 版本（多个候选时选最高有效版本并报告候选）；读取 `global-metadata.dat` 魔数与元数据版本；列出 `ScriptingAssemblies.json` 的程序集名称。**仅读名字和文件头，不脱壳、不反编译、不解析方法体、不提取资源**。V0.7.10 起中央目录/条目数有上限，条目数据 64 KB 分块流式解压并硬截断输出（声明 `uncompSize=0` 的 zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），按恶意输入假设设计。
   - **Cocos2d-x / 其他 APK**：识别引擎与后端（如 `libcocos2dcpp.so` → C++）、包信息、权限、ABI、资源目录与体积统计；未识别引擎时仅做压缩包/清单清点。
   - APK 报告会专门标示“架构/热更新/测试命名线索”（如 `HybridCLR`、`Hotfix`、`Assembly-CSharp`、`Test.dll`），这些只是文件命名线索，不能当作代码实现证据，仍需结合运行观察与自己的行为规格。
 - 商业游戏若使用加密/自定义资源包，不提供解密或解包工具。若你拥有合法授权且是 Mono 构建，可直接指向该构建目录；否则请选开源游戏、官方示例工程或自己的构建。
@@ -93,6 +93,6 @@ MCP/DSH 中对应工具：`game_reference_study({ reference, authorized: true, o
 ## 限制
 
 - REA 6.0.0 在本机 Windows LTSC 已验证；6.5+ 曾因 Windows 原生 DACL 自检失败，7.x 还要求更高 Node 小版本；可用 `GAME_HARNESS_REA_PACKAGE` 覆盖后重测。
-- APK 支持边界：只读 ZIP 中央目录 + 文件头/清单级解析；不支持加密条目、不反汇编 `.so`、不还原 IL2CPP 方法体、不解析资源包内容（`data.unity3d`/`resources.resource` 只记录大小）、不提取或解密任何游戏素材/代码；不能替代运行观察和行为验证。
+- APK 支持边界：只读 ZIP 中央目录 + 文件头/清单级解析；对中央目录/条目数设上限、条目流式解压并截断输出、`libunity.so` 版本扫描不整段驻留内存，防 zip-bomb 与恶意尺寸声明；不支持加密条目、不反汇编 `.so`、不还原 IL2CPP 方法体、不解析资源包内容（`data.unity3d`/`resources.resource` 只记录大小）、不提取或解密任何游戏素材/代码；不能替代运行观察和行为验证。
 - 托管分析只读元数据，不加载/执行目标程序；静态元数据不能替代运行验证，动态行为需用参考程序跑黑盒用例确认。
 - 源码扫描是启发式（正则识别类与代码模式），用于给 AI 导航，不保证完整反编译语义；复杂项目把关键类逐个读源码验证。

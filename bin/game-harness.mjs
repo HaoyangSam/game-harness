@@ -58,7 +58,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness art-inspect [--incoming-dir <dir>] [--workspace <dir>]  检查 3D/贴图/音频资产与导入队列
   game-harness sculta status [--workspace <dir>] [--check-version]  检查可选 Sculta 外部建模工具是否可用
   game-harness sculta recipes [--workspace <dir>]       列出内置 Sculta 硬表面道具配方
-  game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import]  用可选 Sculta 生成硬表面低模
+  game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import] [--overwrite]  用可选 Sculta 生成硬表面低模
   game-harness sculta [name] --recipe <recipe> [--workspace <dir>] [--glb] [--no-import]  用内置道具配方或脚本生成硬表面低模
   game-harness content-validate [--file <path>] [--workspace <dir>]  校验 grid-content.json 字段与跨字段约束
   game-harness context-export [--max-items 20] [--stdout] [--workspace <dir>]  导出可选项目上下文包
@@ -187,6 +187,7 @@ export async function runCli(argv = process.argv.slice(2)) {
       if (flags.glb === true) payload.include_glb = true
       if (flags['no-preview'] === true) payload.preview = false
       if (flags['no-strict'] === true) payload.strict = false
+      if (flags.overwrite === true) payload.overwrite = true
       if (typeof flags['source-dir'] === 'string') payload.source_dir = flags['source-dir']
       if (typeof flags['sculta-bin'] === 'string') payload.sculta_bin = flags['sculta-bin']
       if (typeof flags['timeout-ms'] === 'string') payload.timeout_ms = Number(flags['timeout-ms'])

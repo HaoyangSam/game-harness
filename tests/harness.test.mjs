@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
+import zlib from 'node:zlib'
 
 const CLI_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'game-harness.mjs')
 
@@ -20,7 +21,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, assertBridgeActionSupport } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
@@ -28,6 +29,7 @@ import { inspectArtAssets, formatArtInspection, imageDimensions } from '../lib/a
 import { detectSculta, getScultaStatus, generateWithSculta, formatScultaStatus, formatScultaResult, listScultaRecipes, getScultaRecipe, formatScultaRecipes, SCULTA_NPM_PACKAGE } from '../lib/sculta.mjs'
 import { startJob, cancelJob, waitForJob, readJob, readJobLog, listJobs } from '../lib/jobs.mjs'
 import { verifyEvidence } from '../lib/evidence.mjs'
+import { signJobRecord } from '../lib/ledger.mjs'
 import { handleMcpMessage } from '../lib/mcp.mjs'
 import { scaffoldUnityProject } from '../lib/scaffold.mjs'
 import { analyzeJsReference, summarizeReaEvidence, REA_PACKAGE } from '../lib/rea.mjs'
@@ -100,8 +102,8 @@ test('initProject scaffolds workspace files and managed AGENTS block', () => {
 test('task board enforces evidence for done, note for blocked, and P0 WIP limit', async () => {
   const ws = tempDir()
   initDemo(ws)
-  const t1 = createTask(ws, { title: '网格移动', priority: 'P0', acceptance: '测试通过', area: 'code' })
-  const t2 = createTask(ws, { title: '伤害结算', priority: 'P0', acceptance: '测试通过' })
+  const t1 = createTask(ws, { title: '网格移动', priority: 'P0', acceptance: '网格移动可用', area: 'code' })
+  const t2 = createTask(ws, { title: '伤害结算', priority: 'P0', acceptance: '伤害结算可用' })
   assert.equal(t1.id, 'T1')
   assert.equal(t2.id, 'T2')
   updateTask(ws, t1.id, { status: 'doing' })
@@ -761,6 +763,9 @@ test('ensureUnityBuildScript installs bundled BuildGame.cs once and respects exi
   const code = fs.readFileSync(dest, 'utf8')
   assert.match(code, /EditorBuildSettings\.scenes/)
   assert.match(code, /Windows build succeeded/)
+  assert.match(code, /No enabled scenes in Build Settings/)
+  assert.doesNotMatch(code, /FindAssets\("t:Scene"/)
+  assert.doesNotMatch(code, /EnsurePlaceholderScene/)
   const second = ensureUnityBuildScript(readProject(ws), ws)
   assert.equal(second.installedNow, false)
   assert.equal(second.source, 'installed')
@@ -882,12 +887,47 @@ test('diagnoseUnityJob requires build success marker and checks skipped tests', 
   const diag = diagnoseUnityJob(ws, buildNoMarker.id)
   assert.equal(diag.ok, false)
   assert.ok(diag.reasons.some(reason => /构建成功标记/.test(reason)))
+  assert.ok(diag.reasons.some(reason => /实际打包场景清单/.test(reason)))
+
+  const buildWithScenes = await passedJob(ws, {
+    preset: 'unity_build_windows',
+    log: [
+      '[GameHarness] Windows build scenes (1): Assets/Game/Scenes/Main.unity',
+      '[GameHarness] Windows build succeeded: C:/Builds/GameHarness.exe (123 bytes)',
+    ].join('\n'),
+  })
+  const sceneDiag = diagnoseUnityJob(ws, buildWithScenes.id)
+  assert.equal(sceneDiag.ok, true)
+  assert.deepEqual(sceneDiag.buildScenes.scenes, ['Assets/Game/Scenes/Main.unity'])
+  assert.match(formatDiagnosis(sceneDiag), /打包场景（1）：Assets\/Game\/Scenes\/Main\.unity/)
+  const buildMismatch = await passedJob(ws, {
+    preset: 'unity_build_windows',
+    log: [
+      '[GameHarness] Windows build scenes (2): Assets/Game/Scenes/Main.unity',
+      '[GameHarness] Windows build succeeded: C:/Builds/GameHarness.exe (123 bytes)',
+    ].join('\n'),
+  })
+  assert.equal(diagnoseUnityJob(ws, buildMismatch.id).ok, false)
 
   const skippedXml = sampleTestXml({ total: 7, passed: 6, failed: 0, skipped: 1, result: 'Passed' })
   const skippedJob = await passedJob(ws, { preset: 'unity_editmode_tests', xml: skippedXml })
   const skippedDiag = diagnoseUnityJob(ws, skippedJob.id)
   assert.equal(skippedDiag.ok, false)
   assert.ok(skippedDiag.reasons.some(reason => /跳过/.test(reason)))
+
+  // Content load/fallback must be observable from the log and a fallback is not a passing run.
+  const loaded = await passedJob(ws, { log: '[GameHarness] grid-content-loaded id=my-slice schemaVersion=1 source=resources' })
+  const loadedDiag = diagnoseUnityJob(ws, loaded.id)
+  assert.equal(loadedDiag.ok, true)
+  assert.equal(loadedDiag.content.status, 'loaded')
+  assert.equal(loadedDiag.content.id, 'my-slice')
+  assert.match(formatDiagnosis(loadedDiag), /内容：id=my-slice/)
+  const fallback = await passedJob(ws, { log: '[GameHarness] grid-content-fallback id=gridrun-default reason=missing-asset' })
+  const fallbackDiag = diagnoseUnityJob(ws, fallback.id)
+  assert.equal(fallbackDiag.ok, false)
+  assert.equal(fallbackDiag.content.status, 'fallback')
+  assert.ok(fallbackDiag.reasons.some(reason => /内容回退到内置默认/.test(reason)))
+  assert.match(formatDiagnosis(fallbackDiag), /内容：回退内置默认/)
 })
 
 test('jobs track pid, enforce startup lock, support cancel and timeout', async () => {
@@ -934,11 +974,21 @@ test('jobs track pid, enforce startup lock, support cancel and timeout', async (
   assert.ok(timed.finished_at)
   const jobs = listJobs(ws, 10)
   assert.ok(jobs.some(item => item.id === timed.id && item.pid > 0))
+  // Stray runner specs from crashed launches must never surface as jobs.
+  fs.writeFileSync(
+    path.join(ws, '.game-harness', 'jobs', 'job-dead-0001.spec.json'),
+    JSON.stringify({ id: 'job-dead-0001', command: process.execPath }),
+    'utf8',
+  )
+  const afterSpec = listJobs(ws, 10)
+  assert.equal(afterSpec.some(item => item.id === 'job-dead-0001'), false)
+  assert.equal(afterSpec.length, jobs.length)
 })
 
 test('evidence verification checks job id, status, exit code, log, per-job tests and numeric claims', async () => {
   const ws = tempDir()
   initDemo(ws)
+  const t1 = createTask(ws, { title: '证据通过的实验' })
   assert.throws(() => verifyEvidence(ws, '自由文本没有 job id'), err => err.code === 'EVIDENCE_JOB_REQUIRED')
   assert.throws(() => verifyEvidence(ws, 'job-test passed'), err => err.code === 'EVIDENCE_JOB_REQUIRED')
   assert.throws(() => verifyEvidence(ws, 'job-zzzz-0000 passed'), err => err.code === 'EVIDENCE_JOB_NOT_FOUND')
@@ -972,7 +1022,6 @@ test('evidence verification checks job id, status, exit code, log, per-job tests
   assert.equal(testVerified.checks[0].tests.passed, 7)
   assert.equal(testVerified.checks[0].tests.total, 7)
 
-  const t1 = createTask(ws, { title: '证据通过的实验' })
   assert.throws(
     () => updateTask(ws, t1.id, { evidence: `${testJob.id} passed；EditMode 6/6 通过`, status: 'done' }),
     err => err.code === 'EVIDENCE_CLAIM_MISMATCH',
@@ -1002,13 +1051,89 @@ test('evidence verification checks job id, status, exit code, log, per-job tests
   })
   assert.throws(() => verifyEvidence(ws, `${skippedJob.id} passed；6/7 通过`), err => err.code === 'EVIDENCE_TESTS_NOT_PASSED')
 
-  // Tampering jobs/*.json test counts so they no longer match the XML is rejected.
+  // Tampering jobs/*.json test counts breaks the ledger HMAC before any count comparison.
   const jobFile = path.join(ws, '.game-harness', 'jobs', `${testJob.id}.json`)
   const jobData = JSON.parse(fs.readFileSync(jobFile, 'utf8'))
   jobData.tests.total = 8
   jobData.tests.passed = 8
   fs.writeFileSync(jobFile, JSON.stringify(jobData, null, 2))
+  assert.throws(() => verifyEvidence(ws, `${testJob.id} passed`), err => err.code === 'EVIDENCE_JOB_SIGNATURE_INVALID')
+
+  // Re-signing with the local key isolates the digest checks: XML/log edits are still caught.
+  fs.writeFileSync(jobFile, `${JSON.stringify(signJobRecord(jobData), null, 2)}\n`, 'utf8')
   assert.throws(() => verifyEvidence(ws, `${testJob.id} passed`), err => err.code === 'EVIDENCE_TESTS_MISMATCH')
+  const xmlFile = path.join(ws, '.game-harness', 'test-results', `editmode-${testJob.id}.xml`)
+  fs.writeFileSync(xmlFile, sampleTestXml({ total: 8, passed: 8 }), 'utf8')
+  assert.throws(() => verifyEvidence(ws, `${testJob.id} passed`), err => err.code === 'EVIDENCE_TESTS_MODIFIED')
+  const logFile = path.join(ws, '.game-harness', 'jobs', `${testJob.id}.log`)
+  fs.appendFileSync(logFile, 'tampered\n', 'utf8')
+  assert.throws(() => verifyEvidence(ws, `${testJob.id} passed`), err => err.code === 'EVIDENCE_LOG_MODIFIED')
+})
+
+test('evidence ledger rejects hand-written jobs, stale evidence and reuse; test acceptance requires passing EditMode job', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const tA = createTask(ws, { title: '功能 A', acceptance: '功能可用' })
+  const tB = createTask(ws, { title: '带测试的功能 B', acceptance: 'EditMode 测试覆盖并通过' })
+  const tC = createTask(ws, { title: '功能 C', acceptance: '功能可用' })
+  const tD = createTask(ws, { title: '先挂证据再改验收', acceptance: '功能可用' })
+
+  // Hand-written job JSON and log file must be rejected even if fields look right.
+  const fakeId = 'job-fake-0001'
+  const jobsDir = path.join(ws, '.game-harness', 'jobs')
+  fs.mkdirSync(jobsDir, { recursive: true })
+  fs.writeFileSync(path.join(jobsDir, `${fakeId}.log`), 'fake passed\n', 'utf8')
+  fs.writeFileSync(path.join(jobsDir, `${fakeId}.json`), JSON.stringify({
+    id: fakeId,
+    preset: 'unity_compile',
+    label: 'forged',
+    status: 'passed',
+    exit_code: 0,
+    started_at: new Date(Date.now() + 1000).toISOString(),
+    finished_at: new Date(Date.now() + 2000).toISOString(),
+    log_path: path.join(jobsDir, `${fakeId}.log`),
+    log_sha256: '0'.repeat(64),
+    tests: null,
+  }, null, 2), 'utf8')
+  assert.throws(() => verifyEvidence(ws, `${fakeId} passed`), err => err.code === 'EVIDENCE_JOB_UNSIGNED')
+  assert.throws(() => updateTask(ws, tA.id, { evidence: `${fakeId} passed`, status: 'done' }), err => err.code === 'EVIDENCE_JOB_UNSIGNED')
+
+  const compileA = await passedJob(ws, { log: 'compile A ok' })
+  const doneA = updateTask(ws, tA.id, { evidence: `${compileA.id} passed`, status: 'done' })
+  assert.equal(doneA.status, 'done')
+
+  // Acceptance mentions tests: compile-only evidence is not enough.
+  const compileB = await passedJob(ws, { log: 'compile B ok' })
+  assert.throws(
+    () => updateTask(ws, tB.id, { evidence: `${compileB.id} passed`, status: 'done' }),
+    err => err.code === 'EVIDENCE_TESTS_REQUIRED',
+  )
+  const testB = await passedJob(ws, {
+    preset: 'unity_editmode_tests',
+    log: 'EditMode 3/3 passed',
+    xml: sampleTestXml({ total: 3, passed: 3 }),
+  })
+  const doneB = updateTask(ws, tB.id, { evidence: `${testB.id} passed；EditMode 3/3 通过`, status: 'done' })
+  assert.equal(doneB.status, 'done')
+
+  // The same job cannot certify two different tasks.
+  assert.throws(
+    () => updateTask(ws, tC.id, { evidence: `${compileA.id} passed` }),
+    err => err.code === 'EVIDENCE_JOB_REUSED',
+  )
+  const compileC = await passedJob(ws, { log: 'compile C ok' })
+  const doneC = updateTask(ws, tC.id, { evidence: `${compileC.id} passed`, status: 'done' })
+  assert.equal(doneC.status, 'done')
+
+  // Evidence attached before a substantive task edit becomes stale for done.
+  const oldJob = await passedJob(ws, { log: 'compile D before edit' })
+  updateTask(ws, tD.id, { evidence: `${oldJob.id} passed` })
+  updateTask(ws, tD.id, { acceptance: '功能可用，且改动后重新验证' })
+  assert.throws(() => updateTask(ws, tD.id, { status: 'done' }), err => err.code === 'EVIDENCE_JOB_STALE')
+  assert.throws(() => updateTask(ws, tD.id, { evidence: `${oldJob.id} passed` }), err => err.code === 'EVIDENCE_JOB_STALE')
+  const newJob = await passedJob(ws, { log: 'compile D after edit' })
+  const doneD = updateTask(ws, tD.id, { evidence: `${newJob.id} passed`, status: 'done' })
+  assert.equal(doneD.status, 'done')
 })
 
 test('CLI mode command is the user-only switch; tool call cannot change mode', () => {
@@ -1026,6 +1151,15 @@ test('CLI mode command is the user-only switch; tool call cannot change mode', (
   const back = spawnSync(process.execPath, [CLI_PATH, 'mode', 'guided', '--workspace', ws], { encoding: 'utf8' })
   assert.equal(back.status, 0)
   assert.equal(readProject(ws).mode, 'guided')
+
+  // Editing only mode (or dropping mode_policy) in project.json is rejected on read; CLI can repair it.
+  const projectFile = path.join(ws, '.game-harness', 'project.json')
+  const rawProject = JSON.parse(fs.readFileSync(projectFile, 'utf8'))
+  fs.writeFileSync(projectFile, JSON.stringify({ ...rawProject, mode: 'free', mode_policy: 'guided' }, null, 2))
+  assert.throws(() => readProject(ws), err => err.code === 'MODE_POLICY_INVALID')
+  const repair = spawnSync(process.execPath, [CLI_PATH, 'mode', 'guided', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(repair.status, 0, repair.stderr)
+  assert.equal(readProject(ws).mode_policy, 'user_only')
 
   const ws2 = tempDir()
   const agentInit = spawnSync(process.execPath, [
@@ -1167,6 +1301,47 @@ function buildStoredZip(files) {
     central.writeUInt32LE(offset, 42)
     centralParts.push(central, name)
     offset += 30 + name.length + data.length
+  }
+  const cd = Buffer.concat(centralParts)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(files.length, 8)
+  eocd.writeUInt16LE(files.length, 10)
+  eocd.writeUInt32LE(cd.length, 12)
+  eocd.writeUInt32LE(offset, 16)
+  return Buffer.concat([...localParts, cd, eocd])
+}
+
+function buildDeflatedZip(files) {
+  const localParts = []
+  const centralParts = []
+  let offset = 0
+  for (const file of files) {
+    const name = Buffer.from(file.name, 'utf8')
+    const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(String(file.data), 'utf8')
+    const compressed = zlib.deflateRawSync(data)
+    const declaredUncomp = file.declaredUncompSize === undefined ? data.length : file.declaredUncompSize
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0x0800, 6)
+    local.writeUInt16LE(8, 8)
+    local.writeUInt32LE(compressed.length, 18)
+    local.writeUInt32LE(declaredUncomp, 22)
+    local.writeUInt16LE(name.length, 26)
+    localParts.push(local, name, compressed)
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0x0800, 8)
+    central.writeUInt16LE(8, 10)
+    central.writeUInt32LE(compressed.length, 20)
+    central.writeUInt32LE(declaredUncomp, 24)
+    central.writeUInt16LE(name.length, 28)
+    central.writeUInt32LE(offset, 42)
+    centralParts.push(central, name)
+    offset += 30 + name.length + compressed.length
   }
   const cd = Buffer.concat(centralParts)
   const eocd = Buffer.alloc(22)
@@ -1325,6 +1500,32 @@ test('APK reference study performs read-only Unity IL2CPP static inventory', asy
   assert.match(markdown, /架构\/热更新\/测试命名线索/)
   assert.match(markdown, /不反编译、不脱壳/)
   assert.match(markdown, /Demo\.Hotfix\.dll/)
+})
+
+test('APK zip-bomb entry with lying uncompressed size is rejected with bounded streaming', async () => {
+  const ws = tempDir()
+  const bombZip = buildDeflatedZip([
+    { name: 'AndroidManifest.xml', data: Buffer.alloc(5 * 1024 * 1024, 0x41), declaredUncompSize: 0 },
+  ])
+  const bombPath = path.join(ws, 'bomb.apk')
+  fs.writeFileSync(bombPath, bombZip)
+  await assert.rejects(
+    () => studyReference({ workspace: ws, reference: 'bomb.apk', authorized: true, output_dir: 'study-bomb' }),
+    err => err.code === 'APK_ENTRY_TOO_LARGE',
+  )
+
+  // Unity version detection streams libunity.so chunks and must find a token crossing the 64 KB boundary.
+  const bigLib = Buffer.alloc(64 * 1024 - 4, 0x20)
+  const versionBytes = Buffer.from('2022.3.62f1', 'latin1')
+  const lib = Buffer.concat([bigLib, versionBytes, Buffer.from(' tail', 'latin1')])
+  const goodZip = buildDeflatedZip([
+    { name: 'lib/arm64-v8a/libunity.so', data: lib },
+    { name: 'lib/arm64-v8a/libil2cpp.so', data: Buffer.from('x') },
+  ])
+  fs.writeFileSync(path.join(ws, 'stream.apk'), goodZip)
+  const result = await studyReference({ workspace: ws, reference: 'stream.apk', authorized: true, output_dir: 'study-stream' })
+  assert.equal(result.study.apk.engine.id, 'unity')
+  assert.equal(result.study.apk.engine.unity_version, '2022.3.62f1')
 })
 
 test('APK reference study handles Cocos2d-x and malformed manifests without extracting assets', async () => {
@@ -1582,6 +1783,7 @@ test('buildRequestPayload validates add_objects batch payloads and formats creat
   assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', unexpected: 1 }] }), err => err.code === 'INVALID_INPUT')
   assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', primitive: 'pyramid' }] }), err => err.code === 'INVALID_INPUT')
   assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', material_path: 'Assets/M.png' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: [{ name: 'A', primitive: 'cube', mesh_path: 'Assets/Art/Rock.asset' }] }), err => err.code === 'INVALID_INPUT' && /二选一/.test(err.message))
   assert.throws(() => buildRequestPayload('add_objects', { scene_path: 'Assets/A.unity', objects: Array.from({ length: 201 }, (_, i) => ({ name: `O${i}` })) }), err => err.code === 'INVALID_INPUT')
 
   const formatted = formatEditorResult({
@@ -1856,10 +2058,16 @@ test('buildRequestPayload validates component actions, properties and batch pref
 
   const temp = tempDir()
   const bridgeStub = { projectRoot: temp, destDir: temp }
-  fs.writeFileSync(path.join(temp, 'HarnessBridge.cs'), 'switch (request.action) { case "get_hierarchy": break; }', 'utf8')
+  const stubPath = path.join(temp, 'HarnessBridge.cs')
+  // A case string alone is not a version: unversioned and older bridges must be rejected.
+  fs.writeFileSync(stubPath, 'switch (request.action) { case "get_hierarchy": break; }', 'utf8')
+  assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'), err => err.code === 'BRIDGE_OUTDATED' && /BridgeVersion/.test(err.message))
+  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.9"; switch (request.action) { case "get_component": break; }', 'utf8')
+  assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /0\.7\.9/.test(err.message))
+  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.10"; switch (request.action) { case "get_hierarchy": break; }', 'utf8')
   assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'))
-  assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /HarnessBridge\.cs/.test(err.message) && /get_component/.test(err.message))
-  fs.writeFileSync(path.join(temp, 'HarnessBridge.cs'), 'case "get_component":', 'utf8')
+  assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /get_component/.test(err.message))
+  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.10"; case "get_component":', 'utf8')
   assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_component'))
   fs.rmSync(temp, { recursive: true, force: true })
 })
@@ -1905,6 +2113,18 @@ test('grid-content schema and validator accept the shipped template content and 
   const brokenJson = parseGridContent('{"schemaVersion":1,}')
   assert.equal(brokenJson.valid, false)
   assert.match(brokenJson.errors[0].message, /JSON 语法错误/)
+
+  // Runtime-strict token rules: 20.0 and duplicate keys must be rejected before Unity ever runs.
+  const rawContent = fs.readFileSync(contentFile, 'utf8')
+  const decimal = parseGridContent(rawContent.replace('"startHp": 20', '"startHp": 20.0'))
+  assert.equal(decimal.valid, false)
+  assert.ok(decimal.errors.some(e => e.path === '$.run.startHp' && /小数或指数记法/.test(e.message)))
+  const exponent = parseGridContent(rawContent.replace('"startAttack": 3', '"startAttack": 3e0'))
+  assert.equal(exponent.valid, false)
+  assert.ok(exponent.errors.some(e => e.path === '$.run.startAttack' && /小数或指数记法/.test(e.message)))
+  const duplicate = parseGridContent(rawContent.replace('"schemaVersion": 1,', '"schemaVersion": 1,\n  "id": "duplicate",'))
+  assert.equal(duplicate.valid, false)
+  assert.ok(duplicate.errors.some(e => e.path === '$.id' && /重复/.test(e.message)))
   assert.throws(() => validateGridContentFile(path.join(contentDir, 'missing.json')), err => err.code === 'CONTENT_FILE_MISSING')
 })
 
@@ -1996,7 +2216,7 @@ if (process.env.FAKE_SCULTA_LOG) {
   fs.writeFileSync(process.env.FAKE_SCULTA_LOG, JSON.stringify(argv))
 }
 if (argv.includes('--version')) {
-  console.log('${options.version || 'sculta 0.4.7-fake'}')
+  console.log('${options.version || 'sculta 0.4.7'}')
   process.exit(0)
 }
 if (argv[0] === '-y') argv.splice(0, 2)
@@ -2043,6 +2263,78 @@ console.log(JSON.stringify({
   return file
 }
 
+test('flagship first-slice ledger is populated with evidence jobs and leaves unmet G3/G5 pending', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const slice = path.join(root, 'examples', 'first-slice')
+  const project = JSON.parse(fs.readFileSync(path.join(slice, '.game-harness', 'project.json'), 'utf8'))
+  const tasks = JSON.parse(fs.readFileSync(path.join(slice, '.game-harness', 'tasks.json'), 'utf8'))
+  assert.equal(project.mode_policy, 'user_only')
+  const gateStatus = Object.fromEntries(project.gates.map(g => [g.id, g.status]))
+  assert.deepEqual(gateStatus, { G0: 'passed', G1: 'passed', G2: 'passed', G3: 'pending', G4: 'passed', G5: 'pending' })
+  for (const id of ['G0', 'G1', 'G2', 'G4']) {
+    const gate = project.gates.find(g => g.id === id)
+    assert.ok(gate.evidence.length >= 1)
+    const item = gate.evidence.at(-1)
+    const evidenceText = item.text || item.verified?.text || ''
+    assert.match(evidenceText, /job-[a-z0-9]+-[a-z0-9]+/)
+    assert.equal(item.verified.text, item.text || item.note)
+  }
+  assert.equal(tasks.tasks.length, 3)
+  for (const task of tasks.tasks) {
+    assert.equal(task.status, 'done', `${task.id} should be done`)
+    assert.ok(task.evidence.length >= 1, `${task.id} should have evidence`)
+    const item = task.evidence.at(-1)
+    assert.match(item.text, /job-[a-z0-9]+-[a-z0-9]+/)
+    assert.equal(item.verified.text, item.text)
+  }
+  const gdd = fs.readFileSync(path.join(slice, 'docs', 'design', 'GDD.md'), 'utf8')
+  const upgradeRows = gdd.match(/^\| \d+ \| [a-z-]+ \| [^|]+ \| [^|]+ \| (?:已实现|规划（未实现）) \|$/gm) || []
+  assert.equal(upgradeRows.length, 20)
+  assert.equal((gdd.match(/\| 已实现 \|$/gm) || []).length, 6)
+  assert.equal((gdd.match(/\| 规划（未实现） \|$/gm) || []).length, 14)
+  const decisions = fs.readFileSync(path.join(slice, 'docs', 'design', 'DECISIONS.md'), 'utf8')
+  assert.match(decisions, /2026-12-23 — 旗舰示例账本只记录真实签名证据/)
+  const playtests = fs.readFileSync(path.join(slice, 'docs', 'qa', 'PLAYTESTS.md'), 'utf8')
+  assert.equal((playtests.match(/^## \d{4}-\d{2}-\d{2} · fun/gm) || []).length, 2, 'G3 stays pending until 5 real playtests exist')
+})
+
+test('template bridges, build scripts, content runtime and package version stay in sync', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const all = fs.readdirSync(root, { recursive: true })
+    .map(entry => String(entry).replace(/\\/g, '/'))
+    .filter(entry => !entry.startsWith('node_modules/') && !entry.startsWith('.git/'))
+  const bridges = all.filter(entry => entry.endsWith('/HarnessBridge.cs'))
+  assert.ok(bridges.length >= 7, `expected templates and probes bridges, got ${bridges.length}`)
+  const referenceBridge = fs.readFileSync(path.join(root, bridges[0]), 'utf8')
+  assert.match(referenceBridge, new RegExp(`public const string BridgeVersion = "${MIN_BRIDGE_VERSION.replace(/\./g, '\\.')}";`))
+  assert.match(referenceBridge, /primitive and mesh_path are mutually exclusive/)
+  for (const rel of bridges) {
+    assert.equal(fs.readFileSync(path.join(root, rel), 'utf8'), referenceBridge, `bridge out of sync: ${rel}`)
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  assert.equal(pkg.version, MIN_BRIDGE_VERSION, 'package version must match MIN_BRIDGE_VERSION')
+
+  const buildScripts = all.filter(entry => entry.endsWith('/BuildGame.cs'))
+  assert.ok(buildScripts.length >= 8, `expected BuildGame.cs copies, got ${buildScripts.length}`)
+  const referenceBuild = fs.readFileSync(path.join(root, buildScripts[0]), 'utf8')
+  assert.match(referenceBuild, /No enabled scenes/)
+  assert.doesNotMatch(referenceBuild, /EnsurePlaceholderScene/)
+  for (const rel of buildScripts) {
+    assert.equal(fs.readFileSync(path.join(root, rel), 'utf8'), referenceBuild, `BuildGame.cs out of sync: ${rel}`)
+  }
+
+  const paired = [
+    ['templates/unity-slice/Assets/Game/Presentation/GridGameApp.cs', 'examples/first-slice/UnityProject/Assets/Game/Presentation/GridGameApp.cs'],
+    ['templates/unity-slice/Assets/Game/Tests/EditMode/GridContentTests.cs', 'examples/first-slice/UnityProject/Assets/Game/Tests/EditMode/GridContentTests.cs'],
+  ]
+  for (const [a, b] of paired) {
+    assert.equal(fs.readFileSync(path.join(root, a), 'utf8'), fs.readFileSync(path.join(root, b), 'utf8'), `copy out of sync: ${b}`)
+  }
+  const contentRuntime = fs.readFileSync(path.join(root, 'templates/unity-slice/Assets/Game/Presentation/GridGameApp.cs'), 'utf8')
+  assert.match(contentRuntime, /grid-content-loaded/)
+  assert.match(contentRuntime, /grid-content-fallback/)
+})
+
 test('Sculta optional detection, pinned npx fallback and license boundary', async () => {
   const dir = tempDir()
   const fake = writeFakeSculta(dir)
@@ -2067,11 +2359,23 @@ test('Sculta optional detection, pinned npx fallback and license boundary', asyn
 
   const status = await getScultaStatus({ workspace: dir, sculta_bin: fake, check_version: true })
   assert.equal(status.available, true)
-  assert.equal(status.version, 'sculta 0.4.7-fake')
+  assert.equal(status.version, 'sculta 0.4.7')
+  assert.equal(status.version_error, '')
   const statusText = formatScultaStatus(status)
   assert.match(statusText, /状态：可用/)
+  assert.match(statusText, /适配版本：0\.4\.7/)
   assert.match(statusText, /GPL-3\.0-or-later/)
   assert.match(statusText, /不捆绑/)
+
+  const wrongVersion = writeFakeSculta(dir, 'old-sculta.js', { version: 'sculta 0.4.6' })
+  const rejected = detectSculta({ sculta_bin: wrongVersion, env: {} })
+  assert.equal(rejected.available, false)
+  assert.equal(rejected.runner, null)
+  assert.match(rejected.error, /只支持固定版本 0\.4\.7/)
+  assert.match(rejected.error, /0\.4\.6/)
+  const rejectedStatus = await getScultaStatus({ workspace: dir, sculta_bin: wrongVersion, check_version: true })
+  assert.equal(rejectedStatus.available, false)
+  assert.match(formatScultaStatus(rejectedStatus), /当前不可用/)
 
   const pkg = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'))
   assert.equal(pkg.dependencies?.sculta ?? pkg.optionalDependencies?.['sculta-3d'] ?? null, null)
@@ -2145,6 +2449,50 @@ test('Sculta generation writes source/OBJ/preview/report and copies OBJ into Uni
     () => callTool('game_sculta_generate', { workspace: ws, name: '../Bad', script: 'x = box()', sculta_bin: fake }, { defaultWorkspace: ws }),
     err => err.code === 'INVALID_INPUT',
   )
+
+  // script_path must stay inside workspace and use .sculta suffix.
+  const outsideScript = path.join(tempDir(), 'outside.sculta')
+  fs.writeFileSync(outsideScript, 'x = box()\n', 'utf8')
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, name: 'Outside', script_path: outsideScript, sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /workspace 内/.test(err.message),
+  )
+  const txtScript = path.join(ws, 'custom-src', 'notes.txt')
+  fs.writeFileSync(txtScript, 'x = box()\n', 'utf8')
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, name: 'WrongExt', script_path: txtScript, sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /\.sculta/.test(err.message),
+  )
+
+  // Same-name regeneration refuses to clobber without overwrite, and backs up with overwrite.
+  const oldObj = fs.readFileSync(objFile, 'utf8')
+  await assert.rejects(
+    () => callTool('game_sculta_generate', { workspace: ws, name: 'Crate', script: 'crate = box(2, 2, 2)', sculta_bin: fake }, { defaultWorkspace: ws }),
+    err => err.code === 'SCULTA_TARGET_EXISTS' && /overwrite: true/.test(err.message),
+  )
+  assert.equal(fs.readFileSync(objFile, 'utf8'), oldObj)
+  const overwritten = await callTool('game_sculta_generate', {
+    workspace: ws,
+    name: 'Crate',
+    script: 'crate = box(1.2, 1.2, 0.8)',
+    sculta_bin: fake,
+    overwrite: true,
+  }, { defaultWorkspace: ws })
+  assert.match(overwritten, /Sculta 生成完成：Crate/)
+  assert.match(overwritten, /覆盖前已备份/)
+  const sourceFilesAfter = fs.readdirSync(sourceDir)
+  const crateBackups = sourceFilesAfter.filter(name => name.startsWith('Crate.') && name.includes('.bak-'))
+  assert.ok(crateBackups.length >= 4, `expected backups for Crate outputs, got ${crateBackups.length}`)
+  const unityObjBackups = fs.readdirSync(path.dirname(unityObj)).filter(name => name.startsWith('Crate.obj.bak-'))
+  assert.ok(unityObjBackups.length >= 1)
+  const backupObj = crateBackups.find(name => name.startsWith('Crate.obj.bak-'))
+  assert.equal(fs.readFileSync(path.join(sourceDir, backupObj), 'utf8'), oldObj)
+  const oldReport = JSON.parse(fs.readFileSync(crateBackups.find(name => name.startsWith('Crate.sculta-report.json.bak-')) ? path.join(sourceDir, crateBackups.find(n => n.startsWith('Crate.sculta-report.json.bak-'))) : reportFile, 'utf8'))
+  assert.equal(oldReport.summary.tris, 44)
+  const newReport = JSON.parse(fs.readFileSync(reportFile, 'utf8'))
+  assert.ok(Array.isArray(newReport.backups) && newReport.backups.length >= 4)
+  assert.match(fs.readFileSync(scriptFile, 'utf8'), /box\(1\.2, 1\.2, 0\.8\)/)
+
   await assert.rejects(
     () => callTool('game_sculta_generate', { workspace: ws, name: 'Both', script: 'x = box()', script_path: scriptPath, sculta_bin: fake }, { defaultWorkspace: ws }),
     err => err.code === 'INVALID_INPUT',

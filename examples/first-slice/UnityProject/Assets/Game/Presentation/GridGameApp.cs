@@ -23,6 +23,7 @@ namespace GameHarness.Presentation
 
         private GridRun _run;
         private GridContent _content;
+        private string _contentSource = "unknown";
         private readonly System.Random _seedSource = new System.Random();
         private string _toast = "";
         private float _toastUntil;
@@ -79,21 +80,26 @@ namespace GameHarness.Presentation
             Restart();
         }
 
-        private static GridContent LoadContent()
+        private GridContent LoadContent()
         {
             try
             {
                 TextAsset asset = Resources.Load<TextAsset>("grid-content");
                 if (asset == null)
                 {
-                    Debug.Log("[GameHarness] 未找到 Resources/grid-content.json，使用内置默认内容。");
+                    _contentSource = "default-missing";
+                    Debug.LogWarning("[GameHarness] grid-content-fallback id=gridrun-default reason=missing-asset");
                     return GridContent.CreateDefault();
                 }
-                return GridContent.Parse(asset.text);
+                GridContent content = GridContent.Parse(asset.text);
+                _contentSource = "resources";
+                Debug.Log($"[GameHarness] grid-content-loaded id={content.Id} schemaVersion={content.SchemaVersion} source=resources");
+                return content;
             }
             catch (Exception error)
             {
-                Debug.LogWarning($"[GameHarness] grid-content.json 无效，回退内置默认内容：{error.Message}");
+                _contentSource = "default-fallback";
+                Debug.LogWarning($"[GameHarness] grid-content-fallback id=gridrun-default reason=parse-error detail={error.Message}");
                 return GridContent.CreateDefault();
             }
         }
@@ -114,7 +120,7 @@ namespace GameHarness.Presentation
             {
                 _run.Wait();
             }
-            Debug.Log($"[GameHarness] smoke-ok seed={_run.Seed} floor={_run.Floor} hp={_run.Hp}/{_run.MaxHp} enemies={_run.Enemies.Count} exit=({_run.Exit.X},{_run.Exit.Y})");
+            Debug.Log($"[GameHarness] smoke-ok seed={_run.Seed} floor={_run.Floor} hp={_run.Hp}/{_run.MaxHp} enemies={_run.Enemies.Count} exit=({_run.Exit.X},{_run.Exit.Y}) content={_content.Id} contentSource={_contentSource}");
             Application.Quit(0);
         }
 

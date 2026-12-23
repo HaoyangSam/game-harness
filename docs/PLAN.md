@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.9 更新）
+# Game Harness 项目方案（V0.7.10 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -14,16 +14,22 @@
 
 ## 2. 强 AI 不设上限的设计
 
-- **guided / free 双模式**：默认 `guided` 保留证据与 WIP 约束；`free` 模式放宽 P0/`doing` 上限与阶段门无证据的硬报错，AGENTS.md 明确写明“不限制架构、功能范围与任务并行”。但 `free` 只放宽流程，任务标 `done` 仍必须引用可回查的通过 job 证据；模式只能由用户在终端通过 `game-harness mode guided|free` 切换，代理无权改。
-- **`game_custom_run` 逃生口**：不设命令白名单，可后台运行任何 command + args，仍保留 job 日志、pid、超时、取消与启动锁。
+- **guided / free 双模式**：默认 `guided` 保留证据与 WIP 约束；`free` 模式放宽 P0/`doing` 上限与阶段门无证据的硬报错，AGENTS.md 明确写明“不限制架构、功能范围与任务并行”。但 `free` 只放宽流程，任务标 `done` 仍必须引用可回查的通过 job 证据；模式切换由用户运行 `game-harness mode guided|free`，工具不提供代理改模式的入口。`project.json` 位于工作区，`mode_policy: "user_only"` 是流程约束与工具侧校验，不是 OS 权限隔离。
+- **`game_custom_run` 逃生口**：不设命令白名单，可后台运行任何 command + args，仍保留 job 日志、pid、超时与取消；启动锁只锁 harness 自己发起的引擎预设/桥任务，`game_custom_run` 直接调用 Unity 不经过该锁。
 - **`game_job_wait` / `game_job_cancel`**：等待并拿到最终状态与日志尾部，或取消运行中任务并释放启动锁。
 - **工具即原语**：阶段门/任务板是账本，不会拦截文件编辑、功能数量或架构选择；强 AI 可以只用引擎执行和日志能力。
 - **模板不锁死**：`game_unity_scaffold` 只创建缺失文件，不覆盖用户已有工程；可只借模板，也可完全自建。
 
-## 3. 当前已验收（2026-12-22 更新）
+## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- 单元测试 51/51 通过（V0.7.9，在 V0.7.8 的 50 项上新增组件动作/字段类型/批量预制体载荷校验、`get_component` 格式化、模板同步与旧桥 `BRIDGE_OUTDATED` 测试 1 项）；`npm run check` 通过。
+- **V0.7.10 已验证部分（2026-12-23 · 审查清单收口）**：
+  - 证据链：`lib/ledger.mjs` 对 job 记录做 HMAC-SHA256 签名（密钥默认 `~/.game-harness/ledger.key`，可 `GAME_HARNESS_LEDGER_KEY_FILE` 覆盖），runner 记录日志与测试 XML 的 SHA256；`verifyEvidence` 校验签名、状态/退出码、日志/XML 摘要、job 时效（晚于任务工作基线/阶段门上次更新）与跨任务复用；任务标 `done` 重验全部已存证据；验收文本含 `测试|用例|test|editmode|playmode` 时必须有 `unity_editmode_tests` 且 XML 全部通过的证据。边界：防误改/防直接手写，不是 OS 权限隔离，能读密钥者可重签；旧无签名 job 不再被接受。
+  - 内容与诊断：`lib/content.mjs` 增加 token 级严格校验（拒绝重复键、`20.0`/`3e0` 等小数或指数数字），与 C# `GridContent.Parse` 对齐；`GridGameApp.cs` 写 `grid-content-loaded|fallback` 日志与 smoke `content/contentSource`，`diagnoseUnityJob` 把回退判为不通过；已同步 first-slice 与模板。
+  - 桥与场景：`HarnessBridge.cs` 加 `BridgeVersion = "0.7.10"`，Node 侧按 `MIN_BRIDGE_VERSION` 拒绝缺失/过旧桥；`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建显式启用且存在的场景，缺失/空直接失败并输出场景清单，诊断校验清单数量；两份模板与 8 个 BuildGame 副本、7 份桥文件同步。
+  - Sculta / APK：原生 sculta 必须 `--version` 报告 `0.4.7`（PATH 不兼容回退 npx，显式不兼容报错）；`script_path` 限 workspace 内 realpath 且 `.sculta` 后缀；同名输出默认拒绝覆盖（`SCULTA_TARGET_EXISTS`），`overwrite: true` 先备份 `.bak-<时间戳>` 并移除本次未生成的旧 PNG/GLB；APK 中央目录/条目数设上限，条目改为 64 KB 分块流式解压并硬截断输出（`uncompSize=0` zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），`libunity.so` 版本检测流式扫描不保留双份大内存。
+  - 同步与文档：新增模板桥/构建脚本/示例副本/package 版本同步守护测试；`listJobs` 过滤遗留 `*.spec.json`；README 去掉状态表与历史小节双重记账；`npm run check` 纳入 `lib/ledger.mjs`；`npm test` 55/55 通过（含宿主 Windows 真实环境运行）；V0.7.9 的 4 个旧探针桥已同步为 0.7.10（旧桥拒绝由单测桩覆盖）。
+- 单元测试在 V0.7.9 为 51/51；V0.7.10 增至 55/55（证据/内容/Sculta/APK/同步守护等），`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -61,7 +67,7 @@
 - **V0.7.1 已验证部分（2026-12-22 · 审计修复）**：
   - 判定收紧：新增 `lib/unity-parsers.mjs`（`isPassingTestSummary`）与 `lib/evidence.mjs`（`verifyEvidence`）；`tests === null` 或缺本任务测试 XML 判未验证/失败，ok 需 job passed、exit=0、日志非空、无编译/通用错误、测试 XML 全通过（构建还需成功标记）；
   - XML 按 job 隔离：EditMode 输出到 `.game-harness/test-results/editmode-<jobId>.xml`，不再读取共享 `editmode.xml`，也不用 mtime 兜底；
-  - 证据可核对：`evidence` 必须带真实 `job_id`，工具回查 `jobs/*.json` 的 status/exit_code、日志、测试 XML 与测试数；evidence 文本中的 `7/7`、`passed=7`、`failed=0` 等声明与 job 对不上就拒；`free` 模式下任务 `done` 仍要求已验证证据，错误文案不再教代理切 `free`；
+  - 证据可核对：`evidence` 必须带真实 `job_id`，工具回查 `jobs/*.json` 的 status/exit_code、日志、测试 XML 与测试数；evidence 文本中的 `7/7`、`passed=7`、`failed=0` 等声明与 job 对不上就拒；`free` 模式下任务 `done` 仍要求已验证证据，错误文案不再教代理切 `free`（V0.7.10 进一步加上 HMAC 签名、时效/复用与验收测试门槛，见上）；
   - 模式用户开关：`project.json` 记录 `mode_policy: "user_only"`，`game_project_update` 移除 `mode`，`updateProject` 非用户调用抛 `MODE_USER_ONLY`；CLI 新增 `game-harness mode guided|free`（`ctx.actor='user'`）；`game_project_init` 由代理传 `mode:'free'` 也抛 `MODE_USER_ONLY`，仅用户终端 `init --mode free` 可通过（CLI init 传 `actor:'user'`）；
   - 任务监管：`lib/jobs.mjs` + `lib/job-runner.mjs` 每个 job 由独立监管进程管理，记录 `pid`/`timeout_ms`/测试快照；支持 `cancelJob` 与 `game_job_cancel`/CLI `cancel`；超时标 `timed_out`、取消标 `cancelled` 并终止进程树；Unity 任务用启动锁互斥（`JOB_LOCKED`），CLI 启动后台任务立即返回；
   - 宣称收回：删除全部 Unreal 探测/预设/工具字段（仅支持 Unity）；`docs/CAPABILITY_MATRIX.md` 先改名为 `docs/SELF_BUILT_VALIDATION.md`（现为 `docs/CROSS_PROJECT_VALIDATION.md`），当时明确仅自建样本验证，四个 RollBall 变体合为同源组、不并列 N/N，未做陌生开源 Unity 工程与外部 Mono 构建验证；
@@ -73,7 +79,7 @@
   - 外部 Mono 构建 `Interkarma/daggerfall-unity` `v1.1.1-cve-2025` Windows 64 位 Release（MIT 代码）：REA 6/6 用户程序集成功，3,145 用户类型/27,594 方法，覆盖全部 complete；边界为 126 个 DLL 只取前 6 个、含 `mcs.dll` 等过滤噪声、原始证据约 196.96 MB；详见 `docs/CROSS_PROJECT_VALIDATION.md`。
 - **跨项目验证修复复验（2026-12-22）**：
   - `inspect` 增加 `packages-lock.json` 回退读取 `com.unity.test-framework`，返回 `testFrameworkSource` 与构建脚本状态；UnityPlayground 复跑显示 `Test Framework 1.9.0（builtin）`，不再误报未配置；
-  - `unity_build_windows` 自举 `ensureUnityBuildScript`：缺少 `Assets/GameHarness/Editor/BuildGame.cs` 时自动补装通用脚本，已有同名 `GameHarness.EditorTools.BuildGame` 但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`；`BuildGame.cs` 改为优先使用启用且存在的构建场景，其次按路径发现 `Assets` 全部场景，都没有才创建占位场景并更新构建场景；模板与 6 个示例副本已同步；
+  - `unity_build_windows` 自举 `ensureUnityBuildScript`：缺少 `Assets/GameHarness/Editor/BuildGame.cs` 时自动补装通用脚本，已有同名 `GameHarness.EditorTools.BuildGame` 但缺 `BuildWindows` 抛 `BUILD_HELPER_CONFLICT`；`BuildGame.cs` 当前（V0.7.10 起）只构建 `EditorBuildSettings` 中 enabled 且磁盘存在的场景，缺失/无启用场景直接失败并提示 `set_build_scenes`，不再自动发现 `Assets` 全部场景或创建占位场景；模板与示例副本已同步；
   - UnityPlayground 修复后构建通过：`job-mxy3hygf-69c8`，passed/exit=0，自动补装 `BuildGame.cs`，Mono 构建输出 `Builds/Windows/GameHarness.exe`（日志 109,426,318 bytes）；自建 `examples/first-slice` 复验构建 `job-mxy3rbd8-b8d6` 通过、EditMode `job-mxy3sjxo-2d76` 19/19 通过；
   - 外部测试工程 `varadig/UnitySystemsShowcase`（MIT，commit `5c37fc79…`，声明 Unity 6000.3.10f1）：原样运行因 Unity Package Manager 拉取 VContainer GitHub git 依赖连接被重置而 `job-mxy3nzoh-fe3b` failed/exit=1、无 XML（诊断为未验证）；在隔离副本仅把 `manifest.json` 中 VContainer 依赖替换为 1.20.0 同版本本地包（业务/测试源码未改）后，EditMode `job-mxy3pzqd-cca0` passed/exit=0，**85/85 通过**，`game_gate_set` 证据回查接受；PlayMode 未跑；
   - 新增 `inspect` Test Framework 回退与 `ensureUnityBuildScript` 2 项单元测试，Node **38/38** 通过。
@@ -214,10 +220,22 @@
 - [x] 两份模板 `HarnessBridge.cs` 同步（最终哈希 `D077E0E6B313B322E03630DB4852DC5B65AF0DD6719A6AFDB14D52EDECB0B55B`）；单测 50 → 51 项且 51/51 通过
 - [x] 独立探针 `examples/probes/component-edit`（RollBall 自建夹具 + 原创 `ProbeTunable`/`ComponentEditTests`）：创建材质 `job-mxyxwthg-9aff`、场景 `job-mxyxxf5u-a5e8`、初始对象 `job-mxyxxqij-42da`、预制体 `job-mxyxy1bw-7288`；`add_objects` 用 `prefab_path` 一次建 6 对象 `job-mxyxykdl-1942`，`get_hierarchy` job `job-mxyxyv5r-e36d` 读回 9 对象与 3 个 Connected 预制体实例
 - [x] 组件动作真实链路：`add_component` Rigidbody `job-mxyxz68d-bd77` → `get_component` `job-mxyxzel9-baf2`（14 字段，Quaternion/LayerMask 标只读）→ `set_component` 2.5/false/true `job-mxyxzppz-1c9a`；`add_component` ProbeTunable `job-mxyxzxw3-64c2`、SphereCollider `job-mxyy05v3-1aad`；首轮 `get_component` ProbeTunable `job-mxyy0dud-48fe` 暴露 string 被 `isArray` 误标为只读，修正后 `set_component` 全 12 字段 `job-mxyy0vfs-5e1f`，读回 `job-mxyy1489-6dc9` 全部一致；`remove_component` SphereCollider `job-mxyy1gqs-2dab`；`add_component` 同时写 `SphereCollider.m_Radius=0.4` `job-mxyy1ohs-b802`，读回 `job-mxyy1wgm-a150`
-- [x] 负向：移除 Transform `job-mxyy2ay2-462e`、错误类型写 `m_Mass` `job-mxyy2jbl-0016`、未知组件 `job-mxyy2qui-4241`、添加 Transform `job-mxyy2ys7-cfb3` 均失败且未保存；最终 Rigidbody 读回 `job-mxyy4tmw-22df` 仍为 2.5/false/true；旧 `scene-edit` 工程调用新动作被 `BRIDGE_OUTDATED` 在启动 Unity 前拒绝
+- [x] 负向：移除 Transform `job-mxyy2ay2-462e`、错误类型写 `m_Mass` `job-mxyy2jbl-0016`、未知组件 `job-mxyy2qui-4241`、添加 Transform `job-mxyy2ys7-cfb3` 均失败且未保存；最终 Rigidbody 读回 `job-mxyy4tmw-22df` 仍为 2.5/false/true；旧 `scene-edit` 工程调用新动作被 `BRIDGE_OUTDATED` 在启动 Unity 前拒绝（V0.7.10 已把各探针桥同步到 0.7.10，旧桥拒绝改由单测桩覆盖）
 - [x] 最终 `get_hierarchy` job `job-mxyy5201-e883` 读回 9 对象；`inspect` 错误 0/提醒 0（场景 2、预制体 1、材质 2、脚本 10、asmdef 7、构建场景 1/1）；`set_build_scenes` job `job-mxyy3bol-8316`；`unity_editmode_tests` job `job-mxyy3mnq-d058` **8/8 通过**（7 RollBall + 1 ComponentEdit）；`unity_build_windows` job `job-mxyy3x79-9423` passed/exit=0（约 27 秒）；`GameHarness.exe -batchmode -nographics -rb-smoke` 退出 0，日志 `component-edit-smoke.log` 记录 `rollball-smoke-ok moved=4.19 collected=1 pickups=6 hp=3/3 time=44.4 state=Playing`
 - [x] Node 51/51 通过；更新 README、PLAN、WORKFLOW、CROSS_PROJECT_VALIDATION、OPEN_SOURCE_REFERENCES、探针 README；版本号 0.7.9（未打 release 包）
 - [ ] 后续（未开始）：在真实第三方 MIT Unity 工程副本复验 V0.7.7–V0.7.9 新编辑动作；材质/网格字段直接编辑、数组/嵌套结构与预制体资产编辑；V0.4 软件化/MCP 配置生成/npm 发布
+
+### V0.7.10 — 审查清单收口：证据链、内容/桥/构建边界与 Sculta/APK 加固（已完成）
+
+- [x] 证据链：`lib/ledger.mjs` HMAC 签名 + 日志/XML SHA256；`verifyEvidence` 校验签名、时效（任务工作基线/阶段门更新时间）、跨任务复用与验收测试门槛（含测试字样须有 `unity_editmode_tests` 且 XML 全通过）；任务标 `done` 与阶段门更新时重验全部证据；模式字段 `mode_policy` 校验与 CLI 用户态修复
+- [x] 内容：`lib/content.mjs` token 级严格 JSON 校验拒绝重复键和小数/指数数字；`GridGameApp.cs` 输出 `grid-content-loaded|fallback` 与 smoke `content/contentSource`；`diagnoseUnityJob` 把回退判不通过
+- [x] 桥与构建：`BridgeVersion = "0.7.10"` 显式版本比对；`add_objects` `primitive`+`mesh_path` 互斥；`BuildGame.cs` 只构建 enabled 且存在的场景，缺失/空直接失败并输出清单；诊断校验 `Windows build scenes (N)`；`listJobs` 跳过遗留 spec；`startJob` 等待 pid 放宽 5000 ms
+- [x] Sculta：原生二进制 `--version` 强制 `0.4.7`（PATH 不兼容回退 npx、显式不兼容报错）；`script_path` 限 workspace realpath 与 `.sculta`；同名覆盖默认拒绝，`overwrite: true` 备份 `.bak-<时间戳>` 并移除未生成的旧 PNG/GLB；工具/CLI 增加 `overwrite`
+- [x] APK：中央目录/条目数上限；条目 64 KB 分块流式解压与硬截断（zip-bomb `APK_ENTRY_TOO_LARGE`）；`libunity.so` 版本流式扫描不构建双份大内存
+- [x] 同步与文档：模板桥/构建脚本/内容运行时/示例副本/package 版本同步守护测试；同步 5 个旧探针桥；补齐示例 `mode_policy`；README 去双重记账并修正证据/模式/锁/BuildGame 表述；版本号 0.7.10
+- [x] 旗舰示例 `examples/first-slice` 账本回填真实签名 job 支撑的任务与阶段门（G3 试玩 2/5、G5 保留 pending）
+- [x] 单测 55/55 通过；`npm run check` 通过；未打 release 包
+- [ ] 后续：第三方 MIT 工程副本复验新动作；PlayMode/覆盖率；材质/网格字段与预制体资产编辑；软件化/MCP 配置生成/npm 发布
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 
@@ -241,7 +259,7 @@
 | GT 730 性能有限 | 2D/轻量 3D、1280×720、关闭重后处理；先占位美术 |
 | AI 写散工程（弱模型） | guided 模式：一次一个 P0、证据闭环、阶段门 |
 | 强模型被规则束缚 | free 模式（用户切换）+ `game_custom_run` + 只用原语；规则仅写入 AGENTS.md 建议；`done` 仍保留可回查证据，不放宽真实性 |
-| 代理伪造/夸大验证 | evidence 强制真实 job_id，工具回查 job 状态/退出码/日志/测试 XML 与数字声明，对不上就拒；无 XML 判未验证；模式只能用户切 |
+| 代理伪造/夸大验证 | evidence 强制真实 job_id，工具回查 HMAC 签名、状态/退出码、日志/XML 摘要、时间顺序、跨任务复用与数字声明，对不上就拒；验收提到测试时强制 `unity_editmode_tests` 通过；无 XML 或 `tests === null` 判未验证；这属于防误改/防直接手写（密钥在本机），不是 OS 权限隔离，不宣称挡住能读密钥的本机攻击者；模式切换入口只在用户 CLI，靠流程约束 |
 | Unity 版本/网络差异 | `scaffold` 动态读取内置 Test Framework 版本；`inspect` 在 manifest 缺失时回退 `packages-lock.json`；构建预设用 `-executeMethod`，缺 `BuildGame.cs` 时自动补装通用脚本；外部工程被更高版本编辑器打开会自动升级包并改写设置，外部 git 包依赖也可能因网络失败，必须在隔离副本/VCS 上运行、记录 diff；用同版本本地包替换依赖时须标注“依赖本地化” |
 | 版权/许可 | 不复制参考游戏素材/代码；只用 CC0/许可清晰素材并记录；不做破解/绕过授权组件；Sculta 为 GPL-3.0-or-later 外部可选工具，不捆绑源码/二进制、不加入 npm 依赖，只以独立进程调用并保留许可说明 |
 | REA 版本与 Windows 自检 | 本机锁定 `rea-agents@6.0.0`；6.5+/6.7+ 实测原生 DACL 自检失败，7.x 还要求更高 Node 小版本；通过 `GAME_HARNESS_REA_PACKAGE` 可覆盖并重跑探针 |

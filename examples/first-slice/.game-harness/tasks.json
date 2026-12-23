@@ -8,11 +8,46 @@
       "acceptance": "GDD 有核心循环、3 个机制、胜负条件、20 个升级条目；SCOPE 与 GDD 一致。",
       "area": "design",
       "priority": "P0",
-      "status": "todo",
-      "evidence": [],
-      "notes": [],
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzfxjde-52a2 passed；GDD 核心循环/3 机制/20 升级条目与 SCOPE 一致性检查通过",
+          "at": "2026-12-23T01:15:07.939Z",
+          "verified": {
+            "text": "job-mxzfxjde-52a2 passed；GDD 核心循环/3 机制/20 升级条目与 SCOPE 一致性检查通过",
+            "job_ids": [
+              "job-mxzfxjde-52a2"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzfxjde-52a2",
+                "preset": "custom",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T01:15:02.355Z",
+                "finished_at": "2026-12-23T01:15:02.612Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfxjde-52a2.log",
+                "tests": null
+              }
+            ],
+            "claims": {
+              "ratioClaims": [],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T01:20:03.862Z"
+          }
+        }
+      ],
+      "notes": [
+        {
+          "text": "V0.7.10 回填：运行真实检查并用签名 job 回填账本。",
+          "at": "2026-12-23T01:14:26.984Z"
+        }
+      ],
       "created_at": "2026-12-21T01:56:00.213Z",
-      "updated_at": "2026-12-21T01:56:00.213Z"
+      "updated_at": "2026-12-23T01:15:07.942Z",
+      "work_updated_at": "2026-12-23T01:14:26.984Z"
     },
     {
       "id": "T2",
@@ -21,11 +56,66 @@
       "acceptance": "EditMode 测试覆盖移动、撞墙、回合推进、胜利/失败；unity_editmode_tests 通过。",
       "area": "code",
       "priority": "P0",
-      "status": "todo",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzfxsyj-dc6f passed；EditMode 24/24 通过，failed=0",
+          "at": "2026-12-23T01:15:32.533Z",
+          "verified": {
+            "text": "job-mxzfxsyj-dc6f passed；EditMode 24/24 通过，failed=0",
+            "job_ids": [
+              "job-mxzfxsyj-dc6f"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzfxsyj-dc6f",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T01:15:14.782Z",
+                "finished_at": "2026-12-23T01:15:26.730Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfxsyj-dc6f.log",
+                "tests": {
+                  "total": 24,
+                  "passed": 24,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\test-results\\editmode-job-mxzfxsyj-dc6f.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 24,
+                  "total": 24,
+                  "raw": "24/24 通过"
+                },
+                {
+                  "passed": 24,
+                  "total": 24,
+                  "raw": "EditMode 24/24"
+                }
+              ],
+              "namedClaims": [
+                {
+                  "key": "failed",
+                  "value": 0,
+                  "raw": "failed=0"
+                }
+              ],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T01:20:03.865Z"
+          }
+        }
+      ],
       "notes": [],
       "created_at": "2026-12-21T01:56:00.218Z",
-      "updated_at": "2026-12-21T01:56:00.218Z"
+      "updated_at": "2026-12-23T01:15:32.536Z",
+      "work_updated_at": "2026-12-23T01:15:14.611Z"
     },
     {
       "id": "T3",
@@ -34,11 +124,65 @@
       "acceptance": "完整一局可运行，自动测试覆盖至少 3 个升级与 2 种敌人行为。",
       "area": "code",
       "priority": "P1",
-      "status": "todo",
-      "evidence": [],
-      "notes": [],
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzfy6sd-2d72 passed；EditMode 24/24 通过，覆盖 6 个升级与 2 种敌人行为",
+          "at": "2026-12-23T01:15:55.197Z",
+          "verified": {
+            "text": "job-mxzfy6sd-2d72 passed；EditMode 24/24 通过，覆盖 6 个升级与 2 种敌人行为",
+            "job_ids": [
+              "job-mxzfy6sd-2d72"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzfy6sd-2d72",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T01:15:32.704Z",
+                "finished_at": "2026-12-23T01:15:42.980Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfy6sd-2d72.log",
+                "tests": {
+                  "total": 24,
+                  "passed": 24,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\test-results\\editmode-job-mxzfy6sd-2d72.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 24,
+                  "total": 24,
+                  "raw": "24/24 通过"
+                },
+                {
+                  "passed": 24,
+                  "total": 24,
+                  "raw": "EditMode 24/24"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T01:20:03.868Z"
+          }
+        }
+      ],
+      "notes": [
+        {
+          "text": "V0.7.10 回填：运行真实检查并用签名 job 回填账本。",
+          "at": "2026-12-23T01:14:27.318Z"
+        }
+      ],
       "created_at": "2026-12-21T01:56:00.223Z",
-      "updated_at": "2026-12-21T01:56:00.223Z"
+      "updated_at": "2026-12-23T01:15:55.200Z",
+      "work_updated_at": "2026-12-23T01:14:27.319Z"
     }
   ]
 }

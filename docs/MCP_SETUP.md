@@ -56,9 +56,10 @@ claude mcp add game-harness -- node "C:\Users\admin\Documents\game-harness\bin\g
 
 ## 强 AI 怎么用
 
-- 在会话开始时调用 `game_project_get` 看模式。模式只能由用户在终端用 `game-harness mode guided|free --workspace <项目目录>` 切换，或由用户在终端用 `game-harness init --mode free` 初始化；`game_project_update` 不提供 `mode`，代理尝试切换（包括 `game_project_init` 传 `mode: "free"`）都会被 `MODE_USER_ONLY` 拒绝。
-- 把 Game Harness 当成“Unity 工具层 + 执行器 + 证据账本”：`game_unity_inspect` 先看工程结构，`game_unity_editor` 做受控的场景/对象/材质/预制体操作，`game_preset_run` / `game_custom_run` 负责后台跑命令并留下 job 日志、pid、超时与启动锁（同一 Unity 工程同时只允许一个引擎任务），`game_unity_diagnose` 把日志与**本任务隔离的**测试 XML 变成结构化错误（缺 XML 或 `tests === null` 判未验证/失败），`game_job_wait` 拿最终结果，`game_job_cancel` 取消运行中任务。
-- 证据纪律：任务标 `done` 的 `evidence` 必须带真实 `job_id`，工具会回查 `jobs/*.json` 的 status/exit_code、日志非空与测试数；数字声明（如 `7/7 通过`、`passed=7`、`failed=1`）与 job 对不上就拒。`free` 模式也不能免 `done` 证据。
+- 在会话开始时调用 `game_project_get` 看模式。模式切换由用户运行 `game-harness mode guided|free --workspace <项目目录>`，或由用户用 `game-harness init --mode free` 初始化；工具不提供代理改模式的入口：`game_project_update` 不暴露 `mode`，`game_project_init` 传 `mode: "free"` 在非用户上下文会报 `MODE_USER_ONLY`。`project.json` 仍在工作区，`mode_policy: "user_only"` 是流程约束与工具侧校验，不是 OS 权限隔离。
+- 把 Game Harness 当成“Unity 工具层 + 执行器 + 证据账本”：`game_unity_inspect` 先看工程结构，`game_unity_editor` 做受控的场景/对象/组件/材质/预制体操作（18 动作），`game_preset_run` / `game_custom_run` 负责后台跑命令并留下 job 日志、pid、超时；启动锁只锁 harness 自己发起的引擎预设/桥任务，`game_custom_run` 直接调 Unity 不受锁约束；`game_unity_diagnose` 把日志与**本任务隔离的**测试 XML 变成结构化错误（缺 XML 或 `tests === null` 判未验证/失败），`game_job_wait` 拿最终结果，`game_job_cancel` 取消运行中任务。
+- 证据纪律：任务标 `done` 的 `evidence` 必须带真实 `job_id`，工具会回查 `jobs/*.json` 的 HMAC 签名（密钥默认 `~/.game-harness/ledger.key`）、status/exit_code、日志与测试 XML 摘要、时间顺序与复用，并核对数字声明；这是防误改/防直接手写 job 的校验，不是 OS 权限隔离。验收提到测试时还必须提供 `unity_editmode_tests` 且 XML 全部通过的证据。`free` 模式也不能免 `done` 证据。
+- `game_content_validate` 对 `grid-content.json` 做 token 级严格校验（拒绝重复键、小数/指数数字字面量，如 `20.0`），与 C# 运行时行为对齐；运行时加载或回退内置默认都会写 `[GameHarness] grid-content-loaded|fallback` 日志，诊断会把回退判为不通过。
 - 也可以完全不用阶段门与任务板，只把它当 Unity 检查/编辑/诊断/构建 MCP。
 - 它不会限制文件编辑、功能数量、架构选择或并行任务；`free` 只是放宽 WIP/P0 与阶段门硬约束，不代表可以跳过真实性验证。
 

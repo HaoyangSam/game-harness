@@ -1,0 +1,30 @@
+{
+  "id": "job-mxzfxjde-52a2",
+  "preset": "custom",
+  "label": "自定义命令",
+  "command": "node",
+  "args": [
+    "-e",
+    "const fs = require('fs');\nconst g = fs.readFileSync('docs/design/GDD.md', 'utf8');\nconst s = fs.readFileSync('docs/design/SCOPE.md', 'utf8');\nconst p = JSON.parse(fs.readFileSync('.game-harness/project.json', 'utf8'));\nconst mechSection = (g.split('## 机制（最多 3 个）')[1] || '').split('### 数值基线')[0];\nconst mechRows = mechSection.match(/^\\| [123] \\|/gm) || [];\nconst upgradeRows = g.match(/^\\| \\d+ \\| [a-z-]+ \\| [^|]+ \\| [^|]+ \\| (?:已实现|规划（未实现）) \\|$/gm) || [];\nconst impl = (g.match(/\\| 已实现 \\|$/gm) || []).length;\nconst planned = (g.match(/\\| 规划（未实现） \\|$/gm) || []).length;\nconst scopeCore = (s.match(/\\*\\*核心循环\\*\\*：(.+)/) || [])[1]?.trim();\nconst checks = [\n  ['core loop section', /## 核心循环/.test(g)],\n  ['3 mechanics table', mechRows.length === 3],\n  ['victory & defeat', /胜利条件/.test(g) && /失败条件/.test(g)],\n  ['20 upgrade rows', upgradeRows.length === 20],\n  ['6 implemented + 14 planned', impl === 6 && planned === 14],\n  ['scope matches gdd', scopeCore === p.core_loop && g.includes(p.core_loop)],\n];\nconst failed = checks.filter(([, ok]) => !ok);\nfor (const [name, ok] of checks) console.log(`${ok ? 'OK' : 'FAIL'} ${name}`);\nconsole.log(`mechanics=${mechRows.length} upgrades=${upgradeRows.length} implemented=${impl} planned=${planned} scopeCore=${scopeCore}`);\nif (failed.length) process.exit(1);"
+  ],
+  "env_keys": [],
+  "cwd": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice",
+  "status": "passed",
+  "exit_code": 0,
+  "error": "",
+  "pid": 7024,
+  "timeout_ms": 60000,
+  "lock_key": "",
+  "test_results_path": "",
+  "tests": null,
+  "cancel_requested": false,
+  "cancel_requested_at": null,
+  "started_at": "2026-12-23T01:15:02.355Z",
+  "finished_at": "2026-12-23T01:15:02.612Z",
+  "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\first-slice\\.game-harness\\jobs\\job-mxzfxjde-52a2.log",
+  "log_sha256": "ce83ed93f43f8f083debcda95be4e405a19c9f72dda2f87cd6a96259d8cec96a",
+  "integrity": {
+    "alg": "hmac-sha256",
+    "value": "dd00bca16143b3285e486c1d4901a2d8f167b67bf7e8de97925453092b86f2ac"
+  }
+}
