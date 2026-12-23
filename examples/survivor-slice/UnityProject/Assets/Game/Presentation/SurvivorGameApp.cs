@@ -10,12 +10,14 @@ namespace GameHarness.Presentation
     /// 割草幸存者的表现层（IMGUI 占位美术：圆 + 方块，零外部资源）。
     /// 规则全在 GameHarness.Survivor.SurvivorRun 里，这里只负责读输入、画画面、切换界面。
     /// 启动参数 -gh-smoke：不进入界面，读资源跑 3 秒模拟并打印 [GameHarness] survivor-smoke-ok 后退出。
+    /// 启动参数 -gh-shot <png>：固定种子自动玩 15 秒（绕场跑、升级总选第 1 个）→ 截一张游戏画面存到 <png> → 退出（给意图动词/studio 用）。
     /// </summary>
     public sealed class SurvivorGameApp : MonoBehaviour
     {
         private const float VirtualWidth = 1280f;
         private const float VirtualHeight = 720f;
         private const string SmokeFlag = "-gh-smoke";
+        private const string ShotFlag = "-gh-shot";
         private const string ContentResourceName = "survivor-content";
 
         private enum Mode { Title, Playing, Upgrade, Won, Lost }
@@ -29,6 +31,8 @@ namespace GameHarness.Presentation
         private Texture2D _circle;
         private bool _stylesReady;
         private bool _smokeMode;
+        private bool _shotMode;
+        private string _shotPath = "";
         private readonly System.Random _seedSource = new System.Random();
 
         private GUIStyle _hudStyle;
@@ -45,6 +49,8 @@ namespace GameHarness.Presentation
             _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "PingFang SC", "Arial" }, 18);
             _circle = CreateCircleTexture(64);
             _smokeMode = HasArg(SmokeFlag);
+            _shotPath = ArgValue(ShotFlag);
+            _shotMode = !string.IsNullOrEmpty(_shotPath);
             LoadContent();
         }
 
@@ -53,6 +59,13 @@ namespace GameHarness.Presentation
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length; i++) if (args[i] == flag) return true;
             return false;
+        }
+
+        private static string ArgValue(string flag)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++) if (args[i] == flag) return args[i + 1];
+            return "";
         }
 
         private void LoadContent()
@@ -81,7 +94,67 @@ namespace GameHarness.Presentation
 
         private IEnumerator Start()
         {
-            if (_smokeMode) yield return RunSmoke();
+            if (_shotMode) yield return RunShot();
+            else if (_smokeMode) yield return RunSmoke();
+        }
+
+        /// <summary>给意图动词/studio 的自动截图：固定种子绕场跑 15 秒（升级总选第 1 个），截当前画面后退出。</summary>
+        private IEnumerator RunShot()
+        {
+            yield return null;
+            yield return null;
+            if (_content == null)
+            {
+                Debug.Log("[GameHarness] survivor-shot-fail error=" + _loadError);
+                Application.Quit(1);
+                yield break;
+            }
+            var run = new SurvivorRun(424242, _content);
+            _run = run;
+            _mode = Mode.Playing;
+            const float dt = 1f / 60f;
+            float elapsed = 0f;
+            while (elapsed < 15f && !run.Defeat && !run.Victory)
+            {
+                if (run.AwaitingUpgrade) run.ChooseUpgrade(0);
+                float h = Mathf.Cos(elapsed * 0.55f);
+                float v = 0.62f * Mathf.Sin(elapsed * 0.55f);
+                float len = Mathf.Sqrt(h * h + v * v);
+                if (len > 0.0001f) { h /= len; v /= len; }
+                run.Tick(dt, h, v);
+                elapsed += dt;
+            }
+            if (run.Defeat) _mode = Mode.Lost;
+            else if (run.Victory) _mode = Mode.Won;
+            else if (run.AwaitingUpgrade) _mode = Mode.Upgrade;
+            else _mode = Mode.Playing;
+
+            yield return new WaitForEndOfFrame();
+            try
+            {
+                string dir = System.IO.Path.GetDirectoryName(_shotPath);
+                if (!string.IsNullOrEmpty(dir)) System.IO.Directory.CreateDirectory(dir);
+                if (System.IO.File.Exists(_shotPath)) System.IO.File.Delete(_shotPath);
+            }
+            catch (Exception ex)
+            {
+                Debug.Log("[GameHarness] survivor-shot-fail error=" + ex.Message);
+                Application.Quit(1);
+                yield break;
+            }
+            ScreenCapture.CaptureScreenshot(_shotPath);
+            float waited = 0f;
+            while (waited < 1.5f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            bool saved = System.IO.File.Exists(_shotPath) && new System.IO.FileInfo(_shotPath).Length > 0;
+            Debug.Log((saved ? "[GameHarness] survivor-shot-ok path=" : "[GameHarness] survivor-shot-fail path=") + _shotPath
+                + " mode=" + _mode + " simTime=" + elapsed.ToString("0.0", CultureInfo.InvariantCulture)
+                + " hp=" + run.Hp.ToString("0.#", CultureInfo.InvariantCulture) + " kills=" + run.Kills
+                + " enemies=" + _content.Enemies.Count + " waves=" + _content.Waves.Count + " upgrades=" + _content.Upgrades.Count);
+            Application.Quit(saved ? 0 : 1);
         }
 
         private IEnumerator RunSmoke()
@@ -116,7 +189,7 @@ namespace GameHarness.Presentation
 
         private void Update()
         {
-            if (_smokeMode || _content == null) return;
+            if (_smokeMode || _shotMode || _content == null) return;
 
             if (_mode == Mode.Title)
             {

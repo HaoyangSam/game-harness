@@ -18,11 +18,12 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试与检查 | **86/86 通过**（`npm test`）；`npm run check` 通过（含 `lib/ledger.mjs`、`lib/snapshots.mjs`、`lib/playtests.mjs`、`lib/studio.mjs`、`lib/studio-page.mjs`、`lib/doctor.mjs`、`launcher/launcher-core.mjs`） |
-| 软件版 CLI | 已完成：`doctor [--fix] / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / snapshot / playtest / version / studio / mcp / tools` |
+| 单元测试与检查 | **96/96 通过**（`npm test`）；`npm run check` 通过（含 `lib/ledger.mjs`、`lib/snapshots.mjs`、`lib/playtests.mjs`、`lib/studio.mjs`、`lib/studio-page.mjs`、`lib/doctor.mjs`、`launcher/launcher-core.mjs`、`lib/survivor-content.mjs`、`lib/intents.mjs`） |
+| 软件版 CLI | 已完成：`doctor [--fix] / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / snapshot / playtest / version / studio / intent / knobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
 | DSH 插件 | 已完成；注册 **33** 个 `game_*` 工具（与软件版共用 `lib/tools.mjs`） |
 | 第 0 步 基线（「底座够硬」停止线） | 已完成（`docs/baseline.md`、`docs/baseline-runs.json`）：GridRun 夹具 3 条黄金路径（A 改数值 / B 加敌人 / C 加一关），`scripts/golden-path.mjs` 自动判分（内容校验 → EditMode 测试 → Windows 构建 → exe `-gh-smoke` 核对运行态），`scripts/baseline-trial.mjs` 用 `deepseek-flash[1m]`（claude CLI）每条路径各跑 5 次：**14/15 通过（93.3%）**，总耗时中位 **171.9 秒**（约 2.9 分钟），达到停止线（≥ 80% 且中位 ≤ 10 分钟）→ V0.7.23 后冻结桥动作，转产品线；唯一失败是 C-2 模型多改 `GridGameApp.cs` 把 smoke 输出行改坏、判分读不到 `smoke-ok` 行超时；只测了一个模型、只测 GridRun 夹具（新旗舰未按此格式跑基线） |
+| 新旗舰第 6 步（V0.7.23 之后） | **意图动词 + 内容校验**（`docs/intents.md`、`lib/intents.mjs`、`lib/survivor-content.mjs`）：3 个面向 studio / 弱模型的稳定动词 `tune_wave`（改一波怪：每批几只 / 这一波血量倍率 / 这种怪跑速）/ `add_enemy`（加新敌人并自动排一波）/ `add_upgrade`（加升级，8 种 kind，自动写人话说明）；MCP 工具 `game_tune_wave` / `game_add_enemy` / `game_add_upgrade`，CLI `intent <动词> --json '…'`；固定流水线：改前自动快照 → 改 `survivor-content.json`（保持一行一条排版）→ Node 内容校验 → 真实 EditMode 测试 → Windows 打包 → 跑打包出的 exe `-gh-shot <png>` 自动截图（15 秒，尽力而为）→ 校验/测试/打包任一步失败自动回滚到改前快照（改坏那版留「回退前」快照）；「人话旋钮表」39 个旋钮（`game_content_knobs` / `game-harness knobs [--json]`）；Node 校验与 C# `SurvivorContent.Parse` 同规则，`content-validate` / `game_content_validate` 自动识别 survivor 与 grid；`SurvivorContentTests` 改为结构不变量（不再写死默认数量），`SurvivorGameApp` 加 `-gh-shot <png>`；新增 10 条单测（动词正反例、注入 runner 的流水线成功、EditMode/打包失败回滚、参数错误不写文件、CLI+工具）；真实临时副本跑通三个动词（EditMode 13/13、打包、截图）；未让真实中等模型只看工具描述调动词；grid 夹具无新动词（回归对照仍走 golden-path） |
 | 新旗舰第 5 步（V0.7.23 之后） | **一键启动器 v1**（`QUICKSTART.md`、`docs/launcher.md`、`runtime/manifest.json`）：`launcher/GameHarnessLauncher.cmd`（双击入口；有 Node 直接进向导，没 Node 先 `curl.exe` 下载 v22.23.2 MSI → `Get-FileHash` 对清单 sha256 → `msiexec` 安装；不静默装 Unity）+ `launcher/launcher-core.mjs`（`wizard` 六步：查 Node → 查 Unity/Hub → 许可提示 → 给检测到的 Claude Code / Claude Desktop / Cursor 写 `mcpServers["game-harness"]`（改前备份 `*.bak-<时间>`、坏 JSON 跳过不改、已一致不重写、没装跳过）+ DSH 给官方插件命令；`--yes` 免问答、`--dsh-plugin` 才尝试装插件 → 选底板（默认新旗舰 survivor，可改 grid 旧夹具）并建游戏 → 起 studio 打开浏览器；另有 `status` / `fix` / `update`（仅 git pull --ff-only））；`runtime/manifest.json` 钉住 Node 22.23.2 下载地址 + sha256 + 大小、Unity 6000.7.1f1（需登录、不自动下载）、模板与默认底板 survivor、`rea_agents.preinstall=false`；`doctor --fix`（`lib/doctor.mjs`）补 `~/.game-harness`、docs 目录、缺失的编辑器桥或打包脚本、缺失的整套默认底板；`docs/ENGINE_SETUP.md` 版本同步为 6000.7.1f1；新增 5 条 `launcher:` 单测（清单与 .cmd 常量一致、sha256 校验、MCP 合并/备份/坏 JSON/未装跳过、wizard 全流程、status/update/help）。**未在全新 Windows（无 Node/无 Unity）实机走下载安装**；DSH 插件命令、Claude Desktop 读取、`update` 真实 git pull 未实测；真人试玩未验证 |
 | 新旗舰第 1–4 步（V0.7.23 之后） | **Studio v1**（`docs/studio.md`）：`lib/studio.mjs` + `lib/studio-page.mjs` + CLI `studio [--port <端口>] [--no-open]`（127.0.0.1 单页，零依赖）：一屏显示「我的游戏 · 第 N 版」+ 五段人话阶段（刚起步→能玩了→有内容了→好玩了→可以分享了，不显示内部编号）+ 上次试玩分数 / 最新截图大图（可切上一版）/ 这一轮改了什么（≤3 条）/ [▶ 试玩][↩ 回到上一版][发给朋友 占位] / 已确认（能编译、测试 N/N、能打包、截图已看）/ 底部一句话输入 + 4 快捷词；试玩自动计时，回来弹 4 问写 `playtests.json` 并对比上次分数；出错一句人话 + [让 AI 修] + 折叠「给懂技术的人看」；API `GET /api/state|snapshots|doctor|shot`、`POST /api/snapshots/restore|playtests|launch|inbox`；单测断言页面文案无内部术语、回退后文件逐字节回到快照（81/81 中 6 条 studio 测试）；`examples/survivor-slice` 已记录第 1 版与快照并实拍页面核对排版；「发给朋友」为占位、收件箱 `inbox.jsonl` 由下一轮 AI 读取、试玩分数需真人上手（未验证）。**快照回退**：`lib/snapshots.mjs` + CLI `snapshot create/list/latest/restore` + 工具 `game_snapshot_create/list/restore`（存 `.game-harness/snapshots/<seq>/`，排除 Library/Builds 等；`game_unity_editor` 写动作与任务开工前自动快照；恢复前自动存“回退前”快照，摘要不一致拒恢复）。**试玩与版本**：`lib/playtests.mjs` + CLI `playtest add/list`、`version add/list/show` + 工具 `game_playtest_record`、`game_version_add/list`（写版本摘要自动快照，diff 上一版的 1–3 条人话变更与试玩分数）。**新旗舰**：`templates/survivor-slice/`（俯视角割草幸存者：4 武器 / 4 敌人 / 9 波次 / 10 升级 / 5 分钟；规则零引擎依赖；EditMode 13/13、Windows 构建、`-gh-smoke` 通过；截图 `docs/screenshots/`；选型报告 `docs/flagship.md`）；`scaffoldUnityProject` 默认模板改为 `survivor`，`grid` 降级为回归夹具；真人 10 分钟试玩**未验证** |
 | V0.7.23 UI 画布与布局构建 | `game_unity_editor` 新增 `create_ui_canvas` / `add_ui_element` / `get_ui_layout`（动作数 37）：`create_ui_canvas` 在已有场景创建 Screen Space Overlay Canvas（自动加 `CanvasScaler`、`GraphicRaycaster`，按需创建唯一 `EventSystem`；默认 `constant_pixel_size` / `ui_scale_factor=1` / `ui_sort_order=0` / `ui_pixel_perfect=false` / `ui_event_system=true`，缩放模式支持 `ui_reference_resolution` 与 `ui_match_width_or_height`，跨模式专属字段会被拒绝）；`add_ui_element` 批量添加 `empty / panel / image / text / button`（1–100 项，支持父子层级、9 点锚点与 stretch、`anchor_min/anchor_max/pivot/anchored_position/size_delta`、颜色、文本/字号/对齐、按钮 `interactable` 与 horizontal/vertical/grid 布局组，整批预校验失败不落盘、成功保存一次）；`get_ui_layout` 只读返回 Canvas/CanvasScaler/GraphicRaycaster 摘要、元素层级、RectTransform 锚点/偏移/rect、`world_corners`、`world_rect_*` 与 `screen_rect_*`（强制布局重建后采样，不保存场景）。新探针 `examples/probes/ui-canvas` 自建 `UiLab.unity`（2 Canvas、10 个 UI 元素、唯一 EventSystem）并用 `UiCanvasTests` 2 项验证层级持久化与布局数值；真实 EditMode `job-my097es9-4caa` **9/9 通过**（RollBall 7 + `UiCanvasTests` 2），`get_ui_layout` `job-my09768i-c816` 实测主 Canvas 640×480 与 ScaleCanvas/GridLayoutGroup 单元格坐标；整批重复路径、缺失父级、前置引用、重复 Canvas、常量模式传 ref 等负向均被拒且场景哈希不变；T1 done / G0 passed；外部 RedRunner 副本更新 0.7.23 复验 `Assets/Validation/V0723UiScene.unity`（1 Canvas/8 RectTransform/唯一 EventSystem，布局 `job-my09b0n6-ab72`，EditMode 2/2 `job-my09ba19-9036`，T13 done）；全部 15 份桥与 asmdef 同步 `0.7.23` + `GAME_HARNESS_UGUI` 条件编译（SHA256 `048006824CC0…`）；依赖工程已安装 `com.unity.ugui`，不生成美术/字体资产、不做 TextMeshPro 高级排版或运行时点击交互测试 |
@@ -77,7 +78,7 @@
 - 证据纪律：`game_task_update` / `game_gate_set` 的 `evidence` 必须包含真实 `job_id`；工具回查签名、状态/退出码、日志与 XML 摘要、XML 平台、时间顺序、跨任务复用与数字声明；验收文本提到 `EditMode` 时必须提供通过的 `unity_editmode_tests` 证据，提到 `PlayMode` 时必须提供通过的 `unity_playmode_tests` 证据，两者都提到则两项都要有，只写“测试”时任一测试预设通过即可。HMAC 密钥默认 `~/.game-harness/ledger.key`（`GAME_HARNESS_LEDGER_KEY_FILE` 可覆盖），属于防误改/防手写而非 OS 隔离；旧版无签名 job 不被接受。
 - 模式策略：`project.json` 记录 `mode_policy: "user_only"`；`game_project_update` 不暴露 `mode`，`game_project_init` 非用户传 `free` 报 `MODE_USER_ONLY`；切换入口由用户在 CLI 执行 `game-harness mode guided|free`。`project.json` 仍在工作区，这属于流程约束与工具侧校验，不能宣称强隔离。
 - 后台任务：每个 job 独立监管进程写状态，含 `pid` / `timeout_ms` / `test_results_path` / `tests` 快照 / `log_sha256` / `integrity`；超时标 `timed_out`、取消标 `cancelled`，都终止进程树并释放锁。启动锁只锁 harness 自己发起的引擎预设与桥任务（`unity:<abs project path>`），`game_custom_run` 直接调 Unity 不经过锁。CLI 启动任务立即返回。
-- 非 DSH 客户端除 33 个工具外，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）与 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
+- 非 DSH 客户端除 37 个工具外，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）与 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
 
 ## 示例切片：GridRun（格子肉鸽）
 
@@ -132,7 +133,9 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | `inspect` | 只读检查 Unity 工程结构并做静态诊断 |
 | `editor <action> --json '<args>'` | 调用受控 Unity Editor 桥（37 动作：列资源/读层级/场景对象与组件/材质创建与属性读写/网格读取、几何与拓扑/属性与顶点编辑/非可读网格复制与场景引用刷新/预制体资产读取与批处理编辑/动画片段读写/场景与资产预览截图及动画采样/Play Mode 运行态预览/渲染器材质槽读写/预制体/程序化网格/UI 画布与布局构建） |
 | `diagnose [jobId]` | 解析本任务隔离日志、EditMode/PlayMode XML（含平台校验）、内容信号与打包场景为结构化诊断；缺 XML 或平台不符标未验证/未通过 |
-| `content-validate [--file <path>]` | token 级校验 `grid-content.json`（重复键/小数与指数数字均拒绝），失败退出 1 |
+| `content-validate [--file <path>] [--workspace <dir>]` | 校验内容文件：自动找 `survivor-content.json` / `grid-content.json`（都有就都校验）；grid 仍 token 级严格（拒绝重复键/小数/指数），survivor 按与 C# 同套规则校验字段/范围/引用/重复键；失败退出 1 |
+| `intent list` / `intent <tune_wave\|add_enemy\|add_upgrade> --json '<参数>' [--no-unity] [--no-shot]` | 意图动词：自动快照 → 改内容 → 校验 → EditMode 测试 → 打包 → 截图，失败自动回滚（`docs/intents.md`） |
+| `knobs [--json]` | 割草幸存者「人话旋钮表」：玩家说法 → 数据字段 → 范围 → 默认值（39 个） |
 | `context-export [--stdout]` | 生成可选项目上下文快照 `.game-harness/context/project-context.json/.md` |
 | `art-inspect [--incoming-dir ArtIncoming]` | 美术资产、程序化网格、导入队列检查与路线建议 |
 | `sculta status [--check-version]` | 检查可选 Sculta 是否可用（原生须 0.4.7，否则回退 npx）、许可说明并列出内置 recipe |
@@ -181,7 +184,7 @@ npx -y @deepseek-ai/dsh plugin --profile web add "C:\Users\admin\Documents\game-
 npx -y @deepseek-ai/dsh web
 ```
 
-启动后会话中有 33 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
+启动后会话中有 37 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
 
 ## 两种运行模式：不限制强 AI 的上限
 
@@ -196,7 +199,7 @@ npx -y @deepseek-ai/dsh web
 - 后台任务由独立监管进程管理：启动后立即返回 `job id` 与 `pid`；`game_job_cancel` 或 CLI `cancel` 可取消，超时标 `timed_out`；`game_job_wait` 一次拿到最终状态与日志尾部。
 - 核心逻辑不依赖 DSH，MCP 让更多 AI 客户端可接入；后续可再加 GUI 安装包或桌面壳，而不动核心。
 
-## 工具（33 个，DSH / MCP / CLI 共用）
+## 工具（37 个，DSH / MCP / CLI 共用）
 
 | 工具 | 作用 |
 | --- | --- |
@@ -209,7 +212,7 @@ npx -y @deepseek-ai/dsh web
 | `game_unity_editor` | 受控 Editor 桥（37 动作）：场景/对象/批量对象/对象编辑与预制体实例化/组件增删与字段读写/材质创建与属性读写/网格读取、几何与拓扑/属性与顶点编辑/非可读网格复制与场景引用刷新/预制体资产读取与批处理编辑/动画片段读写/场景与资产预览截图及动画采样/Play Mode 运行态预览/渲染器材质槽读写/预制体/程序化网格/UI 画布与布局构建/构建场景 |
 | `game_unity_diagnose` | 解析 job 日志、本任务隔离的 EditMode/PlayMode XML（含 platform 校验）、内容加载信号与打包场景清单；缺 XML、平台不符或 `tests === null` 判未验证/失败 |
 | `game_art_inspect` | 美术资产与导入队列检查：模型/程序化网格/贴图尺寸/音频/材质/台账/路线建议 |
-| `game_content_validate` | 严格校验 `grid-content.json`（字段/范围/引用/楼层覆盖/容量/升级池），拒绝重复键和小数/指数数字 token |
+| `game_content_validate` | 自动识别并校验内容文件：`survivor-content.json`（字段/范围/引用/重复键，与 C# 同规则）或 `grid-content.json`（字段/范围/引用/楼层覆盖/容量/升级池，拒绝重复键和小数/指数 token） |
 | `game_context_export` | 可选导出 `.game-harness/context/project-context.json/.md`；`write: false` 只返回 Markdown |
 | `game_sculta_status` | 检查可选 Sculta（GPL-3.0-or-later 外部工具）：原生须报告 0.4.7，否则回退 npx 固定版本；不安装、不捆绑；列出 8 个 recipe |
 | `game_sculta_generate` | 调独立进程 Sculta，按内置 `recipe` 或 workspace 内 `.sculta` 脚本生成硬表面低模 OBJ/PNG/源脚本/报告；默认拒绝覆盖，`overwrite: true` 先备份 |
@@ -222,15 +225,21 @@ npx -y @deepseek-ai/dsh web
 | `game_job_status` / `game_job_wait` / `game_job_log` / `game_jobs_list` | 后台任务查询（含 pid/超时/退出码/测试快照/日志摘要）；列表跳过遗留 spec |
 | `game_job_cancel` | 取消运行中的 job，终止进程树、释放启动锁 |
 | `game_playtest_add` | 追加试玩记录到 `docs/qa/PLAYTESTS.md` |
+| `game_tune_wave` | 意图动词：改割草幸存者某一波的数量 / 血量倍率 / 这种怪的跑速（选波：`wave_index` 或 `enemy`+`at_second`）；快照→改→校验→EditMode 测试→打包→截图，失败自动回滚 |
+| `game_add_enemy` | 意图动词：加一种新敌人并自动排一波；同上流水线 |
+| `game_add_upgrade` | 意图动词：给升级三选一加一个新升级（8 种 kind，自动写人话说明）；同上流水线 |
+| `game_content_knobs` | 割草幸存者「人话旋钮表」39 个旋钮（中文名 → 数据字段 → 范围 → 默认值；text / json） |
 
 ## 开发者命令
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 86 个单元测试
-npm run check            # 语法检查（含 lib/ledger.mjs、lib/doctor.mjs、launcher/launcher-core.mjs）
+npm test                 # 96 个单元测试
+npm run check            # 语法检查（含 lib/ledger.mjs、lib/doctor.mjs、launcher/launcher-core.mjs、lib/survivor-content.mjs、lib/intents.mjs）
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
+node bin/game-harness.mjs intent list   # 意图动词说明
+node bin/game-harness.mjs knobs          # 割草幸存者人话旋钮表（见 docs/intents.md）
 node scripts/golden-path.mjs all   # 黄金路径自检（真实跑内容校验 + EditMode 测试 + 构建 + smoke；见 docs/baseline.md）
 node scripts/baseline-trial.mjs --case A --runs 1  # 中等模型试跑一次（claude CLI；结果追加到 docs/baseline-runs.json）
 ```
@@ -247,7 +256,7 @@ game-harness/
 ├─ runtime/manifest.json     ← 推荐 Node（含 sha256）/ Unity 版本 / 模板 / AI 工具接入清单
 ├─ bin/game-harness.mjs      ← 软件版 CLI + MCP 入口
 ├─ lib/
-│  ├─ tools.mjs              ← 33 个工具的唯一定义（DSH/MCP/CLI 共用）
+│  ├─ tools.mjs              ← 37 个工具的唯一定义（DSH/MCP/CLI 共用）
 │  ├─ mcp.mjs                ← 零依赖 MCP stdio 服务器（tools + resources + prompts）
 │  ├─ harness.mjs            ← 项目/任务/阶段门/模式/试玩账本与证据准入
 │  ├─ ledger.mjs             ← job 记录 HMAC 签名、日志/XML SHA256 与账本密钥
@@ -265,6 +274,8 @@ game-harness/
 │  ├─ reference.mjs          ← REA 参考拆解（Unity 源码/构建、JS 应用、APK、报告渲染）
 │  ├─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
 │  ├─ content.mjs            ← grid-content.json 严格 token 校验与 schema 约束
+│  ├─ survivor-content.mjs   ← 割草幸存者内容校验（与 C# 同规则）+ 人话旋钮表 + 回写排版
+│  ├─ intents.mjs            ← 意图动词（tune_wave / add_enemy / add_upgrade）与固定流水线
 │  ├─ context.mjs            ← 可选项目上下文快照（.game-harness/context/）
 │  ├─ doctor.mjs             ← 环境自检与修复（doctor --fix / 启动器 fix）
 │  ├─ studio.mjs             ← studio 本地网页控制台（状态推导 + API + 启停）
@@ -300,9 +311,10 @@ game-harness/
 ├─ docs/baseline.md          ← 第 0 步基线：3 条黄金路径 × 5 次试跑、停止线判定（原始记录 baseline-runs.json）
 ├─ docs/studio.md            ← studio 本地网页面板设计与实测
 ├─ docs/launcher.md          ← 一键启动器设计与实测记录
+├─ docs/intents.md           ← 意图动词与内容校验：规则、接口、真实实测记录与边界
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流、证据与任务纪律
-└─ tests/harness.test.mjs    ← 86 个单元测试（含模板同步守护、材质/网格/拓扑/参数化预览/网格复制与引用刷新/预制体资产/动画片段/运行态预览/UI 画布与布局动作校验、PlayMode 平台校验与二进制 inspect 边界）
+└─ tests/harness.test.mjs    ← 96 个单元测试（含模板同步守护、材质/网格/拓扑/参数化预览/网格复制与引用刷新/预制体资产/动画片段/运行态预览/UI 画布与布局动作校验、PlayMode 平台校验与二进制 inspect 边界）
 ```
 
 ## 许可与边界

@@ -11,6 +11,8 @@ import { createSnapshot, listSnapshots, restoreSnapshot, formatSnapshotList, for
 import { recordPlaytest, listPlaytests, addVersion, listVersions, diffVersions, formatPlaytest, formatVersion } from '../lib/playtests.mjs'
 import { startStudio } from '../lib/studio.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
+import { runIntent, listIntentVerbsText, INTENT_VERB_NAMES } from '../lib/intents.mjs'
+import { formatSurvivorKnobs } from '../lib/survivor-content.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -71,7 +73,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness sculta recipes [--workspace <dir>]       列出内置 Sculta 硬表面道具配方
   game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import] [--overwrite]  用可选 Sculta 生成硬表面低模
   game-harness sculta [name] --recipe <recipe> [--workspace <dir>] [--glb] [--no-import]  用内置道具配方或脚本生成硬表面低模
-  game-harness content-validate [--file <path>] [--workspace <dir>]  校验 grid-content.json 字段与跨字段约束
+  game-harness content-validate [--file <path>] [--workspace <dir>]  校验内容文件（survivor-content.json / grid-content.json，自动识别）
   game-harness context-export [--max-items 20] [--stdout] [--workspace <dir>]  导出可选项目上下文包
   game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  用 REA/静态扫描拆解 Unity 工程、Unity Mono 构建、JS 应用或 APK（APK 仅只读清点）
   game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]  用 REA 生成参考 JS 应用的证据摘要
@@ -90,6 +92,9 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness version list [--workspace <dir>]           列出所有版本摘要
   game-harness version show [seq] [--workspace <dir>]     查看某版（默认最新）与上一版的 diff
   game-harness studio [--port <端口>] [--no-open] [--workspace <dir>]  打开本地网页面板（我的游戏 · 第 N 版 / 截图 / 试玩 / 一键回退）
+  game-harness intent list                                 列出意图动词（改一波怪 / 加新敌人 / 加新升级）
+  game-harness intent <tune_wave|add_enemy|add_upgrade> --json '<参数JSON>' [--no-unity] [--no-shot]  改割草幸存者内容：自动快照→校验→测试→打包→截图，失败自动回滚
+  game-harness knobs [--json]                              打印割草幸存者「人话旋钮表」（中文名→数据字段→范围→默认值）
   game-harness mcp [--workspace <dir>]                    启动 MCP stdio 服务器（给任意 MCP 客户端）
   game-harness tools                                      列出全部工具名
   game-harness --version
@@ -387,6 +392,45 @@ export async function runCli(argv = process.argv.slice(2)) {
       process.once('SIGINT', stop)
       process.once('SIGTERM', stop)
       await new Promise(() => {})
+      return
+    }
+    if (command === 'intent') {
+      const action = positionals[1]
+      if (!action || action === 'list') {
+        console.log(listIntentVerbsText())
+        return
+      }
+      if (!INTENT_VERB_NAMES.includes(action)) {
+        throw Object.assign(new Error(`未知意图动词：${action}。可选：${INTENT_VERB_NAMES.join(' / ')}（运行 game-harness intent list 看说明）`), { code: 'INVALID_INPUT' })
+      }
+      let intentArgs = {}
+      if (typeof flags.json === 'string') {
+        try { intentArgs = JSON.parse(flags.json) } catch (error) {
+          throw Object.assign(new Error(`--json 不是有效 JSON：${error.message}`), { code: 'INVALID_INPUT' })
+        }
+      } else if (flags.json === undefined && !process.stdin.isTTY) {
+        const raw = (await readStdin()).trim()
+        if (raw) {
+          try { intentArgs = JSON.parse(raw) } catch (error) {
+            throw Object.assign(new Error(`stdin JSON 无效：${error.message}`), { code: 'INVALID_INPUT' })
+          }
+        }
+      } else if (flags.json !== undefined && flags.json !== true) {
+        throw Object.assign(new Error('用法：game-harness intent <动词> --json \'<参数JSON>\''), { code: 'INVALID_INPUT' })
+      }
+      if (intentArgs === null || typeof intentArgs !== 'object' || Array.isArray(intentArgs)) {
+        throw Object.assign(new Error('参数 JSON 必须是一个对象，例如 {"enemy":"slime","at_second":10,"count":2}'), { code: 'INVALID_INPUT' })
+      }
+      const options = { skipUnity: flags['no-unity'] === true, skipScreenshot: flags['no-shot'] === true }
+      if (typeof flags['test-timeout-ms'] === 'string') options.test_timeout_ms = Number(flags['test-timeout-ms'])
+      if (typeof flags['build-timeout-ms'] === 'string') options.build_timeout_ms = Number(flags['build-timeout-ms'])
+      const report = await runIntent(workspace, action, intentArgs, options)
+      console.log(report.text)
+      if (!report.ok) process.exitCode = 1
+      return
+    }
+    if (command === 'knobs') {
+      console.log(formatSurvivorKnobs({ json: flags.json === true }))
       return
     }
     if (command === 'jobs') {

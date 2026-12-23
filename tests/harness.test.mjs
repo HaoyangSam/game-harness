@@ -41,6 +41,8 @@ import { recordPlaytest, readPlaytests, addVersion, listVersions, diffVersions, 
 import { startStudio } from '../lib/studio.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
 import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherState, REPO_ROOT } from '../launcher/launcher-core.mjs'
+import { validateSurvivorContent, parseSurvivorContent, validateSurvivorContentFile, stringifySurvivorContent, formatSurvivorContentValidation, formatSurvivorKnobs, SURVIVOR_KNOBS, SURVIVOR_UPGRADE_KINDS } from '../lib/survivor-content.mjs'
+import { INTENT_VERBS, INTENT_VERB_NAMES, runIntent, listIntentVerbsText } from '../lib/intents.mjs'
 import { callTool } from '../lib/tools.mjs'
 import { apply, tools, skill } from '../index.mjs'
 
@@ -5677,4 +5679,383 @@ test('launcher: status/update/help entry points behave and update refuses non-gi
   assert.match(upd.stdout, /不是 git 仓库安装/)
   const help = spawnSync(process.execPath, [LAUNCHER_PATH, 'help'], { encoding: 'utf8' })
   assert.match(help.stdout, /GameHarnessLauncher\.cmd/)
+})
+
+// ---------- 第 6 步：内容校验（割草幸存者）+ 人话旋钮表 + 意图动词 ----------
+
+test('survivor-content: node validator matches template content, catches bad fields and duplicate keys', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const file = path.join(root, 'templates', 'survivor-slice', 'Assets', 'Game', 'Resources', 'survivor-content.json')
+  const result = validateSurvivorContentFile(file)
+  assert.equal(result.valid, true, JSON.stringify(result.errors))
+  assert.equal(result.summary.weaponCount, 4)
+  assert.equal(result.summary.enemyCount, 4)
+  assert.equal(result.summary.waveCount, 9)
+  assert.equal(result.summary.upgradeCount, 10)
+  assert.deepEqual(result.summary.enemyIds, ['slime', 'bat', 'brute', 'king'])
+  assert.match(formatSurvivorContentValidation(result, { file }), /^内容校验：通过\n文件：.*\n摘要：.*4 种武器 · 4 种敌人 · 9 波 · 10 个升级/)
+
+  // 回写格式：保持一行一条；解析回来语义完全一致
+  const text = fs.readFileSync(file, 'utf8')
+  const data = JSON.parse(text)
+  const formatted = stringifySurvivorContent(data)
+  assert.equal(formatted.replace(/\n$/, '').split('\n').length, text.replace(/\n$/, '').split('\n').length)
+  assert.equal(validateSurvivorContent(JSON.parse(formatted)).valid, true)
+
+  const clone = () => JSON.parse(JSON.stringify(data))
+  const firstError = (mutate) => {
+    const bad = clone()
+    mutate(bad)
+    const r = validateSurvivorContent(bad)
+    assert.equal(r.valid, false)
+    return r.errors
+  }
+  let errors = firstError(c => { c.weapons[0].damage = 0 })
+  assert.ok(errors.some(e => e.path === '$.weapons[0].damage' && /1\.\.999/.test(e.message)))
+  errors = firstError(c => { c.enemies[1].id = 'slime' })
+  assert.ok(errors.some(e => e.path === '$.enemies[1].id' && /重复的敌人 id/.test(e.message)))
+  errors = firstError(c => { c.waves[0].enemyId = 'nope' })
+  assert.ok(errors.some(e => e.path === '$.waves[0].enemyId' && /未定义的敌人/.test(e.message)))
+  errors = firstError(c => { c.upgrades.push({ id: 'x1', name: '坏武器升级', description: 'x', kind: 'weapon_count', value: 1.5, weaponId: 'bolt' }) })
+  assert.ok(errors.some(e => /weapon_count/.test(e.message) && /1\.\.5 的整数/.test(e.message)))
+  errors = firstError(c => { c.upgrades.push({ id: 'x2', name: '坏武器', description: 'x', kind: 'weapon', value: 0, weaponId: 'nope' }) })
+  assert.ok(errors.some(e => e.path.includes('weaponId') && /未定义的武器/.test(e.message)))
+  errors = firstError(c => { for (const w of c.waves) w.startSecond = Math.max(1, w.startSecond) })
+  assert.ok(errors.some(e => e.path === '$.waves' && /第 0 秒/.test(e.message)))
+  errors = firstError(c => { c.weapons[0].color = 'red' })
+  assert.ok(errors.some(e => /#rrggbb/.test(e.message)))
+  errors = firstError(c => { c.extra = 1 })
+  assert.ok(errors.some(e => e.path === '$.extra' && /未知字段/.test(e.message)))
+
+  const dup = parseSurvivorContent('{"schemaVersion":1,"schemaVersion":1}')
+  assert.equal(dup.valid, false)
+  assert.ok(dup.errors.some(e => /重复/.test(e.message)))
+  const broken = parseSurvivorContent('{ not json')
+  assert.equal(broken.valid, false)
+  assert.match(broken.errors[0].message, /JSON 语法错误/)
+})
+
+test('survivor-content: knobs table covers every survivor knobs family with label, field, range and default', () => {
+  assert.equal(SURVIVOR_KNOBS.length, 39)
+  for (const knob of SURVIVOR_KNOBS) {
+    assert.ok(knob.label && knob.path && knob.range && knob.defaultValue !== undefined, JSON.stringify(knob))
+  }
+  const paths = SURVIVOR_KNOBS.map(k => k.path).join('\n')
+  for (const needle of ['arena.width', 'player.maxHp', 'run.durationSeconds', 'weapons[].damage', 'weapons[].cooldown', 'enemies[].hp', 'waves[].count', 'waves[].hpScale', 'kind=damage_pct', 'kind=weapon_count']) {
+    assert.ok(paths.includes(needle), '旋钮表缺少 ' + needle)
+  }
+  const text = formatSurvivorKnobs()
+  assert.match(text, /\| 玩家说法 \| 数据字段 \| 范围 \| 默认值 \|/)
+  assert.match(text, /\| 武器伤害 \| weapons\[\]\.damage \| 1\.\.999 \|/)
+  assert.equal(JSON.parse(formatSurvivorKnobs({ json: true })).length, 39)
+})
+
+test('intent verbs: metadata is written for weak models and covers the three flagship verbs', () => {
+  assert.deepEqual(INTENT_VERB_NAMES, ['tune_wave', 'add_enemy', 'add_upgrade'])
+  for (const name of INTENT_VERB_NAMES) {
+    const verb = INTENT_VERBS[name]
+    assert.equal(verb.name, name)
+    assert.ok(verb.description.length > 120, name + ' 的描述太短')
+    assert.ok(verb.description.includes('{'), name + ' 的描述里要有调用示例')
+    assert.equal(verb.inputSchema.additionalProperties, false)
+    assert.ok(verb.inputSchema.properties && Object.keys(verb.inputSchema.properties).length >= 3)
+  }
+  assert.deepEqual(INTENT_VERBS.tune_wave.inputSchema.required, [])
+  assert.deepEqual(INTENT_VERBS.add_enemy.inputSchema.required, ['name'])
+  assert.deepEqual(INTENT_VERBS.add_upgrade.inputSchema.required, ['name', 'kind'])
+  assert.deepEqual(INTENT_VERBS.add_upgrade.inputSchema.properties.kind.enum, SURVIVOR_UPGRADE_KINDS)
+  assert.match(listIntentVerbsText(), /tune_wave — 改一波怪/)
+  assert.match(listIntentVerbsText(), /失败自动回滚/)
+})
+
+test('intent verbs: tune_wave handles wave selection, adjustments and rejects ambiguous or invalid input', () => {
+  const base = JSON.parse(fs.readFileSync(path.join(path.resolve(path.dirname(CLI_PATH), '..'), 'templates', 'survivor-slice', 'Assets', 'Game', 'Resources', 'survivor-content.json'), 'utf8'))
+  const clone = () => JSON.parse(JSON.stringify(base))
+  const apply = (args) => { const data = clone(); const res = INTENT_VERBS.tune_wave.apply(data, args); assert.equal(validateSurvivorContent(data).valid, true, JSON.stringify(validateSurvivorContent(data).errors)); return { data, res } }
+
+  // 正例：enemy + at_second 选第 3 波（60–180 秒是史莱姆），count / hp_scale / speed 一起改
+  let out = apply({ enemy: 'slime', at_second: 70, count: 2, hp_scale: 1.5, speed: 2.0 })
+  assert.equal(out.data.waves[2].count, 2)
+  assert.equal(out.data.waves[2].hpScale, 1.5)
+  assert.equal(out.data.waves[0].count, 1, '只改选中的那一波')
+  assert.equal(out.data.enemies[0].speed, 2)
+  assert.match(out.res.changes[0], /史莱姆·第 3 波（60–180 秒）/)
+  assert.match(out.res.changes[0], /每批数量 1 → 2/)
+  assert.match(out.res.changes[0], /血量倍率 1\.15 → 1\.5/)
+  assert.match(out.res.changes[0], /史莱姆跑速 1\.7 → 2/)
+
+  // 正例：中文名 + at_second=10 选第 1 波；wave_index 直接指定第 2 波（蝙蝠）
+  out = apply({ enemy: '史莱姆', at_second: 10, count: 3 })
+  assert.equal(out.data.waves[0].count, 3)
+  out = apply({ wave_index: 2, hp_scale: 2 })
+  assert.equal(out.data.waves[1].hpScale, 2)
+  assert.equal(out.data.waves[1].enemyId, 'bat')
+  assert.match(out.res.changes[0], /蝙蝠·第 2 波/)
+
+  const throws = (args, pattern) => assert.throws(() => INTENT_VERBS.tune_wave.apply(clone(), args), err => err.code === 'INVALID_INPUT' && pattern.test(err.message))
+  throws({ enemy: 'slime', count: 2 }, /共有 3 波，请加 at_second/)
+  throws({ enemy: 'bat', at_second: 10, count: 2 }, /第 10 秒时没有「蝙蝠」的波次/)
+  throws({ enemy: 'slime', at_second: 10 }, /至少要改一样东西/)
+  throws({ enemy: 'dragon', at_second: 10, count: 2 }, /没有找到敌人「dragon」/)
+  throws({ enemy: 'slime', at_second: 10, count: 99 }, /count 必须在 1\.\.20 之间/)
+  throws({ enemy: 'slime', at_second: 10, hp_scale: 0 }, /hp_scale 必须在 0\.1\.\.20 之间/)
+  throws({ wave_index: 99, count: 2 }, /wave_index 必须在 1\.\.32 之间/)
+  throws({ wave_index: 10, count: 2 }, /wave_index 超出范围：现在只有 9 波/)
+  throws({ enemy: 'slime', at_second: 10, count: 1 }, /没有需要改的/)
+  throws({ enemy: 'slime', at_second: 10, count: 2, colour: 'red' }, /不认识的参数：colour/)
+  throws({ enemy: 'slime', at_second: 10, count: 1.5 }, /count 必须是整数/)
+})
+
+test('intent verbs: add_enemy appends a valid enemy plus its wave and rejects duplicates/overflow/out-of-range', () => {
+  const base = JSON.parse(fs.readFileSync(path.join(path.resolve(path.dirname(CLI_PATH), '..'), 'templates', 'survivor-slice', 'Assets', 'Game', 'Resources', 'survivor-content.json'), 'utf8'))
+  const clone = () => JSON.parse(JSON.stringify(base))
+  const apply = (args) => { const data = clone(); const res = INTENT_VERBS.add_enemy.apply(data, args); assert.equal(validateSurvivorContent(data).valid, true, JSON.stringify(validateSurvivorContent(data).errors)); return { data, res } }
+
+  // 正例：只给名字，其余用默认值
+  let out = apply({ name: '毒蘑菇' })
+  let enemy = out.data.enemies[out.data.enemies.length - 1]
+  let wave = out.data.waves[out.data.waves.length - 1]
+  assert.deepEqual(enemy, { id: 'enemy-5', name: '毒蘑菇', hp: 16, speed: 1.7, damage: 6, radius: 0.42, xp: 3, color: '#f472b6' })
+  assert.deepEqual(wave, { startSecond: 0, endSecond: 300, spawnInterval: 6, enemyId: 'enemy-5', count: 1, hpScale: 1 })
+  assert.match(out.res.changes[0], /新敌人「毒蘑菇」（enemy-5）/)
+  assert.match(out.res.changes[1], /第 0–300 秒，每 6 秒来 1 只/)
+
+  // 正例：全参数 + 自定义 id
+  out = apply({ name: '蝙蝠王', id: 'bat-king', hp: 120, speed: 3.2, damage: 9, radius: 0.7, xp: 25, color: '#a855f7', start_second: 90, end_second: 240, spawn_interval: 4, count: 2, hp_scale: 1.5 })
+  enemy = out.data.enemies[out.data.enemies.length - 1]
+  wave = out.data.waves[out.data.waves.length - 1]
+  assert.equal(enemy.id, 'bat-king')
+  assert.equal(enemy.hp, 120)
+  assert.deepEqual(wave, { startSecond: 90, endSecond: 240, spawnInterval: 4, enemyId: 'bat-king', count: 2, hpScale: 1.5 })
+
+  const throws = (args, pattern, mutate) => {
+    const data = clone()
+    if (mutate) mutate(data)
+    assert.throws(() => INTENT_VERBS.add_enemy.apply(data, args), err => err.code === 'INVALID_INPUT' && pattern.test(err.message))
+  }
+  throws({}, /缺少参数 name/)
+  throws({ name: '史莱姆' }, /已经有叫「史莱姆」的敌人了/)
+  throws({ name: '怪A', id: 'Bad_ID' }, /id 只能用小写字母、数字和短横线/)
+  throws({ name: '怪A', id: 'slime' }, /敌人 id 已被占用/)
+  throws({ name: '怪A', end_second: 500 }, /end_second 不能超过每局时长 300 秒/)
+  throws({ name: '怪A', start_second: 100, end_second: 100 }, /必须大于 start_second/)
+  throws({ name: '怪A', color: 'red' }, /color 必须是 #rrggbb/)
+  throws({ name: '怪A', hp: 0 }, /hp 必须在 1\.\.9999 之间/)
+  throws({ name: '怪A' }, /敌人种类已经到上限 12 种/, (data) => {
+    for (let i = 5; i <= 12; i += 1) data.enemies.push({ id: `e-${i}`, name: `占位${i}`, hp: 10, speed: 1, damage: 1, radius: 0.4, xp: 1, color: '#ffffff' })
+  })
+})
+
+test('intent verbs: add_upgrade auto-writes descriptions, resolves weapons and rejects bad kinds/values', () => {
+  const base = JSON.parse(fs.readFileSync(path.join(path.resolve(path.dirname(CLI_PATH), '..'), 'templates', 'survivor-slice', 'Assets', 'Game', 'Resources', 'survivor-content.json'), 'utf8'))
+  const clone = () => JSON.parse(JSON.stringify(base))
+  const apply = (args) => { const data = clone(); const res = INTENT_VERBS.add_upgrade.apply(data, args); assert.equal(validateSurvivorContent(data).valid, true, JSON.stringify(validateSurvivorContent(data).errors)); return { data, res } }
+
+  let out = apply({ name: '狂怒', kind: 'damage_pct', value: 0.3 })
+  let up = out.data.upgrades[out.data.upgrades.length - 1]
+  assert.deepEqual(up, { id: 'upgrade-11', name: '狂怒', description: '所有武器伤害 +30%', kind: 'damage_pct', value: 0.3, weaponId: '' })
+  assert.match(out.res.changes[0], /新升级「狂怒」（upgrade-11）：所有武器伤害 \+30%/)
+
+  const expected = [
+    [{ name: '冷却缩减', kind: 'cooldown_pct', value: 0.2 }, '所有武器冷却 -20%'],
+    [{ name: '铁布衫', kind: 'max_hp', value: 40 }, '最大生命 +40，并回复 40'],
+    [{ name: '急救包', kind: 'heal', value: 35 }, '立刻回复 35 点生命'],
+    [{ name: '风火轮', kind: 'speed_pct', value: 0.15 }, '移动速度 +15%'],
+    [{ name: '大磁铁', kind: 'pickup_pct', value: 0.5 }, '拾取范围 +50%'],
+    [{ name: '送长矛', kind: 'weapon', weapon_id: 'lance' }, '新武器：穿透长矛'],
+    [{ name: '长矛连发', kind: 'weapon_count', weapon_id: 'lance', value: 2 }, '穿透长矛每次多射 2 枚'],
+    [{ name: '双发镖', kind: 'weapon_count', value: 1, weapon_id: '追踪飞镖' }, '追踪飞镖每次多射 1 枚'],
+    [{ name: '自定义说明', kind: 'heal', value: 10, description: '喝口药，回 10 点血' }, '喝口药，回 10 点血'],
+  ]
+  for (const [args, description] of expected) {
+    out = apply(args)
+    up = out.data.upgrades[out.data.upgrades.length - 1]
+    assert.equal(up.description, description, args.name)
+  }
+
+  const throws = (args, pattern) => assert.throws(() => INTENT_VERBS.add_upgrade.apply(clone(), args), err => err.code === 'INVALID_INPUT' && pattern.test(err.message))
+  throws({ kind: 'heal', value: 10 }, /缺少参数 name/)
+  throws({ name: '无名', kind: 'nuke', value: 1 }, /kind 不认识/)
+  throws({ name: '锋利武器', kind: 'damage_pct', value: 0.1 }, /已经有叫「锋利武器」的升级/)
+  throws({ name: '新升级', kind: 'damage_pct' }, /缺少参数 value/)
+  throws({ name: '新升级', kind: 'damage_pct', value: 9 }, /value 必须在 0\.05\.\.5 之间/)
+  throws({ name: '新升级', kind: 'weapon' }, /必须给 weapon_id/)
+  throws({ name: '新升级', kind: 'weapon', value: 1, weapon_id: 'bolt' }, /value 必须固定为 0/)
+  throws({ name: '新升级', kind: 'weapon', weapon_id: 'nope' }, /没有找到武器「nope」/)
+  throws({ name: '新升级', kind: 'weapon_count', value: 1.5, weapon_id: 'bolt' }, /必须是 1\.\.5 的整数/)
+  throws({ name: '新升级', kind: 'heal', value: 10, description: '太长的说明'.repeat(20) }, /description 太长/)
+})
+
+function makeSurvivorWorkspace() {
+  const ws = tempDir('gh-intents-ws-')
+  initDemo(ws)
+  scaffoldUnityProject(ws, { template: 'survivor' })
+  const file = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Resources', 'survivor-content.json')
+  return { ws, file }
+}
+
+test('intent pipeline: snapshot → apply → validate → editmode tests → build → screenshot with injected runners', async () => {
+  const { ws, file } = makeSurvivorWorkspace()
+  const before = fs.readFileSync(file, 'utf8')
+  const calls = []
+  const shots = []
+  const report = await runIntent(ws, 'tune_wave', { enemy: 'slime', at_second: 10, count: 2 }, {
+    deps: {
+      runPreset: async (preset) => { calls.push(preset); return { ok: true, detail: `${preset} 假跑通过` } },
+      captureShot: async (rel) => { shots.push(rel); return { ok: true, detail: `截图已存到 ${rel}` } },
+    },
+  })
+  assert.equal(report.ok, true, report.text)
+  assert.equal(report.before_seq, 1)
+  assert.deepEqual(report.steps.map(s => s.step), ['read', 'snapshot', 'apply', 'validate', 'tests', 'build', 'screenshot'])
+  assert.ok(report.steps.every(s => s.ok === true))
+  assert.deepEqual(calls, ['unity_editmode_tests', 'unity_build_windows'])
+  assert.equal(shots.length, 1)
+  assert.match(shots[0], /^\.game-harness\/previews\/survivor-tune_wave-.+\.png$/)
+  assert.match(report.text, /^完成 · tune_wave（改一波怪）\n  · 史莱姆·第 1 波（0–60 秒）：每批数量 1 → 2/)
+  assert.match(report.text, /\[OK\] 改前快照：已存为第 1 版快照/)
+  assert.match(report.text, /\[OK\] 内容校验：内容校验通过/)
+  assert.match(report.text, /\[OK\] EditMode 测试：unity_editmode_tests 假跑通过/)
+  assert.match(report.text, /\[OK\] Windows 打包：unity_build_windows 假跑通过/)
+  assert.match(report.text, /\[OK\] 截图：截图已存到 \.game-harness\/previews\//)
+  assert.match(report.text, /这一版已经写进内容文件/)
+  const after = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(after.waves[0].count, 2)
+  assert.notEqual(fs.readFileSync(file, 'utf8'), before)
+  assert.equal(listSnapshots(ws).length, 1)
+  const saved = listSnapshots(ws)[0]
+  assert.match(saved.reason, /改前：tune_wave/)
+
+  // 截图失败不算这一版失败，只记「（跳过）没截到图」
+  const report2 = await runIntent(ws, 'add_upgrade', { name: '狂怒', kind: 'damage_pct', value: 0.3 }, {
+    deps: {
+      runPreset: async () => ({ ok: true, detail: '假跑通过' }),
+      captureShot: async () => ({ ok: false, detail: '编辑器没开图形' }),
+    },
+  })
+  assert.equal(report2.ok, true, report2.text)
+  const shotStep = report2.steps.find(s => s.step === 'screenshot')
+  assert.equal(shotStep.skipped, true)
+  assert.match(shotStep.detail, /没截到图（不影响这一版）：编辑器没开图形/)
+  const data2 = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(data2.upgrades[data2.upgrades.length - 1].name, '狂怒')
+  assert.equal(data2.waves[0].count, 2, '上一版改动还在')
+})
+
+test('intent pipeline: editmode-test or build failure rolls the content back to the pre-change snapshot', async () => {
+  const { ws, file } = makeSurvivorWorkspace()
+  const before = fs.readFileSync(file, 'utf8')
+
+  let report = await runIntent(ws, 'add_enemy', { name: '毒蘑菇' }, {
+    deps: {
+      runPreset: async () => ({ ok: false, detail: '1 个 EditMode 测试失败' }),
+      captureShot: async () => ({ ok: true, detail: '不该走到截图' }),
+    },
+  })
+  assert.equal(report.ok, false)
+  assert.equal(report.rolled_back, true)
+  assert.equal(report.steps.find(s => s.step === 'tests').ok, false)
+  assert.equal(report.steps.find(s => s.step === 'rollback').ok, true)
+  assert.equal(fs.readFileSync(file, 'utf8'), before, '失败后内容要回到改之前')
+  assert.match(report.text, /^没改成 · add_enemy/)
+  assert.match(report.text, /\[失败\] EditMode 测试：1 个 EditMode 测试失败/)
+  assert.match(report.text, /\[OK\] 自动回退：已回到改之前（第 1 版快照）/)
+  assert.match(report.text, /已经自动回到改之前（第 1 版快照），当前内容没有变化/)
+  const snaps = listSnapshots(ws)
+  assert.equal(snaps.length, 2, '改前快照 + 回退前自动留的一份')
+  assert.equal(snaps[1].seq, report.rollback_kept_seq)
+  const kept = JSON.parse(fs.readFileSync(path.join(ws, '.game-harness', 'snapshots', '0002', 'UnityProject', 'Assets', 'Game', 'Resources', 'survivor-content.json'), 'utf8'))
+  assert.equal(kept.enemies.length, 5, '改坏的那一版留在回退前快照里，没丢')
+
+  // 打包失败同样回滚
+  const seen = []
+  report = await runIntent(ws, 'tune_wave', { wave_index: 1, count: 2 }, {
+    deps: {
+      runPreset: async (preset) => { seen.push(preset); return preset === 'unity_editmode_tests' ? { ok: true, detail: '13/13 通过' } : { ok: false, detail: 'Windows 打包没成功' } },
+      captureShot: async () => ({ ok: true, detail: '不该走到截图' }),
+    },
+  })
+  assert.deepEqual(seen, ['unity_editmode_tests', 'unity_build_windows'])
+  assert.equal(report.ok, false)
+  assert.equal(report.rolled_back, true)
+  assert.equal(report.steps.find(s => s.step === 'build').ok, false)
+  assert.equal(fs.readFileSync(file, 'utf8'), before)
+  assert.match(report.text, /\[OK\] EditMode 测试：13\/13 通过/)
+  assert.match(report.text, /\[失败\] Windows 打包：Windows 打包没成功/)
+})
+
+test('intent pipeline: bad arguments never touch the file; grid workspaces are told they are unsupported', async () => {
+  const { ws, file } = makeSurvivorWorkspace()
+  const before = fs.readFileSync(file, 'utf8')
+  let called = 0
+  const report = await runIntent(ws, 'tune_wave', { enemy: 'slime', count: 2 }, {
+    deps: { runPreset: async () => { called += 1; return { ok: true, detail: 'x' } }, captureShot: async () => ({ ok: true, detail: 'x' }) },
+  })
+  assert.equal(report.ok, false)
+  assert.equal(report.rolled_back, false)
+  assert.equal(called, 0)
+  assert.equal(fs.readFileSync(file, 'utf8'), before, '参数不对时内容文件不能被改')
+  assert.equal(report.steps.find(s => s.step === 'apply').ok, false)
+  assert.match(report.text, /\[失败\] 改内容：.*共有 3 波/)
+  assert.match(report.text, /当前内容没有变化/)
+
+  const gridWs = tempDir('gh-intents-grid-')
+  initDemo(gridWs)
+  scaffoldUnityProject(gridWs, { template: 'grid' })
+  const gridReport = await runIntent(gridWs, 'add_enemy', { name: '毒蘑菇' })
+  assert.equal(gridReport.ok, false)
+  assert.match(gridReport.text, /只支持割草幸存者底板/)
+  assert.equal(gridReport.steps[0].step, 'read')
+
+  await assert.rejects(() => runIntent(ws, 'delete_everything', {}), err => err.code === 'INVALID_INPUT' && /未知意图动词/.test(err.message))
+})
+
+test('intent CLI and tools: list/knobs/content-validate/intent work end-to-end', async () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const listed = spawnSync(process.execPath, [CLI_PATH, 'intent', 'list'], { encoding: 'utf8' })
+  assert.equal(listed.status, 0)
+  assert.match(listed.stdout, /tune_wave — 改一波怪/)
+  assert.match(listed.stdout, /add_enemy — 加一种新敌人/)
+  assert.match(listed.stdout, /add_upgrade — 加一个升级/)
+  const knobs = spawnSync(process.execPath, [CLI_PATH, 'knobs'], { encoding: 'utf8' })
+  assert.equal(knobs.status, 0)
+  assert.match(knobs.stdout, /\| 玩家说法 \| 数据字段 \| 范围 \| 默认值 \|/)
+  const knobsJson = spawnSync(process.execPath, [CLI_PATH, 'knobs', '--json'], { encoding: 'utf8' })
+  assert.equal(JSON.parse(knobsJson.stdout).length, 39)
+
+  const { ws, file } = makeSurvivorWorkspace()
+  const okRun = spawnSync(process.execPath, [CLI_PATH, 'intent', 'tune_wave', '--json', '{"enemy":"slime","at_second":10,"count":2}', '--no-unity', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(okRun.status, 0, okRun.stderr)
+  assert.match(okRun.stdout, /^完成 · tune_wave/)
+  assert.match(okRun.stdout, /（跳过）按参数跳过了 Unity 测试与打包/)
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).waves[0].count, 2)
+
+  const badRun = spawnSync(process.execPath, [CLI_PATH, 'intent', 'tune_wave', '--json', '{"enemy":"slime"}', '--no-unity', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(badRun.status, 1)
+  assert.match(badRun.stdout, /^没改成 · tune_wave/)
+  assert.match(badRun.stdout, /至少要改一样东西/)
+  const badJson = spawnSync(process.execPath, [CLI_PATH, 'intent', 'tune_wave', '--json', '{oops', '--workspace', ws], { encoding: 'utf8' })
+  assert.notEqual(badJson.status, 0)
+  const unknownVerb = spawnSync(process.execPath, [CLI_PATH, 'intent', 'nuke', '--json', '{}'], { encoding: 'utf8' })
+  assert.notEqual(unknownVerb.status, 0)
+
+  const validated = await callTool('game_content_validate', { workspace: ws }, { defaultWorkspace: ws })
+  assert.match(validated, /^内容校验：通过/)
+  assert.match(validated, /survivor-content\.json/)
+  assert.match(validated, /4 种武器 · 4 种敌人 · 9 波 · 10 个升级/)
+  const knobsTool = await callTool('game_content_knobs', {}, { defaultWorkspace: ws })
+  assert.match(knobsTool, /\| 武器伤害 \| weapons\[\]\.damage \| 1\.\.999 \|/)
+  const knobsToolJson = JSON.parse(await callTool('game_content_knobs', { format: 'json' }, { defaultWorkspace: ws }))
+  assert.equal(knobsToolJson.length, 39)
+  const toolBad = await callTool('game_tune_wave', { workspace: ws, enemy: 'slime' }, { defaultWorkspace: ws })
+  assert.match(toolBad, /^没改成 · tune_wave/)
+  assert.match(toolBad, /至少要改一样东西/)
+  const toolAmbiguous = await callTool('game_tune_wave', { workspace: ws, enemy: 'slime', count: 2 }, { defaultWorkspace: ws })
+  assert.match(toolAmbiguous, /共有 3 波，请加 at_second/)
+  const toolKind = await callTool('game_add_upgrade', { workspace: ws, name: '狂怒', kind: 'nuke', value: 1 }, { defaultWorkspace: ws })
+  assert.match(toolKind, /kind 不认识/)
+  const toolNames = tools.map(t => t.name)
+  for (const name of ['game_tune_wave', 'game_add_enemy', 'game_add_upgrade', 'game_content_knobs']) assert.ok(toolNames.includes(name), '工具列表缺少 ' + name)
+  assert.ok(tools.length >= 37)
+  assert.ok(!fs.existsSync(path.join(root, 'package.json.lock')))
 })

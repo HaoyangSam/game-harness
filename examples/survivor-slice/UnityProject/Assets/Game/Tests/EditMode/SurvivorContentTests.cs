@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using GameHarness.Survivor;
 using NUnit.Framework;
@@ -16,44 +17,60 @@ namespace GameHarness.SurvivorTests
 
             SurvivorContent content = SurvivorContent.Parse(asset.text);
 
+            // 模板内容是给玩家/AI 改的数据（意图动词 tune_wave / add_enemy / add_upgrade 会直接改它），
+            // 所以这里只校验「结构不变量」和范围，不写死默认数值——否则任何合法的数值调整都会让测试变红。
             Assert.AreEqual(1, content.SchemaVersion);
-            Assert.AreEqual("survivor-default", content.Id);
-            Assert.AreEqual("割草幸存者默认内容", content.Title);
-            Assert.AreEqual(26f, content.ArenaWidth, 0.0001f);
-            Assert.AreEqual(16f, content.ArenaHeight, 0.0001f);
-            Assert.AreEqual(100f, content.PlayerMaxHp, 0.0001f);
-            Assert.AreEqual(5.4f, content.PlayerMoveSpeed, 0.0001f);
-            Assert.AreEqual(1.7f, content.PlayerPickupRadius, 0.0001f);
-            Assert.AreEqual(0.42f, content.PlayerRadius, 0.0001f);
-            Assert.AreEqual(300f, content.DurationSeconds, 0.0001f);
-            Assert.AreEqual(140, content.MaxEnemies);
-            Assert.AreEqual("bolt", content.StartWeaponId);
-            Assert.AreEqual("bolt", content.StartWeapon().Id);
+            Assert.IsNotEmpty(content.Id, "id 不能为空");
+            Assert.IsNotEmpty(content.Title, "title 不能为空");
+            Assert.GreaterOrEqual(content.ArenaWidth, 8f);
+            Assert.LessOrEqual(content.ArenaWidth, 60f);
+            Assert.GreaterOrEqual(content.ArenaHeight, 8f);
+            Assert.LessOrEqual(content.ArenaHeight, 60f);
+            Assert.GreaterOrEqual(content.PlayerMaxHp, 10f);
+            Assert.GreaterOrEqual(content.DurationSeconds, 30f);
+            Assert.LessOrEqual(content.DurationSeconds, 1800f);
+            Assert.GreaterOrEqual(content.MaxEnemies, 10);
+            Assert.LessOrEqual(content.MaxEnemies, 400);
 
-            Assert.AreEqual(4, content.Weapons.Count);
-            Assert.AreEqual(4, content.Enemies.Count);
-            Assert.AreEqual(9, content.Waves.Count);
-            Assert.AreEqual(10, content.Upgrades.Count);
+            Assert.GreaterOrEqual(content.Weapons.Count, 1);
+            Assert.LessOrEqual(content.Weapons.Count, 8);
+            Assert.GreaterOrEqual(content.Enemies.Count, 1);
+            Assert.LessOrEqual(content.Enemies.Count, 12);
+            Assert.GreaterOrEqual(content.Waves.Count, 1);
+            Assert.LessOrEqual(content.Waves.Count, 32);
+            Assert.GreaterOrEqual(content.Upgrades.Count, 3, "升级三选一至少要有 3 个升级");
+            Assert.LessOrEqual(content.Upgrades.Count, 32);
 
-            Assert.AreEqual(12f, content.FindWeapon("bolt").Damage, 0.0001f);
-            Assert.AreEqual(3, content.FindWeapon("spread").Count);
-            Assert.AreEqual(24f, content.FindWeapon("spread").SpreadDegrees, 0.0001f);
-            Assert.AreEqual(3, content.FindWeapon("lance").Pierce);
-            Assert.AreEqual(1.9f, content.FindWeapon("boom").AoeRadius, 0.0001f);
-            Assert.AreEqual(64f, content.FindEnemy("brute").Hp, 0.0001f);
-            Assert.AreEqual(0.95f, content.FindEnemy("king").Radius, 0.0001f);
-            Assert.AreEqual("#ef4444", content.FindEnemy("king").ColorHex);
-            Assert.AreEqual("damage_pct", content.FindUpgrade("sharp").Kind);
-            Assert.AreEqual(0.2f, content.FindUpgrade("sharp").Value, 0.0001f);
-            Assert.AreEqual("spread", content.FindUpgrade("new-spread").WeaponId);
-            Assert.AreEqual("weapon_count", content.FindUpgrade("multi-bolt").Kind);
-            Assert.AreEqual("bolt", content.FindUpgrade("multi-bolt").WeaponId);
+            // 引用完整性：开局武器、武器/敌人 id 唯一、升级引用的武器存在。
+            Assert.IsNotNull(content.StartWeapon(), "run.startWeaponId 必须指向已有武器");
+            Assert.AreEqual(content.StartWeaponId, content.StartWeapon().Id);
+            var weaponIds = new HashSet<string>();
+            for (int i = 0; i < content.Weapons.Count; i++)
+            {
+                Assert.IsTrue(weaponIds.Add(content.Weapons[i].Id), "武器 id 重复：" + content.Weapons[i].Id);
+            }
+            var enemyIds = new HashSet<string>();
+            for (int i = 0; i < content.Enemies.Count; i++)
+            {
+                Assert.IsTrue(enemyIds.Add(content.Enemies[i].Id), "敌人 id 重复：" + content.Enemies[i].Id);
+            }
+            var upgradeIds = new HashSet<string>();
+            for (int i = 0; i < content.Upgrades.Count; i++)
+            {
+                SurvivorUpgradeDef upgrade = content.Upgrades[i];
+                Assert.IsTrue(upgradeIds.Add(upgrade.Id), "升级 id 重复：" + upgrade.Id);
+                if (!string.IsNullOrEmpty(upgrade.WeaponId))
+                {
+                    Assert.IsNotNull(content.FindWeapon(upgrade.WeaponId), "升级 " + upgrade.Id + " 引用了不存在的武器 " + upgrade.WeaponId);
+                }
+            }
 
             // 波次都引用已存在的敌人，并且开局第一秒就有敌人。
             bool hasOpening = false;
             for (int i = 0; i < content.Waves.Count; i++)
             {
                 Assert.IsNotNull(content.FindEnemy(content.Waves[i].EnemyId), "波次引用了不存在的敌人 " + content.Waves[i].EnemyId);
+                Assert.Greater(content.Waves[i].EndSecond, content.Waves[i].StartSecond, "波次结束时间必须晚于开始时间");
                 if (content.Waves[i].StartSecond <= 0f) hasOpening = true;
             }
             Assert.IsTrue(hasOpening, "至少要有一波从第 0 秒开始");
