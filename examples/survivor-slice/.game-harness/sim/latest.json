@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "seed": 20261224,
+  "dt": 0.016667,
+  "content_id": "survivor-default",
+  "duration_seconds": 300.000,
+  "time_seconds": 300.000,
+  "victory": true,
+  "defeat": false,
+  "timed_out": false,
+  "hp": 200.000,
+  "max_hp": 200.000,
+  "kills": 536,
+  "level": 23,
+  "spawned": 543,
+  "damage_taken": 0.000,
+  "ticks": 18002,
+  "weapons": ["bolt", "lance", "spread", "boom"],
+  "upgrades": ["rapid", "new-lance", "sharp", "new-spread", "sharp", "rapid", "new-boom", "sharp", "vitality", "rapid", "vitality", "vitality", "sharp", "multi-bolt", "sharp", "vitality", "sharp", "rapid", "sharp", "sharp", "sharp", "sharp"]
+}

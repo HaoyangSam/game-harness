@@ -14,6 +14,10 @@ import { doctorFix } from '../lib/doctor.mjs'
 import { runIntent, listIntentVerbsText, INTENT_VERB_NAMES } from '../lib/intents.mjs'
 import { formatSurvivorKnobs } from '../lib/survivor-content.mjs'
 import { runModule } from '../lib/modules.mjs'
+import { runSimulation } from '../lib/sim.mjs'
+import { readProject } from '../lib/harness.mjs'
+import { buildPresetCommand } from '../lib/engines.mjs'
+import { startJob, waitForJob } from '../lib/jobs.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -86,7 +90,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness snapshot create [--reason <原因>] [--summary <说明>] [--workspace <dir>]  给当前项目存一份快照（存档）
   game-harness snapshot list [--workspace <dir>]          列出所有快照
   game-harness snapshot latest [--workspace <dir>]        查看最新快照
-  game-harness snapshot restore <seq> [--workspace <dir>] 回退到第 seq 版快照（回退前自动保存当前状态）
+  game-harness snapshot restore <seq> [--rebuild] [--workspace <dir>] 回退到第 seq 版快照（回退前自动保存当前状态；--rebuild 一步重新打包）
   game-harness playtest add --fun <1-5> [--minutes <分钟>] [--build-label <标签>] [--stuck <...>] [--bored <...>] [--wish <...>] [--note <...>]  记一条结构化试玩（4 问）
   game-harness playtest list [--workspace <dir>]          列出所有试玩记录
   game-harness version add --title <标题> --summary <人话1> [--summary <人话2>] [--summary <人话3>]  写一条版本摘要（1–3 条，自动存快照）
@@ -96,6 +100,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness intent list                                 列出意图动词（改一波怪 / 加新敌人 / 加新升级）
   game-harness intent <tune_wave|add_enemy|add_upgrade> --json '<参数JSON>' [--no-unity] [--no-shot]  改割草幸存者内容：自动快照→校验→测试→打包→截图，失败自动回滚
   game-harness knobs [--json]                              打印割草幸存者「人话旋钮表」（中文名→数据字段→范围→默认值）
+  game-harness survivor-sim [--workspace <dir>] [--timeout-ms <毫秒>]  让机器人不打开窗口跑完一局割草幸存者，看能不能打完
   game-harness module list [--json]                        列出可用模组（底板 = 游戏版本，模组 = 可装卸的玩法/外观扩展）
   game-harness module info <id> [--json]                   看一个模组的说明、可调参数与是否已装
   game-harness module add <id> [--json '<参数JSON>'] [--no-unity] [--no-shot]  装模组：备份存档→检查→装进游戏→模组自带检查→全套检查和打包→写版本摘要，失败自动存档回滚
@@ -333,6 +338,17 @@ export async function runCli(argv = process.argv.slice(2)) {
         }
         const result = restoreSnapshot(workspace, seq)
         console.log(`已回退到第 ${result.restored.seq} 版快照（${result.restored.file_count} 个文件，摘要 ${result.digest.slice(0, 12)}… 校验一致）。\n回退前的状态已自动存为第 ${result.before.seq} 版。`)
+        console.log('注意：源码已回退，exe 还是旧包；运行 preset build 重新打包后才是这一版的游戏（或加 --rebuild 一步完成）。')
+        if (flags.rebuild === true) {
+          const project = readProject(workspace)
+          const spec = buildPresetCommand(project, workspace, 'unity_build_windows')
+          const job = startJob(workspace, spec)
+          console.log(`正在重新打包：${job.id} …`)
+          const finished = await waitForJob(workspace, job.id, { timeoutMs: 15 * 60 * 1000, intervalMs: 500 })
+          const exeOk = finished.status === 'passed'
+          console.log(`${exeOk ? '已重新打包完成' : '重新打包没成功'}：${finished.id} ${finished.status}${finished.tests ? '' : ''}`)
+          if (!exeOk) process.exitCode = 1
+        }
         return
       }
       throw Object.assign(new Error('用法：game-harness snapshot create|list|latest|restore <seq> [--workspace <dir>]'), { code: 'INVALID_INPUT' })
@@ -465,6 +481,13 @@ export async function runCli(argv = process.argv.slice(2)) {
     }
     if (command === 'knobs') {
       console.log(formatSurvivorKnobs({ json: flags.json === true }))
+      return
+    }
+    if (command === 'survivor-sim') {
+      const timeoutMs = typeof flags['timeout-ms'] === 'string' ? Number(flags['timeout-ms']) : undefined
+      const result = await runSimulation(workspace, { timeout_ms: timeoutMs })
+      console.log(result.text)
+      if (!result.ok) process.exitCode = 1
       return
     }
     if (command === 'jobs') {
