@@ -1,0 +1,31 @@
+{
+  "id": "hit-feedback",
+  "name": "受击反馈与音效包",
+  "description": "受伤时屏幕泛红并轻微震动，打死怪时播放一声提示音，更有打击感。",
+  "kind": "look",
+  "applies_to": { "template": "survivor" },
+  "version": "1.0.0",
+  "requires": { "harness": ">=0.7.23", "template": ">=1.0.0" },
+  "paramsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "hit_flash": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.45, "description": "受伤时屏幕泛红的强度（0 = 关）" },
+      "shake": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.35, "description": "受伤时画面震动的强度（0 = 关）" },
+      "sound": { "type": "boolean", "default": true, "description": "打死怪时是否播放提示音" },
+      "volume": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5, "description": "提示音音量" }
+    }
+  },
+  "conflicts": [],
+  "provides": ["fx:hit-feedback"],
+  "uninstall": { "strategy": "reverse-effects", "note": "卸下时把反馈和音效全部关掉（内容里的 fx 段直接去掉）" },
+  "effects": [
+    {
+      "op": "merge",
+      "path": "fx",
+      "value": { "hitFlash": { "$param": "hit_flash" }, "shake": { "$param": "shake" }, "sound": { "$param": "sound" }, "volume": { "$param": "volume" } }
+    }
+  ],
+  "tests": ["tests/hit-feedback.test.mjs"],
+  "versionSummary": ["受击反馈包：挨打时屏幕泛红 + 轻微震动", "打死怪时有一声提示音（可以关掉或调音量）"]
+}

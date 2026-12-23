@@ -57,6 +57,28 @@ namespace GameHarness.Survivor
         public string WeaponId;
     }
 
+    /// <summary>可选的内容配置：开始/结算菜单文案（来自 survivor-content.json 的可选 ui 字段；不写就用默认文案）。</summary>
+    public sealed class SurvivorUiConfig
+    {
+        public string Title = "";
+        public string StartHint = "按 空格 或 点击鼠标 开始";
+        public List<string> Tips = new List<string>();
+        public string WinTitle = "胜利！你撑到了最后";
+        public string WinHint = "按 空格 或 点击鼠标 再来一局";
+        public string LoseTitle = "你倒下了";
+        public string LoseHint = "按 空格 或 点击鼠标 再来一局";
+        public string RestartLabel = "再来一局";
+    }
+
+    /// <summary>可选的内容配置：受击反馈/音效（来自 survivor-content.json 的可选 fx 字段；不写就全关）。</summary>
+    public sealed class SurvivorFxConfig
+    {
+        public float HitFlash = 0f;
+        public float Shake = 0f;
+        public bool Sound = false;
+        public float Volume = 0.5f;
+    }
+
     /// <summary>
     /// 割草幸存者内容（Assets/Game/Resources/survivor-content.json）。
     /// 解析器零引擎依赖：在 EditMode 测试与独立构建里都能用；校验规则与 Node 侧 lib/survivor-content.mjs 保持一致。
@@ -79,6 +101,8 @@ namespace GameHarness.Survivor
         public IReadOnlyList<SurvivorEnemyDef> Enemies => _enemies;
         public IReadOnlyList<SurvivorWaveDef> Waves => _waves;
         public IReadOnlyList<SurvivorUpgradeDef> Upgrades => _upgrades;
+        public SurvivorUiConfig Ui { get; private set; } = new SurvivorUiConfig();
+        public SurvivorFxConfig Fx { get; private set; } = new SurvivorFxConfig();
 
         private readonly List<SurvivorWeaponDef> _weapons = new List<SurvivorWeaponDef>();
         private readonly List<SurvivorEnemyDef> _enemies = new List<SurvivorEnemyDef>();
@@ -120,7 +144,7 @@ namespace GameHarness.Survivor
         {
             object rootRaw = MiniJson.Parse(json);
             Dictionary<string, object> root = AsObject(rootRaw, "$");
-            CheckKeys(root, "$", new[] { "schemaVersion", "id", "title", "arena", "player", "run", "weapons", "enemies", "waves", "upgrades" }, new[] { "schemaVersion", "id", "title", "arena", "player", "run", "weapons", "enemies", "waves", "upgrades" });
+            CheckKeys(root, "$", new[] { "schemaVersion", "id", "title", "arena", "player", "run", "weapons", "enemies", "waves", "upgrades", "ui", "fx" }, new[] { "schemaVersion", "id", "title", "arena", "player", "run", "weapons", "enemies", "waves", "upgrades" });
 
             SurvivorContent content = new SurvivorContent();
             content.SchemaVersion = ReadInt(root, "schemaVersion", "$");
@@ -239,6 +263,49 @@ namespace GameHarness.Survivor
                 upgrade.WeaponId = ReadOptionalText(item, "weaponId", path, 40);
                 ValidateUpgrade(upgrade, path, weaponIds);
                 content._upgrades.Add(upgrade);
+            }
+
+            if (root.ContainsKey("ui"))
+            {
+                Dictionary<string, object> ui = AsObject(root["ui"], "$.ui");
+                CheckKeys(ui, "$.ui", new[] { "title", "startHint", "tips", "winTitle", "winHint", "loseTitle", "loseHint", "restartLabel" }, new string[0]);
+                var cfg = new SurvivorUiConfig();
+                if (ui.ContainsKey("title")) cfg.Title = ReadText(ui, "title", "$.ui", 1, 24);
+                if (ui.ContainsKey("startHint")) cfg.StartHint = ReadText(ui, "startHint", "$.ui", 1, 60);
+                if (ui.ContainsKey("tips"))
+                {
+                    List<object> tips = AsArray(ui["tips"], "$.ui.tips");
+                    if (tips.Count > 6) throw new FormatException("$.ui.tips 元素数量必须在 0..6 之间（当前 " + tips.Count + "）");
+                    for (int i = 0; i < tips.Count; i++)
+                    {
+                        string tip = tips[i] as string;
+                        if (tip == null) throw new FormatException("$.ui.tips[" + i + "] 必须是字符串");
+                        if (tip.Trim().Length < 1) throw new FormatException("$.ui.tips[" + i + "] 不能为空");
+                        if (tip.Length > 60) throw new FormatException("$.ui.tips[" + i + "] 过长（上限 60 字符）");
+                        cfg.Tips.Add(tip);
+                    }
+                }
+                if (ui.ContainsKey("winTitle")) cfg.WinTitle = ReadText(ui, "winTitle", "$.ui", 1, 24);
+                if (ui.ContainsKey("winHint")) cfg.WinHint = ReadText(ui, "winHint", "$.ui", 1, 60);
+                if (ui.ContainsKey("loseTitle")) cfg.LoseTitle = ReadText(ui, "loseTitle", "$.ui", 1, 24);
+                if (ui.ContainsKey("loseHint")) cfg.LoseHint = ReadText(ui, "loseHint", "$.ui", 1, 60);
+                if (ui.ContainsKey("restartLabel")) cfg.RestartLabel = ReadText(ui, "restartLabel", "$.ui", 1, 12);
+                content.Ui = cfg;
+            }
+            if (root.ContainsKey("fx"))
+            {
+                Dictionary<string, object> fx = AsObject(root["fx"], "$.fx");
+                CheckKeys(fx, "$.fx", new[] { "hitFlash", "shake", "sound", "volume" }, new string[0]);
+                var cfg = new SurvivorFxConfig();
+                if (fx.ContainsKey("hitFlash")) cfg.HitFlash = ReadFloat(fx, "hitFlash", "$.fx", 0f, 1f);
+                if (fx.ContainsKey("shake")) cfg.Shake = ReadFloat(fx, "shake", "$.fx", 0f, 1f);
+                if (fx.ContainsKey("sound"))
+                {
+                    if (!(fx["sound"] is bool)) throw new FormatException("$.fx.sound 必须是 true 或 false");
+                    cfg.Sound = (bool)fx["sound"];
+                }
+                if (fx.ContainsKey("volume")) cfg.Volume = ReadFloat(fx, "volume", "$.fx", 0f, 1f);
+                content.Fx = cfg;
             }
 
             if (!weaponIds.Contains(content.StartWeaponId)) throw new FormatException("$.run.startWeaponId 引用了未定义的武器：" + content.StartWeaponId);

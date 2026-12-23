@@ -13,6 +13,7 @@ import { startStudio } from '../lib/studio.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
 import { runIntent, listIntentVerbsText, INTENT_VERB_NAMES } from '../lib/intents.mjs'
 import { formatSurvivorKnobs } from '../lib/survivor-content.mjs'
+import { runModule } from '../lib/modules.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -95,6 +96,12 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness intent list                                 列出意图动词（改一波怪 / 加新敌人 / 加新升级）
   game-harness intent <tune_wave|add_enemy|add_upgrade> --json '<参数JSON>' [--no-unity] [--no-shot]  改割草幸存者内容：自动快照→校验→测试→打包→截图，失败自动回滚
   game-harness knobs [--json]                              打印割草幸存者「人话旋钮表」（中文名→数据字段→范围→默认值）
+  game-harness module list [--json]                        列出可用模组（底板 = 游戏版本，模组 = 可装卸的玩法/外观扩展）
+  game-harness module info <id> [--json]                   看一个模组的说明、可调参数与是否已装
+  game-harness module add <id> [--json '<参数JSON>'] [--no-unity] [--no-shot]  装模组：备份存档→检查→装进游戏→模组自带检查→全套检查和打包→写版本摘要，失败自动存档回滚
+  game-harness module remove <id> [--no-unity]             卸模组：备份存档→还回它加的内容→全套检查和打包→写版本摘要，失败自动存档回滚
+  game-harness module configure <id> --json '<参数JSON>' [--no-unity]  改模组参数后重新装上并跑检查
+  game-harness module enable|disable <id> [--no-unity]     单独打开/关掉一个已装模组（参数和内容会保留/撤回）
   game-harness mcp [--workspace <dir>]                    启动 MCP stdio 服务器（给任意 MCP 客户端）
   game-harness tools                                      列出全部工具名
   game-harness --version
@@ -392,6 +399,33 @@ export async function runCli(argv = process.argv.slice(2)) {
       process.once('SIGINT', stop)
       process.once('SIGTERM', stop)
       await new Promise(() => {})
+      return
+    }
+    if (command === 'module' || command === 'modules') {
+      const action = positionals[1] || 'list'
+      const moduleId = positionals[2] || ''
+      if (flags.json === true && (action === 'list' || action === 'info')) {
+        const listed = await runModule(workspace, action, { id: moduleId }, {})
+        console.log(JSON.stringify(action === 'list' ? listed.modules : listed.module, null, 2))
+        return
+      }
+      let params
+      if (typeof flags.json === 'string') {
+        try { params = JSON.parse(flags.json) } catch (error) {
+          throw Object.assign(new Error(`--json 不是有效 JSON：${error.message}`), { code: 'INVALID_INPUT' })
+        }
+        if (params === null || typeof params !== 'object' || Array.isArray(params)) {
+          throw Object.assign(new Error('参数 JSON 必须是一个对象，例如 {"damage": 12}'), { code: 'INVALID_INPUT' })
+        }
+      } else if (flags.json === true) {
+        throw Object.assign(new Error("用法：game-harness module configure <id> --json '<参数JSON>'"), { code: 'INVALID_INPUT' })
+      }
+      const options = { skipUnity: flags['no-unity'] === true }
+      if (typeof flags['test-timeout-ms'] === 'string') options.test_timeout_ms = Number(flags['test-timeout-ms'])
+      if (typeof flags['build-timeout-ms'] === 'string') options.build_timeout_ms = Number(flags['build-timeout-ms'])
+      const report = await runModule(workspace, action, { id: moduleId, params }, options)
+      console.log(report.text)
+      if (!report.ok) process.exitCode = 1
       return
     }
     if (command === 'intent') {

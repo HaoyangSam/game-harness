@@ -52,8 +52,8 @@
   },
   "modules": {
     "dir": "modules",
-    "builtin": [],
-    "note": "第一批模块在后续步骤加入；当前为空"
+    "builtin": ["frost-nova", "poison-shroom", "battle-upgrades", "elite-waves", "menu-pack", "hit-feedback"],
+    "note": "首批 6 个模组都在新旗舰 survivor 底板上：新武器 / 新敌人 / 新升级 / 新关卡波次 / 开始结算菜单 / 受击反馈音效；用 game-harness module list|add|remove|configure 管理"
   },
   "mcp": {
     "server_name": "game-harness",

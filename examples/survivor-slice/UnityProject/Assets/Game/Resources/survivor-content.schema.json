@@ -131,6 +131,32 @@
           { "if": { "properties": { "kind": { "const": "weapon_count" } } }, "then": { "properties": { "value": { "type": "integer", "minimum": 1, "maximum": 5 }, "weaponId": { "minLength": 1 } } } }
         ]
       }
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "可选：开始/结算菜单文案。不写则用游戏默认文案。",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "startHint": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tips": { "type": "array", "maxItems": 6, "items": { "type": "string", "minLength": 1, "maxLength": 60 } },
+        "winTitle": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "winHint": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "loseTitle": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "loseHint": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "restartLabel": { "type": "string", "minLength": 1, "maxLength": 12 }
+      }
+    },
+    "fx": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "可选：受击红屏、震屏与程序合成提示音。不写则全部关闭。",
+      "properties": {
+        "hitFlash": { "type": "number", "minimum": 0, "maximum": 1 },
+        "shake": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sound": { "type": "boolean" },
+        "volume": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
     }
   }
 }

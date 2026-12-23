@@ -33,6 +33,12 @@ namespace GameHarness.Presentation
         private bool _smokeMode;
         private bool _shotMode;
         private string _shotPath = "";
+        private float _flash;
+        private float _shake;
+        private float _lastHp = -1f;
+        private int _lastKills = -1;
+        private AudioSource _audio;
+        private AudioClip _beep;
         private readonly System.Random _seedSource = new System.Random();
 
         private GUIStyle _hudStyle;
@@ -190,6 +196,7 @@ namespace GameHarness.Presentation
         private void Update()
         {
             if (_smokeMode || _shotMode || _content == null) return;
+            UpdateFeedback();
 
             if (_mode == Mode.Title)
             {
@@ -228,6 +235,59 @@ namespace GameHarness.Presentation
             int seed = _seedSource.Next(1, 1000000);
             _run = new SurvivorRun(seed, _content);
             _mode = Mode.Playing;
+            _flash = 0f;
+            _shake = 0f;
+            _lastHp = -1f;
+            _lastKills = -1;
+        }
+
+        /// <summary>可选反馈包（内容里的 fx 字段）：受击红屏/震屏衰减 + 击杀提示音（程序合成，零资源）。</summary>
+        private void UpdateFeedback()
+        {
+            float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+            if (_flash > 0f) _flash = Mathf.Max(0f, _flash - dt * 2.5f);
+            if (_shake > 0f) _shake = Mathf.Max(0f, _shake - dt * 2.2f);
+            if (_run == null) return;
+            SurvivorFxConfig fx = _content.Fx;
+            if (fx.HitFlash > 0f || fx.Shake > 0f)
+            {
+                if (_lastHp >= 0f && _run.Hp < _lastHp - 0.01f)
+                {
+                    if (fx.HitFlash > 0f) _flash = 1f;
+                    if (fx.Shake > 0f) _shake = Mathf.Max(_shake, 0.6f);
+                }
+            }
+            _lastHp = _run.Hp;
+            if (_lastKills >= 0 && _run.Kills > _lastKills && fx.Sound)
+            {
+                EnsureBeepAudio();
+                if (_audio != null && _beep != null) _audio.PlayOneShot(_beep, Mathf.Clamp01(fx.Volume));
+            }
+            _lastKills = _run.Kills;
+        }
+
+        private void EnsureBeepAudio()
+        {
+            if (_audio != null) return;
+            _beep = CreateBeepClip();
+            _audio = gameObject.AddComponent<AudioSource>();
+            _audio.playOnAwake = false;
+        }
+
+        private static AudioClip CreateBeepClip()
+        {
+            const int sampleRate = 44100;
+            const int samples = 2205; // 0.05 秒
+            float[] data = new float[samples];
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)sampleRate;
+                float env = 1f - i / (float)samples;
+                data[i] = (Mathf.Sin(2f * Mathf.PI * 660f * t) >= 0f ? 1f : -1f) * 0.35f * env;
+            }
+            AudioClip clip = AudioClip.Create("gh_feedback_beep", samples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         private void PickUpgrade(int index)
@@ -345,8 +405,16 @@ namespace GameHarness.Presentation
             if (scale <= 0f) scale = 1f;
             float offsetX = (Screen.width - VirtualWidth * scale) * 0.5f;
             float offsetY = (Screen.height - VirtualHeight * scale) * 0.5f;
+            float shakeX = 0f;
+            float shakeY = 0f;
+            if (_shake > 0f && _content != null && _content.Fx.Shake > 0f)
+            {
+                float strength = 14f * _content.Fx.Shake * _shake;
+                shakeX = Mathf.Sin(Time.unscaledTime * 61f) * strength;
+                shakeY = Mathf.Cos(Time.unscaledTime * 53f) * strength;
+            }
             Matrix4x4 previous = GUI.matrix;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(offsetX, offsetY, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
+            GUI.matrix = Matrix4x4.TRS(new Vector3(offsetX + shakeX, offsetY + shakeY, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
 
             DrawRect(new Rect(0f, 0f, VirtualWidth, VirtualHeight), new Color(0.035f, 0.05f, 0.085f, 1f));
 
@@ -368,6 +436,10 @@ namespace GameHarness.Presentation
             DrawHud();
             if (_mode == Mode.Upgrade) DrawUpgradeOverlay();
             if (_mode == Mode.Won || _mode == Mode.Lost) DrawEndOverlay();
+            if (_flash > 0f && _content.Fx.HitFlash > 0f)
+            {
+                DrawRect(new Rect(0f, 0f, VirtualWidth, VirtualHeight), new Color(0.95f, 0.16f, 0.16f, Mathf.Clamp01(_flash * _content.Fx.HitFlash)));
+            }
             GUI.matrix = previous;
         }
 
@@ -473,16 +545,28 @@ namespace GameHarness.Presentation
 
         private void DrawTitleOverlay()
         {
+            SurvivorUiConfig ui = _content.Ui;
+            string title = string.IsNullOrEmpty(ui.Title) ? _content.Title : ui.Title;
             DrawRect(new Rect(0f, 0f, VirtualWidth, VirtualHeight), new Color(0.02f, 0.03f, 0.06f, 0.94f));
-            GUI.Label(new Rect(0f, 120f, VirtualWidth, 70f), _content.Title, _bigTitleStyle);
+            GUI.Label(new Rect(0f, 120f, VirtualWidth, 70f), title, _bigTitleStyle);
             GUI.Label(new Rect(0f, 200f, VirtualWidth, 32f), "俯视角割草幸存者 · 用 WASD 走位，武器会自动攻击", _centerStyle);
 
-            GUI.Label(new Rect(0f, 290f, VirtualWidth, 30f), "WASD / 方向键 移动", _centerSmallStyle);
-            GUI.Label(new Rect(0f, 326f, VirtualWidth, 30f), "武器自动攻击射程内最近的敌人", _centerSmallStyle);
-            GUI.Label(new Rect(0f, 362f, VirtualWidth, 30f), "捡经验球升级，每次从三个强化里挑一个", _centerSmallStyle);
-            GUI.Label(new Rect(0f, 398f, VirtualWidth, 30f), "撑过 " + FormatTime(_content.DurationSeconds) + " 就赢", _centerSmallStyle);
-            GUI.Label(new Rect(0f, 480f, VirtualWidth, 34f), "按 空格 或 点击鼠标 开始", _centerStyle);
-            GUI.Label(new Rect(0f, 660f, VirtualWidth, 26f), "占位美术版本 · 内容来源 " + _contentSource + " · id " + _content.Id + " · 第 1 版", _centerSmallStyle);
+            if (ui.Tips != null && ui.Tips.Count > 0)
+            {
+                for (int i = 0; i < ui.Tips.Count; i++)
+                {
+                    GUI.Label(new Rect(0f, 290f + i * 36f, VirtualWidth, 30f), ui.Tips[i], _centerSmallStyle);
+                }
+            }
+            else
+            {
+                GUI.Label(new Rect(0f, 290f, VirtualWidth, 30f), "WASD / 方向键 移动", _centerSmallStyle);
+                GUI.Label(new Rect(0f, 326f, VirtualWidth, 30f), "武器自动攻击射程内最近的敌人", _centerSmallStyle);
+                GUI.Label(new Rect(0f, 362f, VirtualWidth, 30f), "捡经验球升级，每次从三个强化里挑一个", _centerSmallStyle);
+                GUI.Label(new Rect(0f, 398f, VirtualWidth, 30f), "撑过 " + FormatTime(_content.DurationSeconds) + " 就赢", _centerSmallStyle);
+            }
+            GUI.Label(new Rect(0f, 480f, VirtualWidth, 34f), ui.StartHint, _centerStyle);
+            GUI.Label(new Rect(0f, 660f, VirtualWidth, 26f), "占位美术版本 · 内容来源 " + _contentSource + " · id " + _content.Id, _centerSmallStyle);
         }
 
         private void DrawUpgradeOverlay()
@@ -514,12 +598,13 @@ namespace GameHarness.Presentation
 
         private void DrawEndOverlay()
         {
+            SurvivorUiConfig ui = _content.Ui;
             bool won = _run.Victory;
             DrawRect(new Rect(0f, 0f, VirtualWidth, VirtualHeight), new Color(0.02f, 0.03f, 0.06f, 0.86f));
-            GUI.Label(new Rect(0f, 190f, VirtualWidth, 70f), won ? "胜利！你撑到了最后" : "你倒下了", _bigTitleStyle);
+            GUI.Label(new Rect(0f, 190f, VirtualWidth, 70f), won ? ui.WinTitle : ui.LoseTitle, _bigTitleStyle);
             GUI.Label(new Rect(0f, 272f, VirtualWidth, 34f), "存活 " + FormatTime(_run.Time) + "  ·  击杀 " + _run.Kills + "  ·  等级 " + _run.Level, _centerStyle);
-            GUI.Label(new Rect(0f, 330f, VirtualWidth, 30f), "按 空格 或 点击鼠标 再来一局", _centerSmallStyle);
-            if (GUI.Button(new Rect(VirtualWidth * 0.5f - 120f, 390f, 240f, 54f), "再来一局", _buttonStyle))
+            GUI.Label(new Rect(0f, 330f, VirtualWidth, 30f), won ? ui.WinHint : ui.LoseHint, _centerSmallStyle);
+            if (GUI.Button(new Rect(VirtualWidth * 0.5f - 120f, 390f, 240f, 54f), ui.RestartLabel, _buttonStyle))
             {
                 StartGame();
             }

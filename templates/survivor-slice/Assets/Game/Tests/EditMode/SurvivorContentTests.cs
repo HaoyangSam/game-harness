@@ -95,6 +95,11 @@ namespace GameHarness.SurvivorTests
             AssertParseFails(Json(arena: "{\"width\":2,\"height\":20}"), "width");
             AssertParseFails(Json(player: "{\"maxHp\":0,\"moveSpeed\":5,\"pickupRadius\":2,\"radius\":0.4}"), "maxHp");
             AssertParseFails(Json(upgrades: "[" + Upgrade("a", "damage_pct", 0.2f) + "," + Upgrade("b", "max_hp", 25f) + "," + Upgrade("c", "weapon_count", 1.5f, "bolt") + "]"), "weapon_count");
+            AssertParseFails(Json(ui: "{\"title\":\"  \"}"), "title");
+            AssertParseFails(Json(ui: "{\"bogus\":1}"), "未知字段");
+            AssertParseFails(Json(ui: "{\"tips\":[\"a\",\"\",\"c\"]}"), "tips");
+            AssertParseFails(Json(fx: "{\"hitFlash\":2}"), "hitFlash");
+            AssertParseFails(Json(fx: "{\"sound\":\"yes\"}"), "sound");
         }
 
         [Test]
@@ -122,6 +127,21 @@ namespace GameHarness.SurvivorTests
             Assert.AreEqual(0, content.FindWeapon("bolt").Pierce);
             Assert.AreEqual(1, content.FindWeapon("bolt").Count);
             Assert.AreEqual(UpgradeKindsCount, SurvivorContent.UpgradeKinds.Length);
+            // 没写可选的 ui / fx 字段时用默认文案，反馈全关。
+            Assert.AreEqual("你倒下了", content.Ui.LoseTitle);
+            Assert.AreEqual(0, content.Ui.Tips.Count);
+            Assert.AreEqual("再来一局", content.Ui.RestartLabel);
+            Assert.AreEqual(0f, content.Fx.HitFlash, 0.0001f);
+            Assert.IsFalse(content.Fx.Sound);
+
+            SurvivorContent withExtras = SurvivorContent.Parse(Json(ui: "{\"title\":\"自定义标题\",\"tips\":[\"提示一\",\"提示二\"],\"loseTitle\":\"再来一次\"}", fx: "{\"hitFlash\":0.5,\"shake\":0.3,\"sound\":true,\"volume\":0.4}"));
+            Assert.AreEqual("自定义标题", withExtras.Ui.Title);
+            Assert.AreEqual(2, withExtras.Ui.Tips.Count);
+            Assert.AreEqual("再来一次", withExtras.Ui.LoseTitle);
+            Assert.AreEqual(0.5f, withExtras.Fx.HitFlash, 0.0001f);
+            Assert.AreEqual(0.3f, withExtras.Fx.Shake, 0.0001f);
+            Assert.IsTrue(withExtras.Fx.Sound);
+            Assert.AreEqual(0.4f, withExtras.Fx.Volume, 0.0001f);
         }
 
         private const int UpgradeKindsCount = 8;
@@ -175,7 +195,9 @@ namespace GameHarness.SurvivorTests
             string enemies = null,
             string waves = null,
             string upgrades = null,
-            bool extraRootField = false)
+            bool extraRootField = false,
+            string ui = null,
+            string fx = null)
         {
             string a = arena ?? "{\"width\":20,\"height\":20}";
             string p = player ?? "{\"maxHp\":100,\"moveSpeed\":5,\"pickupRadius\":2,\"radius\":0.4}";
@@ -185,7 +207,8 @@ namespace GameHarness.SurvivorTests
             string wv = waves ?? "[" + Wave(0, 30, 1, "slime", 1, 1) + "]";
             string u = upgrades ?? DefaultUpgrades();
             return "{\"schemaVersion\":1,\"id\":\"survivor-test\",\"title\":\"测试内容\"" + (extraRootField ? ",\"bogus\":1" : "")
-                + ",\"arena\":" + a + ",\"player\":" + p + ",\"run\":" + r + ",\"weapons\":" + w + ",\"enemies\":" + e + ",\"waves\":" + wv + ",\"upgrades\":" + u + "}";
+                + ",\"arena\":" + a + ",\"player\":" + p + ",\"run\":" + r + ",\"weapons\":" + w + ",\"enemies\":" + e + ",\"waves\":" + wv + ",\"upgrades\":" + u
+                + (ui != null ? ",\"ui\":" + ui : "") + (fx != null ? ",\"fx\":" + fx : "") + "}";
         }
 
         private static void AssertParseFails(string json, string expectedFragment)

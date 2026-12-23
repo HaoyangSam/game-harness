@@ -1,0 +1,41 @@
+{
+  "id": "menu-pack",
+  "name": "开始/结算菜单文案包",
+  "description": "重写开始、胜利、失败界面的标题、提示和按钮文案，让游戏更像一个成品。",
+  "kind": "look",
+  "applies_to": { "template": "survivor" },
+  "version": "1.0.0",
+  "requires": { "harness": ">=0.7.23", "template": ">=1.0.0" },
+  "paramsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "game_title": { "type": "string", "maxLength": 24, "default": "割草幸存者：暮色试炼", "description": "开始界面的大标题" }
+    }
+  },
+  "conflicts": [],
+  "provides": ["ui:menu-pack"],
+  "uninstall": { "strategy": "reverse-effects", "note": "卸下时把开始/结算菜单恢复成模板默认文案" },
+  "effects": [
+    {
+      "op": "merge",
+      "path": "ui",
+      "value": {
+        "title": "{{game_title}}",
+        "startHint": "按 空格 或 回车 开始 · 用 WASD 走位，武器自动攻击",
+        "tips": [
+          "WASD / 方向键移动，武器会自动打最近的怪",
+          "捡经验球升级，每次从三张强化卡里挑一张",
+          "撑到时间结束就赢，血量归零就倒下"
+        ],
+        "winTitle": "守住了！",
+        "winHint": "按 空格 或 点击鼠标 再来一局",
+        "loseTitle": "倒下了",
+        "loseHint": "按 空格 或 点击鼠标 再战一局",
+        "restartLabel": "再来一局"
+      }
+    }
+  ],
+  "tests": ["tests/menu-pack.test.mjs"],
+  "versionSummary": ["开始和结算界面换了新文案：标题「{{game_title}}」，提示更清楚", "胜利/失败画面有各自的标题和再来一局按钮"]
+}

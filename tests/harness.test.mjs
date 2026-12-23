@@ -43,6 +43,7 @@ import { doctorFix } from '../lib/doctor.mjs'
 import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherState, REPO_ROOT } from '../launcher/launcher-core.mjs'
 import { validateSurvivorContent, parseSurvivorContent, validateSurvivorContentFile, stringifySurvivorContent, formatSurvivorContentValidation, formatSurvivorKnobs, SURVIVOR_KNOBS, SURVIVOR_UPGRADE_KINDS } from '../lib/survivor-content.mjs'
 import { INTENT_VERBS, INTENT_VERB_NAMES, runIntent, listIntentVerbsText } from '../lib/intents.mjs'
+import { runModule, loadModuleCatalog, validateModuleManifest, validateModuleParams, applyModuleEffects, undoModuleEffects, compareSemver, detectWorkspaceTemplate, readModuleLedger, formatModuleList, MODULES_DIR } from '../lib/modules.mjs'
 import { callTool } from '../lib/tools.mjs'
 import { apply, tools, skill } from '../index.mjs'
 
@@ -6058,4 +6059,410 @@ test('intent CLI and tools: list/knobs/content-validate/intent work end-to-end',
   for (const name of ['game_tune_wave', 'game_add_enemy', 'game_add_upgrade', 'game_content_knobs']) assert.ok(toolNames.includes(name), '工具列表缺少 ' + name)
   assert.ok(tools.length >= 37)
   assert.ok(!fs.existsSync(path.join(root, 'package.json.lock')))
+})
+// ---------- 第 7 步：模块化（契约 + 流水线 + 6 个模组 + CLI） ----------
+
+test('module contract: 6 builtin modules are valid, params/effects/undo round-trip, template ui/fx validation', () => {
+  assert.equal(compareSemver('0.7.23', '0.7.23'), 0)
+  assert.equal(compareSemver('0.8.0', '0.7.23'), 1)
+  assert.equal(compareSemver('0.7.10', '0.7.23'), -1)
+
+  const catalog = loadModuleCatalog()
+  assert.deepEqual([...catalog.keys()].sort(), ['battle-upgrades', 'elite-waves', 'frost-nova', 'hit-feedback', 'menu-pack', 'poison-shroom'])
+  const manifest = loadManifest(REPO_ROOT)
+  assert.deepEqual([...manifest.modules.builtin].sort(), [...catalog.keys()].sort(), 'runtime/manifest.json 的 modules.builtin 要和仓库 modules/ 一致')
+  for (const mod of catalog.values()) {
+    assert.deepEqual(validateModuleManifest(mod.manifest, mod.id), [], mod.id + ' 的 module.json 不合法')
+    for (const rel of mod.manifest.tests || []) assert.ok(fs.existsSync(path.join(mod.dir, rel)), `${mod.id} 缺少自带检查 ${rel}`)
+    assert.ok(Array.isArray(mod.manifest.versionSummary) && mod.manifest.versionSummary.length >= 1)
+    assert.ok(mod.manifest.effects.length >= 1)
+  }
+  const bad = validateModuleManifest({ id: 'Bad_Id', kind: 'nope' })
+  assert.ok(bad.some(line => line.includes('缺少必填字段：name')))
+  assert.ok(bad.some(line => line.includes('id 必须匹配')))
+  assert.ok(bad.some(line => line.includes('kind 只能是')))
+
+  const frost = catalog.get('frost-nova').manifest
+  assert.deepEqual(validateModuleParams(frost, {}), { damage: 9, count: 5, pierce: 5 })
+  assert.throws(() => validateModuleParams(frost, { nope: 1 }), /不认识的参数：nope/)
+  assert.throws(() => validateModuleParams(frost, { count: 2.5 }), /必须是整数/)
+  assert.throws(() => validateModuleParams(frost, { damage: 999 }), /不能大于 60/)
+  assert.deepEqual(validateModuleParams(frost, { damage: 12, count: 3 }), { damage: 12, count: 3, pierce: 5 })
+
+  const templateFile = path.join(REPO_ROOT, 'templates', 'survivor-slice', 'Assets', 'Game', 'Resources', 'survivor-content.json')
+  const original = JSON.parse(fs.readFileSync(templateFile, 'utf8'))
+  const applied = applyModuleEffects(original, frost, { damage: 12, count: 3, pierce: 2 })
+  const weapon = applied.content.weapons.find(w => w.id === 'frost-nova')
+  assert.equal(weapon.damage, 12)
+  assert.equal(weapon.count, 3)
+  assert.equal(weapon.pierce, 2)
+  const unlock = applied.content.upgrades.find(u => u.id === 'unlock-frost-nova')
+  assert.equal(unlock.description, '3 发扇形冰弹，能穿透 2 只怪')
+  assert.equal(validateSurvivorContent(applied.content).valid, true)
+  assert.equal(applied.undo.length, 2)
+  assert.match(applied.changes.join('\n'), /weapons \+1（frost-nova）/)
+  // 重复装同一个模组会撞 id
+  assert.throws(() => applyModuleEffects(applied.content, frost, { damage: 12, count: 3, pierce: 2 }), /模组冲突：weapons 里已经有 id frost-nova/)
+  // 还原回去必须和原内容完全一致
+  const undone = undoModuleEffects(applied.content, applied.undo)
+  assert.deepEqual(undone.content, original)
+  assert.deepEqual(undone.notes, [])
+
+  // ui / fx 这类可选段：merge 后能整段撤回（原来没有就删掉这个键）
+  const uiManifest = catalog.get('menu-pack').manifest
+  const uiParams = validateModuleParams(uiManifest, {})
+  const uiApplied = applyModuleEffects(original, uiManifest, uiParams)
+  assert.equal(uiApplied.content.ui.title, '割草幸存者：暮色试炼')
+  assert.equal(validateSurvivorContent(uiApplied.content).valid, true)
+  const uiUndone = undoModuleEffects(uiApplied.content, uiApplied.undo)
+  assert.equal('ui' in uiUndone.content, false)
+  assert.deepEqual(uiUndone.content, original)
+
+  const fxManifest = catalog.get('hit-feedback').manifest
+  const fxApplied = applyModuleEffects(uiApplied.content, fxManifest, validateModuleParams(fxManifest, {}))
+  assert.equal(fxApplied.content.ui.title, '割草幸存者：暮色试炼')
+  assert.equal(fxApplied.content.fx.hitFlash, 0.45)
+  assert.equal(fxApplied.content.fx.sound, true)
+  assert.equal(validateSurvivorContent(fxApplied.content).valid, true)
+  // ui / fx 的非法值在 Node 侧校验也要拦住
+  const badUi = JSON.parse(JSON.stringify(original)); badUi.ui = { title: '', bogus: 1, tips: 'x' }
+  const badUiResult = validateSurvivorContent(badUi)
+  assert.equal(badUiResult.valid, false)
+  assert.ok(badUiResult.errors.some(e => e.path === '$.ui.title'))
+  assert.ok(badUiResult.errors.some(e => e.path === '$.ui.bogus' && /未知字段/.test(e.message)))
+  assert.ok(badUiResult.errors.some(e => e.path === '$.ui.tips'))
+  const badFx = JSON.parse(JSON.stringify(original)); badFx.fx = { hitFlash: 2, sound: 'yes' }
+  const badFxResult = validateSurvivorContent(badFx)
+  assert.equal(badFxResult.valid, false)
+  assert.ok(badFxResult.errors.some(e => e.path === '$.fx.hitFlash'))
+  assert.ok(badFxResult.errors.some(e => e.path === '$.fx.sound' && /true 或 false/.test(e.message)))
+  // 模板 C# 的 Parse 也放宽了可选 ui/fx，并做了同样的约束
+  const csContent = fs.readFileSync(path.join(REPO_ROOT, 'templates', 'survivor-slice', 'Assets', 'Game', 'Runtime', 'SurvivorContent.cs'), 'utf8')
+  for (const fragment of ['SurvivorUiConfig', 'SurvivorFxConfig', '"ui", "fx"', '$.ui.tips', '$.fx.sound', 'readonly']) {
+    if (fragment === 'readonly') continue
+    assert.ok(csContent.includes(fragment), 'SurvivorContent.cs 缺少 ' + fragment)
+  }
+  const csApp = fs.readFileSync(path.join(REPO_ROOT, 'templates', 'survivor-slice', 'Assets', 'Game', 'Presentation', 'SurvivorGameApp.cs'), 'utf8')
+  for (const fragment of ['SurvivorUiConfig ui = _content.Ui', 'ui.Title', 'ui.StartHint', 'ui.WinTitle', 'ui.RestartLabel', '_content.Fx.HitFlash', 'AudioClip.Create', 'UpdateFeedback']) {
+    assert.ok(csApp.includes(fragment), 'SurvivorGameApp.cs 缺少 ' + fragment)
+  }
+})
+
+test('module pipeline: add/configure/enable/disable/remove on one flagship workspace keeps content valid and rolls back on failures', async () => {
+  const { ws, file } = makeSurvivorWorkspace()
+  assert.equal(detectWorkspaceTemplate(ws), 'survivor')
+  const original = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const presetCalls = []
+  const runPreset = async (workspace, project, preset) => { presetCalls.push(preset); return { ok: true, detail: preset + ' 假跑通过' } }
+  const options = { deps: { runPreset } }
+
+  // 1) 装第一个模组：新武器
+  const add1 = await runModule(ws, 'add', { id: 'frost-nova' }, options)
+  assert.equal(add1.ok, true, add1.text)
+  assert.deepEqual(add1.steps.map(s => s.step), ['snapshot', 'compat', 'install', 'validate', 'module_tests', 'regression', 'ledger', 'version'])
+  assert.ok(add1.steps.every(s => s.ok === true))
+  assert.deepEqual(presetCalls, ['unity_editmode_tests', 'unity_build_windows'])
+  assert.match(add1.text, /装模组：成功 · 新武器：霜冻新星（frost-nova）/)
+  assert.match(add1.text, /✓ 跑这个模组自带的检查：1 个检查文件全部通过/)
+  let content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(content.weapons.length, 5)
+  assert.equal(content.weapons[4].id, 'frost-nova')
+  assert.equal(content.weapons[4].count, 5)
+  assert.equal(content.upgrades.length, 11)
+  assert.equal(validateSurvivorContent(content).valid, true)
+  let ledger = readModuleLedger(ws)
+  assert.equal(ledger.modules.length, 1)
+  assert.equal(ledger.modules[0].enabled, true)
+  assert.deepEqual(ledger.modules[0].params, { damage: 9, count: 5, pierce: 5 })
+  let versions = listVersions(ws)
+  assert.equal(versions.length, 1)
+  assert.equal(versions[0].title, '装上模组：新武器：霜冻新星')
+  assert.deepEqual(versions[0].summary, ['新武器「霜冻新星」：一次扇形打 5 发冰弹，能穿透 5 只怪', '升级三选一里多了一张「武器：霜冻新星」'])
+  assert.equal(add1.version_seq, 1)
+
+  // 2) 重复装 → 检查阶段失败并自动回到操作前
+  const addAgain = await runModule(ws, 'add', { id: 'frost-nova' }, options)
+  assert.equal(addAgain.ok, false)
+  assert.equal(addAgain.rolled_back, true)
+  assert.match(addAgain.text, /已经装过了/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), content)
+  assert.equal(readModuleLedger(ws).modules.length, 1)
+
+  // 3) 调参数：伤害 14、一次 3 发；解锁卡文案跟着变，原来的 5 发不会叠加
+  const cfg = await runModule(ws, 'configure', { id: 'frost-nova', params: { damage: 14, count: 3 } }, options)
+  assert.equal(cfg.ok, true, cfg.text)
+  content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(content.weapons.filter(w => w.id === 'frost-nova').length, 1)
+  assert.equal(content.weapons.find(w => w.id === 'frost-nova').damage, 14)
+  assert.equal(content.weapons.find(w => w.id === 'frost-nova').count, 3)
+  assert.equal(content.upgrades.find(u => u.id === 'unlock-frost-nova').description, '3 发扇形冰弹，能穿透 5 只怪')
+  ledger = readModuleLedger(ws)
+  assert.deepEqual(ledger.modules[0].params, { damage: 14, count: 3, pierce: 5 })
+  versions = listVersions(ws)
+  assert.equal(versions[versions.length - 1].title, '调整模组：新武器：霜冻新星')
+  assert.match(versions[versions.length - 1].summary[0], /damage=14/)
+  // 参数错：直接被检查拦住，不改内容不写版本
+  const badCfg = await runModule(ws, 'configure', { id: 'frost-nova', params: { count: 99 } }, options)
+  assert.equal(badCfg.ok, false)
+  assert.equal(badCfg.rolled_back, true)
+  assert.match(badCfg.text, /不能大于 9/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), content)
+
+  // 4) 连续把剩下 5 个模组都装上
+  for (const id of ['poison-shroom', 'battle-upgrades', 'elite-waves', 'menu-pack', 'hit-feedback']) {
+    const report = await runModule(ws, 'add', { id }, options)
+    assert.equal(report.ok, true, report.text)
+  }
+  content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(validateSurvivorContent(content).valid, true)
+  assert.equal(content.weapons.length, 5)
+  assert.equal(content.enemies.length, 5)
+  assert.equal(content.enemies[4].id, 'poison-shroom')
+  assert.equal(content.waves.length, 13, '9 个原始波次 + 毒蘑菇 1 波 + 精英三连波 3 波')
+  assert.equal(content.upgrades.length, 13, '10 个原始升级 + 解锁霜冻新星 + 越战越勇 + 疾风步')
+  assert.equal(content.upgrades.find(u => u.id === 'rage').value, 0.35)
+  assert.equal(content.upgrades.find(u => u.id === 'rage').description, '所有武器伤害 +35%')
+  assert.equal(content.upgrades.find(u => u.id === 'wind-step').value, 0.12)
+  assert.equal(content.upgrades.find(u => u.id === 'wind-step').description, '移动速度 +12%')
+  assert.equal(content.ui.title, '割草幸存者：暮色试炼')
+  assert.equal(content.fx.hitFlash, 0.45)
+  assert.equal(content.fx.sound, true)
+  ledger = readModuleLedger(ws)
+  assert.equal(ledger.modules.length, 6)
+  // 步数汇总：装 1 + 调 1 + 再装 5 = 7 次成功的操作，各写 1 条版本摘要
+  assert.equal(listVersions(ws).length, 7)
+
+  // 5) 单独关掉 / 打开毒蘑菇
+  const disabled = await runModule(ws, 'disable', { id: 'poison-shroom' }, options)
+  assert.equal(disabled.ok, true, disabled.text)
+  content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(content.enemies.some(e => e.id === 'poison-shroom'), false)
+  assert.equal(content.waves.some(w => w.enemyId === 'poison-shroom'), false)
+  assert.equal(content.waves.length, 12)
+  assert.equal(validateSurvivorContent(content).valid, true)
+  assert.equal(readModuleLedger(ws).modules.find(m => m.id === 'poison-shroom').enabled, false)
+  const disableAgain = await runModule(ws, 'disable', { id: 'poison-shroom' }, options)
+  assert.equal(disableAgain.ok, false)
+  const enabled = await runModule(ws, 'enable', { id: 'poison-shroom' }, options)
+  assert.equal(enabled.ok, true, enabled.text)
+  content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(content.enemies.filter(e => e.id === 'poison-shroom').length, 1)
+  assert.equal(content.waves.filter(w => w.enemyId === 'poison-shroom').length, 1)
+  assert.equal(content.waves.length, 13)
+
+  // 6) 卸下菜单和反馈包：可选段整段删掉，其余模组不受影响
+  const removedMenu = await runModule(ws, 'remove', { id: 'menu-pack' }, options)
+  assert.equal(removedMenu.ok, true, removedMenu.text)
+  assert.equal(removedMenu.steps.some(s => s.step === 'module_tests'), false, '卸模组不用跑它自己的检查')
+  content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal('ui' in content, false)
+  assert.equal(content.fx.hitFlash, 0.45)
+  assert.equal(validateSurvivorContent(content).valid, true)
+  const removedFx = await runModule(ws, 'remove', { id: 'hit-feedback' }, options)
+  assert.equal(removedFx.ok, true, removedFx.text)
+  content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal('fx' in content, false)
+  assert.equal(content.weapons.length, 5)
+  assert.equal(content.enemies.length, 5)
+  ledger = readModuleLedger(ws)
+  assert.equal(ledger.modules.length, 4)
+  assert.equal(ledger.modules.some(m => m.id === 'menu-pack'), false)
+  assert.equal(validateSurvivorContent(content).valid, true)
+
+  // 7) 回归失败（打包挂掉）→ 自动回滚，内容和清单都不变
+  const beforeFail = fs.readFileSync(file, 'utf8')
+  const ledgerBeforeFail = fs.readFileSync(path.join(ws, '.game-harness', 'modules.json'), 'utf8')
+  const versionsBeforeFail = listVersions(ws).length
+  let call = 0
+  const failingPreset = async (workspace, project, preset) => {
+    call += 1
+    return call === 1 ? { ok: true, detail: 'EditMode 假跑通过' } : { ok: false, detail: '模拟打包失败' }
+  }
+  const regFail = await runModule(ws, 'remove', { id: 'elite-waves' }, { deps: { runPreset: failingPreset } })
+  assert.equal(regFail.ok, false)
+  assert.equal(regFail.rolled_back, true)
+  assert.match(regFail.text, /打包没通过：模拟打包失败/)
+  assert.match(regFail.text, /已经自动回到操作前/)
+  assert.equal(fs.readFileSync(file, 'utf8'), beforeFail)
+  assert.equal(fs.readFileSync(path.join(ws, '.game-harness', 'modules.json'), 'utf8'), ledgerBeforeFail)
+  assert.equal(listVersions(ws).length, versionsBeforeFail)
+  assert.equal(readModuleLedger(ws).modules.some(m => m.id === 'elite-waves'), true)
+
+  // 8) 模组自带检查失败 → 自动回滚（装/调参数会跑模组自带检查；卸模组不跑）
+  const testFail = await runModule(ws, 'configure', { id: 'battle-upgrades', params: { damage_pct: 0.5 } }, {
+    deps: { runPreset, runModuleTests: () => ({ ok: false, detail: '假检查失败：差了一条升级' }) },
+  })
+  assert.equal(testFail.ok, false)
+  assert.equal(testFail.rolled_back, true)
+  assert.match(testFail.text, /✗ 跑这个模组自带的检查：假检查失败：差了一条升级/)
+  assert.equal(fs.readFileSync(file, 'utf8'), beforeFail)
+  assert.deepEqual(readModuleLedger(ws).modules.find(m => m.id === 'battle-upgrades').params, { damage_pct: 0.35, speed_pct: 0.12 })
+
+  // 9) list / info
+  const list = await runModule(ws, 'list', {}, {})
+  assert.equal(list.modules.length, 6)
+  assert.equal(list.modules.find(m => m.id === 'elite-waves').installed, true)
+  assert.equal(list.modules.find(m => m.id === 'menu-pack').installed, false)
+  assert.match(list.text, /\[已装\] frost-nova · 新武器：霜冻新星/)
+  assert.match(list.text, /\[未装\] menu-pack/)
+  const info = await runModule(ws, 'info', { id: 'frost-nova' }, {})
+  assert.match(info.text, /模组：新武器：霜冻新星（frost-nova）/)
+  assert.match(info.text, /可调参数：/)
+  assert.match(info.text, /damage（number，≥2 ≤60，默认 9）/)
+  assert.match(info.text, /当前状态：已装 · 参数 \{"damage":14,"count":3,"pierce":5\}/)
+  await assert.rejects(() => runModule(ws, 'info', { id: 'nope' }, {}), /找不到模组：nope/)
+  await assert.rejects(() => runModule(ws, 'add', { id: 'nope' }, options), /找不到模组：nope/)
+  assert.equal(formatModuleList(list.modules).includes('共 6 个模组'), true)
+  assert.equal(MODULES_DIR.endsWith('modules'), true)
+})
+
+test('module pipeline: compatibility failures (wrong template / conflicts / missing) and --no-unity skip', async () => {
+  const { ws, file } = makeSurvivorWorkspace()
+  const runPreset = async () => ({ ok: true, detail: '假跑通过' })
+
+  // 没装的模组不能卸/调
+  const notInstalled = await runModule(ws, 'remove', { id: 'frost-nova' }, { deps: { runPreset } })
+  assert.equal(notInstalled.ok, false)
+  assert.equal(notInstalled.rolled_back, true)
+  assert.match(notInstalled.text, /还没装/)
+
+  // 冲突：账本里已有别的模组占用了 weapon:frost-nova
+  fs.mkdirSync(path.join(ws, '.game-harness'), { recursive: true })
+  fs.writeFileSync(path.join(ws, '.game-harness', 'modules.json'), JSON.stringify({
+    schema: 1, updated_at: null, modules: [{ id: 'other-mod', version: '1.0.0', name: '占位模组', kind: 'content', enabled: true, params: {}, provides: ['weapon:frost-nova'], undo: [], changed: [] }],
+  }, null, 2))
+  const conflict = await runModule(ws, 'add', { id: 'frost-nova' }, { deps: { runPreset } })
+  assert.equal(conflict.ok, false)
+  assert.equal(conflict.rolled_back, true)
+  assert.match(conflict.text, /模组冲突：weapon:frost-nova 已经由已装的「other-mod」提供/)
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).weapons.length, 4)
+
+  // --no-unity：只做内容校验 + 模组自带检查，跳过的回归不算失败
+  const skipped = await runModule(ws, 'add', { id: 'hit-feedback' }, { skipUnity: true })
+  assert.equal(skipped.ok, true, skipped.text)
+  assert.equal(skipped.skipped_unity, true)
+  const regStep = skipped.steps.find(s => s.step === 'regression')
+  assert.equal(regStep.skipped, true)
+  assert.match(regStep.detail, /按参数跳过了 Unity 检查和打包/)
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).fx.sound, true)
+
+  // 底板不匹配：格子肉鸽底板装不了幸存者的模组
+  const gridWs = tempDir('gh-module-grid-')
+  initDemo(gridWs)
+  scaffoldUnityProject(gridWs, { template: 'grid' })
+  assert.equal(detectWorkspaceTemplate(gridWs), 'grid')
+  const wrongTpl = await runModule(gridWs, 'add', { id: 'frost-nova' }, { deps: { runPreset } })
+  assert.equal(wrongTpl.ok, false)
+  assert.equal(wrongTpl.rolled_back, true)
+  assert.match(wrongTpl.text, /只适用于 survivor 底板，当前底板是 grid/)
+
+  // 参数校验失败也走回滚，不改文件
+  const badParams = await runModule(ws, 'add', { id: 'poison-shroom', params: { hp: 1 } }, { deps: { runPreset } })
+  assert.equal(badParams.ok, false)
+  assert.equal(badParams.rolled_back, true)
+  assert.match(badParams.text, /参数 hp 不能小于 4/)
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).enemies.length, 4)
+})
+
+test('module CLI: list/info/add/configure/disable/enable/remove work end-to-end with --no-unity', () => {
+  const { ws, file } = makeSurvivorWorkspace()
+  const original = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const run = (...args) => spawnSync(process.execPath, [CLI_PATH, 'module', ...args, '--workspace', ws], { encoding: 'utf8' })
+  const help = spawnSync(process.execPath, [CLI_PATH, 'help'], { encoding: 'utf8' })
+  assert.match(help.stdout, /game-harness module list/)
+  assert.match(help.stdout, /game-harness module add <id>/)
+
+  const listJson = run('list', '--json')
+  assert.equal(listJson.status, 0, listJson.stderr)
+  const listed = JSON.parse(listJson.stdout)
+  assert.equal(listed.length, 6)
+  assert.equal(listed.every(row => row.installed === false), true)
+  const listText = run('list')
+  assert.equal(listText.status, 0)
+  assert.match(listText.stdout, /可用模组/)
+  assert.match(listText.stdout, /共 6 个模组/)
+
+  const info = run('info', 'frost-nova')
+  assert.equal(info.status, 0, info.stderr)
+  assert.match(info.stdout, /新武器：霜冻新星/)
+  const infoJson = JSON.parse(run('info', 'frost-nova', '--json').stdout)
+  assert.equal(infoJson.id, 'frost-nova')
+  assert.equal(infoJson.kind, 'content')
+  assert.equal(infoJson.installed, false)
+
+  const add = run('add', 'frost-nova', '--json', '{"damage":11,"count":4}', '--no-unity')
+  assert.equal(add.status, 0, add.stdout + add.stderr)
+  assert.match(add.stdout, /装模组：成功 · 新武器：霜冻新星（frost-nova）/)
+  assert.match(add.stdout, /– 跑全套检查和打包：按参数跳过了 Unity 检查和打包/)
+  let content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(content.weapons.find(w => w.id === 'frost-nova').damage, 11)
+  assert.equal(content.weapons.find(w => w.id === 'frost-nova').count, 4)
+  assert.equal(content.upgrades.find(u => u.id === 'unlock-frost-nova').description, '4 发扇形冰弹，能穿透 5 只怪')
+
+  const dup = run('add', 'frost-nova', '--no-unity')
+  assert.notEqual(dup.status, 0)
+  assert.match(dup.stdout + dup.stderr, /已经装过了/)
+  assert.equal(run('add', 'nope', '--no-unity').status, 1)
+  assert.notEqual(run('add', 'frost-nova', '--json', '{oops', '--no-unity').status, 0)
+  assert.notEqual(run('add', 'frost-nova', '--json', '[1,2]', '--no-unity').status, 0)
+
+  const cfg = run('configure', 'frost-nova', '--json', '{"count":6}', '--no-unity')
+  assert.equal(cfg.status, 0, cfg.stdout + cfg.stderr)
+  assert.match(cfg.stdout, /调模组参数：成功/)
+  content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(content.weapons.find(w => w.id === 'frost-nova').count, 6)
+  assert.equal(content.weapons.find(w => w.id === 'frost-nova').damage, 11, '没传的参数保持上次的值')
+
+  const disabled = run('disable', 'frost-nova', '--no-unity')
+  assert.equal(disabled.status, 0, disabled.stdout + disabled.stderr)
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).weapons.length, 4)
+  const enabled = run('enable', 'frost-nova', '--no-unity')
+  assert.equal(enabled.status, 0, enabled.stdout + enabled.stderr)
+  content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(content.weapons.find(w => w.id === 'frost-nova').count, 6)
+
+  const removed = run('remove', 'frost-nova', '--no-unity')
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.match(removed.stdout, /卸模组：成功 · 新武器：霜冻新星（frost-nova）/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), original, '装上再卸下之后内容必须和最初完全一样')
+  assert.equal(readModuleLedger(ws).modules.length, 0)
+  const versions = listVersions(ws)
+  assert.equal(versions[versions.length - 1].title, '卸下模组：新武器：霜冻新星')
+  const afterList = JSON.parse(run('list', '--json').stdout)
+  assert.equal(afterList.every(row => row.installed === false), true)
+})
+
+test('wish rules: AGENTS rules + scope card + studio wish pool copy are in place, REA stays optional and out of newcomer paths', async () => {
+  const ws = tempDir('gh-wish-ws-')
+  initDemo(ws)
+  const agents = fs.readFileSync(path.join(ws, 'AGENTS.md'), 'utf8')
+  for (const fragment of ['今天就能做', '能做但要等或有代价', '第一版不做', '本地双人', '开场镜头', '一张图一个场景', '许愿池', '今天做 / 以后做 / 换个做法', 'WIP = 1', '开局先问 3 个问题', '最像哪款游戏', '10 分钟里想玩到什么', '哪件事最不能少', '第一版做什么', '不做什么', '怎么算完成', '大概几分钟能玩']) {
+    assert.ok(agents.includes(fragment), 'AGENTS.md 缺少：' + fragment)
+  }
+  assert.ok(agents.includes('既不说“都能做”，也不说“做不了”'))
+  const scope = fs.readFileSync(path.join(ws, 'docs', 'design', 'SCOPE.md'), 'utf8')
+  for (const fragment of ['人话范围卡', '第一版做什么', '不做什么', '怎么算完成', '大概几分钟能玩', '许愿池', '今天做', '以后做', '换个做法', 'WIP = 1']) {
+    assert.ok(scope.includes(fragment), 'SCOPE.md 缺少：' + fragment)
+  }
+  const studio = await startStudio(ws, { open: false })
+  try {
+    const html = await (await fetch(studio.url)).text()
+    for (const text of ['许愿池', '今天做', '以后做', '换个做法', '本地双人', '一张图一个场景', '最像哪款游戏', '第一版做什么']) {
+      assert.ok(html.includes(text), 'studio 页面缺少：' + text)
+    }
+    assert.doesNotMatch(html, STUDIO_BANNED)
+    assert.doesNotMatch(html, /\bG[0-5]\b/)
+  } finally {
+    await studio.close()
+  }
+  // 铁律 10：REA 是可选高级功能，提示写清；文档挪去 docs/advanced/；新人入口不出现 REA
+  const rea = fs.readFileSync(path.join(REPO_ROOT, 'lib', 'rea.mjs'), 'utf8')
+  assert.ok(rea.includes('REA 是可选高级功能，未装或没网不影响其它功能'))
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'docs', 'REFERENCE_STUDY.md')), false)
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'docs', 'advanced', 'REFERENCE_STUDY.md')), true)
+  for (const file of ['QUICKSTART.md', path.join('launcher', 'launcher-core.mjs'), path.join('lib', 'studio-page.mjs'), 'runtime/manifest.json']) {
+    const text = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')
+    assert.doesNotMatch(text, /reference-study|rea-analyze|REA 参考拆解/, file + ' 不应出现 REA 入口')
+  }
+  assert.equal(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'runtime', 'manifest.json'), 'utf8')).rea_agents.preinstall, false)
 })

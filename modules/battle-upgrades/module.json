@@ -1,0 +1,32 @@
+{
+  "id": "battle-upgrades",
+  "name": "新升级：越战越勇 + 疾风步",
+  "description": "升级三选一里多两张通用强化：所有武器伤害 +35%、移动速度 +12%。",
+  "kind": "content",
+  "applies_to": { "template": "survivor" },
+  "version": "1.0.0",
+  "requires": { "harness": ">=0.7.23", "template": ">=1.0.0" },
+  "paramsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "damage_pct": { "type": "number", "minimum": 0.05, "maximum": 2, "default": 0.35, "description": "所有武器伤害加成（0.35 = +35%）" },
+      "speed_pct": { "type": "number", "minimum": 0.02, "maximum": 1, "default": 0.12, "description": "移动速度加成（0.12 = +12%）" }
+    }
+  },
+  "conflicts": [],
+  "provides": ["upgrade:rage", "upgrade:wind-step"],
+  "uninstall": { "strategy": "reverse-effects", "note": "卸下时自动去掉这两张升级卡" },
+  "effects": [
+    {
+      "op": "append",
+      "path": "upgrades",
+      "value": [
+        { "id": "rage", "name": "越战越勇", "description": "所有武器伤害 +{{damage_pct}}", "kind": "damage_pct", "value": { "$param": "damage_pct" }, "weaponId": "" },
+        { "id": "wind-step", "name": "疾风步", "description": "移动速度 +{{speed_pct}}", "kind": "speed_pct", "value": { "$param": "speed_pct" }, "weaponId": "" }
+      ]
+    }
+  ],
+  "tests": ["tests/battle-upgrades.test.mjs"],
+  "versionSummary": ["新升级「越战越勇」：所有武器伤害 +{{damage_pct}}", "新升级「疾风步」：移动速度 +{{speed_pct}}"]
+}
