@@ -63,6 +63,33 @@ claude mcp add game-harness -- node "C:\Users\admin\Documents\game-harness\bin\g
 - 也可以完全不用阶段门与任务板，只把它当 Unity 检查/编辑/诊断/构建 MCP。
 - 它不会限制文件编辑、功能数量、架构选择或并行任务；`free` 只是放宽 WIP/P0 与阶段门硬约束，不代表可以跳过真实性验证。
 
+## 已实测客户端（2026-12-23，V0.7.11）
+
+- 本机 **Claude Code 2.1.337**（Windows）用临时配置实测通过，配置示例：
+
+```json
+{
+  "mcpServers": {
+    "game-harness": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\admin\\Documents\\game-harness\\bin\\game-harness.mjs",
+        "mcp",
+        "--workspace",
+        "C:\\Users\\admin\\Documents\\game-harness-validation\\redrunner-workspace"
+      ]
+    }
+  }
+}
+```
+
+```powershell
+claude --mcp-config <临时配置文件.json> --strict-mcp-config --allowedTools 'mcp__game-harness__game_project_get,mcp__game-harness__game_unity_inspect' -p "调用 game_project_get 与 game_unity_inspect 并汇报关键结果"
+```
+
+- 客户端把工具暴露为 `mcp__game-harness__game_project_get`、`mcp__game-harness__game_unity_inspect` 等；实测返回 guided 模式、G0 已通过 / G1–G5 待完成、5 个任务 done，以及 Unity 6000.7.1f1 / 场景 10 / 预制体 106 / 脚本 93 / 二进制资源 155 / Build Settings 为二进制序列化。仅允许 `game_job_status` 并传非法 id 时，客户端收到 `Game Harness error [INVALID_ID]: 无效的 job id`。
+- 边界：本次用临时 `--mcp-config` 与 `--strict-mcp-config`，未改用户全局 MCP 配置；只实测只读工具与错误路径，写动作、长任务等待和 `resources/prompts` 读取未在真实 Claude Code 会话中逐项验证；Claude Desktop / Cursor / Codex 等其他客户端未逐一实测。
+
 ## 故障排查
 
 - 客户端连不上：先在终端手动运行上面的 `node ... mcp --workspace ...`，它应该保持静默等待 JSON-RPC 行输入；手动输入 `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` 回车应得到一行 JSON。

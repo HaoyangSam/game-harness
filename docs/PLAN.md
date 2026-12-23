@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.10 更新）
+# Game Harness 项目方案（V0.7.11 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,13 +23,19 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
+- **V0.7.11 已验证部分（2026-12-23 · 外部验证 E 与真实 MCP 客户端）**：
+  - 陌生开源 Unity 6 游戏工程 `BayatGames/RedRunner`（MIT，master `0d96182b…`，声明 6000.2.6f2）在仓库外副本由 6000.7.1f1 打开（包 43→50、Test Framework 1.6.0→1.9.0）：`inspect`、`reference-study`（120 类 / 17 类设计信号）、`unity_compile`（`job-mxzh5qqb-2c28`）、自建 EditMode 夹具 **2/2**（`job-mxzh6lx8-2b5d`，真实 `OpenScene` 二进制 `Play.unity`）、Windows 构建（`job-mxzh7a6n-77b8`，`set_build_scenes` 显式设为 `Play.unity`，只打包 1 个场景）全部通过。
+  - **18 个编辑器桥动作**在 RedRunner 验证副本逐项通过（T4，18 个 job 全 exit=0）；任务 T1–T5 全 `done`、G0 `passed`（`job-mxzheavw-ae37`）、G1–G5 `pending`；负向实测旧 job `EVIDENCE_JOB_STALE`、跨任务复用 `EVIDENCE_JOB_REUSED` 均被拒。
+  - 外部验证暴露 `inspect` 把 Unity 二进制序列化场景/预制体/Build Settings 当空 YAML，误报“0 对象/0 构建场景”；V0.7.11 在 `lib/unity.mjs` 增加二进制头检测并显式标记 `binary_serialized`/未解析，不误报空结构，`lib/context.mjs` 同步提示；新增单测，全量 **56/56** 通过，`npm run check` 通过。
+  - 真实 **Claude Code 2.1.337** 以仓库外临时 `--mcp-config` + `--strict-mcp-config` 调用 `game_project_get` 与 `game_unity_inspect` 成功（读取 RedRunner 账本与新 inspect 字段），非法 job id 返回 `INVALID_ID`；未修改用户全局 MCP 配置。
+  - 桥版本同步为 `0.7.11`（`package.json`、`MIN_BRIDGE_VERSION`、2 个模板 + 5 个探针桥）；RedRunner 仓库外副本桥同步后 `project_info job-mxzhl8yl-2f8d` 通过；未打 release 包。
 - **V0.7.10 已验证部分（2026-12-23 · 审查清单收口）**：
   - 证据链：`lib/ledger.mjs` 对 job 记录做 HMAC-SHA256 签名（密钥默认 `~/.game-harness/ledger.key`，可 `GAME_HARNESS_LEDGER_KEY_FILE` 覆盖），runner 记录日志与测试 XML 的 SHA256；`verifyEvidence` 校验签名、状态/退出码、日志/XML 摘要、job 时效（晚于任务工作基线/阶段门上次更新）与跨任务复用；任务标 `done` 重验全部已存证据；验收文本含 `测试|用例|test|editmode|playmode` 时必须有 `unity_editmode_tests` 且 XML 全部通过的证据。边界：防误改/防直接手写，不是 OS 权限隔离，能读密钥者可重签；旧无签名 job 不再被接受。
   - 内容与诊断：`lib/content.mjs` 增加 token 级严格校验（拒绝重复键、`20.0`/`3e0` 等小数或指数数字），与 C# `GridContent.Parse` 对齐；`GridGameApp.cs` 写 `grid-content-loaded|fallback` 日志与 smoke `content/contentSource`，`diagnoseUnityJob` 把回退判为不通过；已同步 first-slice 与模板。
   - 桥与场景：`HarnessBridge.cs` 加 `BridgeVersion = "0.7.10"`，Node 侧按 `MIN_BRIDGE_VERSION` 拒绝缺失/过旧桥；`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建显式启用且存在的场景，缺失/空直接失败并输出场景清单，诊断校验清单数量；两份模板与 8 个 BuildGame 副本、7 份桥文件同步。
   - Sculta / APK：原生 sculta 必须 `--version` 报告 `0.4.7`（PATH 不兼容回退 npx，显式不兼容报错）；`script_path` 限 workspace 内 realpath 且 `.sculta` 后缀；同名输出默认拒绝覆盖（`SCULTA_TARGET_EXISTS`），`overwrite: true` 先备份 `.bak-<时间戳>` 并移除本次未生成的旧 PNG/GLB；APK 中央目录/条目数设上限，条目改为 64 KB 分块流式解压并硬截断输出（`uncompSize=0` zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），`libunity.so` 版本检测流式扫描不保留双份大内存。
   - 同步与文档：新增模板桥/构建脚本/示例副本/package 版本同步守护测试；`listJobs` 过滤遗留 `*.spec.json`；README 去掉状态表与历史小节双重记账；`npm run check` 纳入 `lib/ledger.mjs`；`npm test` 55/55 通过（含宿主 Windows 真实环境运行）；V0.7.9 的 4 个旧探针桥已同步为 0.7.10（旧桥拒绝由单测桩覆盖）。
-- 单元测试在 V0.7.9 为 51/51；V0.7.10 增至 55/55（证据/内容/Sculta/APK/同步守护等），`npm run check` 通过。
+- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界），`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -237,6 +243,15 @@
 - [x] 单测 55/55 通过；`npm run check` 通过；未打 release 包
 - [ ] 后续：第三方 MIT 工程副本复验新动作；PlayMode/覆盖率；材质/网格字段与预制体资产编辑；软件化/MCP 配置生成/npm 发布
 
+### V0.7.11 — 外部验证 E（RedRunner）与真实 MCP 客户端（已完成）
+
+- [x] 陌生 MIT Unity 6 游戏工程 `BayatGames/RedRunner`（声明 6000.2.6f2，6000.7.1f1 仓库外副本）跑通 `inspect`、`reference-study`、`unity_compile`、自建 EditMode 夹具 2/2、`unity_build_windows`（仅 `Assets/Scenes/Play.unity`）与全部 18 个编辑器桥动作
+- [x] 真实签名账本回填：T1–T5 `done`、G0 `passed`、G1–G5 `pending`；负向实测旧 job `EVIDENCE_JOB_STALE` 与复用 `EVIDENCE_JOB_REUSED`
+- [x] 修复 `inspect` 对 Unity 二进制序列化场景/预制体/Build Settings 误报 0 对象/0 场景：`binary_serialized` 显式未解析、计数与提醒、上下文透传；新增单测 56/56 通过
+- [x] 真实 Claude Code 2.1.337 用临时 `--mcp-config` 验证 `game_project_get` / `game_unity_inspect` 与非法 job id 错误返回；未改全局配置
+- [x] 文档更新（README、CROSS_PROJECT_VALIDATION、WORKFLOW、MCP_SETUP、REFERENCE_STUDY、PLAN）；桥与 package 版本同步 0.7.11（未打 release 包）
+- [ ] 后续：第二款二进制序列化外部工程复验；真实 MCP 客户端的写动作/长任务/资源与提示；PlayMode/覆盖率；G3 真人试玩仍 2/5
+
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 
 - [x] 可选模板：`grid`（2D 格子肉鸽）与 `rollball`（3D 物理探针），已有工程不覆盖
@@ -248,7 +263,7 @@
 - [ ] 把 CLI/MCP 包成可双击/可安装的软件版（先做本地 Web 控制台或 Tauri 壳，核心不动）
 - [ ] 一键生成 DSH / Claude / Cursor / Codex 等客户端的 MCP 配置
 - [ ] 发布 npm 包与 GitHub Release
-- [x] 跨项目验证：已跑通陌生开源工程 `UnityPlayground`（自动补装 `BuildGame.cs` 后构建通过）、`RoboDash`（`inspect` 诊断/REA/compile/最小夹具 EditMode 1/1/build，V0.7.3）与外部 Mono 构建 `Daggerfall Unity`；外部测试工程 `UnitySystemsShowcase`（VContainer 改本地包，测试源码未改）真实 EditMode 85/85 通过；原样 git 依赖失败、版本漂移、旧场景崩溃与构建脚本边界见 `docs/CROSS_PROJECT_VALIDATION.md`
+- [x] 跨项目验证：已跑通陌生开源工程 `UnityPlayground`（自动补装 `BuildGame.cs` 后构建通过）、`RoboDash`（`inspect` 诊断/REA/compile/最小夹具 EditMode 1/1/build，V0.7.3）、`RedRunner`（Unity 6 完整游戏，inspect/REA/compile/夹具 2/2/build/18 桥动作/签名账本，V0.7.11）与外部 Mono 构建 `Daggerfall Unity`；外部测试工程 `UnitySystemsShowcase`（VContainer 改本地包，测试源码未改）真实 EditMode 85/85 通过；原样 git 依赖失败、版本漂移、旧场景崩溃、二进制序列化资源与构建脚本边界见 `docs/CROSS_PROJECT_VALIDATION.md`；真实 Claude Code 2.1.337 MCP 客户端只读工具与错误路径实测（V0.7.11）
 - [x] APK 只读静态清点（V0.7.2）；ASAR 已按 JS 应用识别
 - [ ] 可选：更多输入形态（原生二进制/其他平台构建）；IL2CPP 不脱壳/不反编译；Unreal 已从当前范围移除，不做支持宣称
 

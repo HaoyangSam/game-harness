@@ -750,6 +750,62 @@ MonoBehaviour:
   assert.match(text, /构建配置：启用场景 1\/2/)
 })
 
+test('inspectUnityProject marks binary serialized assets and Build Settings as unparsed instead of reporting empty', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const projectRoot = path.join(ws, 'UnityProject')
+  for (const dir of ['ProjectSettings', 'Packages', 'Assets/Scripts', 'Assets/Scenes', 'Assets/Prefabs']) {
+    fs.mkdirSync(path.join(projectRoot, dir), { recursive: true })
+  }
+  fs.writeFileSync(path.join(projectRoot, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: 6000.2.6f2\n')
+  const binaryBuildSettings = Buffer.concat([Buffer.alloc(12), Buffer.from('EditorBuildSettings'), Buffer.alloc(16), Buffer.from('Assets/Scenes/Missing.unity'), Buffer.alloc(8)])
+  fs.writeFileSync(path.join(projectRoot, 'ProjectSettings', 'EditorBuildSettings.asset'), binaryBuildSettings)
+  fs.writeFileSync(path.join(projectRoot, 'Packages', 'manifest.json'), JSON.stringify({ dependencies: { 'com.unity.test-framework': '1.6.0' } }))
+  const fakeGuid = 'f5f67c52d1564df4a8936ccd202a3bd8'
+  const binaryScene = Buffer.concat([Buffer.alloc(12), Buffer.from('OcclusionCullingSettings'), Buffer.from(`guid: ${fakeGuid}`), Buffer.alloc(16)])
+  fs.writeFileSync(path.join(projectRoot, 'Assets', 'Scenes', 'Play.unity'), binaryScene)
+  fs.writeFileSync(path.join(projectRoot, 'Assets', 'Prefabs', 'Block.prefab'), binaryScene)
+  fs.writeFileSync(path.join(projectRoot, 'Assets', 'Scenes', 'Main.unity'), `%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  m_Name: Main
+--- !u!4 &2
+Transform:
+  m_GameObject: {fileID: 1}
+  m_Father: {fileID: 0}
+`)
+
+  const info = inspectUnityProject(readProject(ws), ws)
+  const d = info.diagnostics
+  const codes = new Set(d.issues.map(issue => issue.code))
+  assert.ok(codes.has('BINARY_SERIALIZED_ASSET'))
+  assert.equal(codes.has('UNRESOLVED_SCRIPT_GUID'), false, 'binary assets must not emit bogus unresolved GUID warnings')
+  assert.equal(codes.has('BUILD_SCENE_MISSING'), false, 'binary Build Settings must not pretend the scene list was parsed')
+  assert.equal(d.summary.binary_serialized_files, 2)
+  assert.equal(d.summary.binary_serialized_scenes, 1)
+  assert.equal(d.summary.binary_serialized_prefabs, 1)
+  assert.equal(d.summary.unresolved_scripts, 0)
+  assert.equal(d.build_config.settings_format, 'binary')
+  assert.equal(d.build_config.settings_binary, true)
+  assert.equal(d.build_config.total_scenes, 0)
+  const binarySceneRow = d.scenes.find(item => item.path === 'Assets/Scenes/Play.unity')
+  assert.equal(binarySceneRow.binary_serialized, true)
+  assert.equal(binarySceneRow.parsed, false)
+  assert.equal(binarySceneRow.gameobjects, 0)
+  const yamlSceneRow = d.scenes.find(item => item.path === 'Assets/Scenes/Main.unity')
+  assert.equal(yamlSceneRow.binary_serialized, undefined)
+  assert.equal(yamlSceneRow.gameobjects, 1)
+  assert.deepEqual(yamlSceneRow.root_objects, ['Main'])
+  assert.equal(d.prefabs.find(item => item.path === 'Assets/Prefabs/Block.prefab').binary_serialized, true)
+
+  const text = formatInspection(info)
+  assert.match(text, /二进制资源 2/)
+  assert.match(text, /构建配置：Build Settings 为二进制序列化/)
+  assert.match(text, /Assets\/Scenes\/Play\.unity：二进制序列化（静态 inspect 未解析层级/)
+  assert.doesNotMatch(text, /Assets\/Scenes\/Play\.unity：0 对象/)
+})
+
 test('ensureUnityBuildScript installs bundled BuildGame.cs once and respects existing helpers', () => {
   const ws = tempDir()
   initDemo(ws)
@@ -2064,10 +2120,10 @@ test('buildRequestPayload validates component actions, properties and batch pref
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'), err => err.code === 'BRIDGE_OUTDATED' && /BridgeVersion/.test(err.message))
   fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.9"; switch (request.action) { case "get_component": break; }', 'utf8')
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /0\.7\.9/.test(err.message))
-  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.10"; switch (request.action) { case "get_hierarchy": break; }', 'utf8')
+  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.11"; switch (request.action) { case "get_hierarchy": break; }', 'utf8')
   assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'))
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /get_component/.test(err.message))
-  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.10"; case "get_component":', 'utf8')
+  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.11"; case "get_component":', 'utf8')
   assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_component'))
   fs.rmSync(temp, { recursive: true, force: true })
 })

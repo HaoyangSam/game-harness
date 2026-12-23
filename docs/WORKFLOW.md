@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.7.10）
+# AI 开发工作流（V0.7.11）
 
 ## 先看项目模式
 
@@ -8,7 +8,7 @@
 - **free（强代理 / 想自由发挥）**：阶段门、范围卡、P0 上限只是可选账本，可并行任务、自由扩展、跳过流程；但任务标 `done` 仍必须引用真实通过、可由工具回查的 job 证据。
 - **模式切换由用户执行 CLI**：初始化时由用户选择，之后由用户运行 `game-harness mode guided|free --workspace <dir>`。工具不提供代理改模式的入口：`game_project_update` 不含 `mode`，`game_project_init` 对非用户传 `free` 会报 `MODE_USER_ONLY`，错误文案不会教代理切 `free`。`project.json` 位于工作区，`mode_policy: "user_only"` 是流程约束和工具侧校验，不是操作系统权限隔离。
 
-## 证据与后台任务纪律（V0.7.10）
+## 证据与后台任务纪律（V0.7.11）
 
 - `evidence` 必须包含真实 `job_id`（如 `job-mxxxx-1a2b`）。job 记录由独立监管进程写入并带 HMAC-SHA256 签名（密钥默认 `~/.game-harness/ledger.key`，可用 `GAME_HARNESS_LEDGER_KEY_FILE` 覆盖），同时记录日志与测试 XML 的 SHA256。工具回查签名、`status/exit_code`、日志非空、摘要一致性、本任务测试 XML 与测试数，并核对 evidence 里的 `7/7 通过`、`passed=7`、`failed=1` 等数字，对不上就拒绝。这是防误改/防直接手写 job 的证据校验（tamper-evident），不是 OS 权限隔离；有本机文件权限且能读取密钥的人仍可重签。
 - 时效与归属：job 必须晚于任务的工作基线（创建、标 `doing`、修改标题/验收/领域/优先级时刷新）或阶段门上次更新时间；一个 job 不能同时给多个任务当完成证据；任务标 `done` 时会重验全部已存证据。验收文本提到“测试 / 用例 / EditMode / test”等时，标 `done` 必须包含 `unity_editmode_tests` 且 XML 全部通过的证据，不能用编译 job 顶替。
@@ -28,6 +28,8 @@ game_preset_run(unity_compile|unity_editmode_tests|unity_build_windows)
 ```
 
 批处理每次启动新 Unity 进程：`add_object` / `add_objects` / `set_object` / `delete_object` / `instantiate_prefab` / `get_component` / `add_component` / `set_component` / `remove_component` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。一次布置多件道具/关卡模块用 `add_objects`（1–200 项，父对象放在数组靠前，整批预校验、失败不保存、成功只保存一次；每项可用 `primitive` / `mesh_path` / `prefab_path` 之一，`prefab_path` 批量实例化已有 `.prefab` 并保留链接），别为每个对象各启动一次 Unity；调整已有对象用 `set_object`（只改传入的 `new_name`/`parent`/`position`/`rotation`/`scale`/`active`，空 `parent` 移到场景根），删除用 `delete_object`，复制已有预制体用 `instantiate_prefab`（保留预制体链接，缺失预制体或重复路径会拒绝）。配置组件时先用 `get_component` 按 `object_path` + `component_type`（重名组件加 `component_index`）查看准确字段名/类型/是否可编辑，再用 `add_component` / `set_component` 的 `properties` 写入（支持 float / int / bool / string / enum / vector2 / vector3 / vector4 / color / object；object 支持场景对象路径与 `Assets/` 资产路径；任一字段失败整批不保存），用 `remove_component` 移除组件，禁止增删 `Transform`/`RectTransform`。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。旧工作区自带旧版 `HarnessBridge.cs` 不会被自动覆盖，调用新动作会在启动 Unity 前收到 `BRIDGE_OUTDATED`，先从 `templates/rollball-3d/Assets/GameHarness/Editor/HarnessBridge.cs` 更新（两份模板哈希一致）。
+
+`game_unity_inspect` 对 Unity 二进制序列化资源（非 `%YAML`，如 RedRunner 的场景/预制体/Build Settings）只做字节级识别并显式标记 `binary_serialized`/未解析，不会把它们当空 YAML 报“0 对象/0 场景”；需要场景层级时调用 `game_unity_editor get_hierarchy`，需要构建场景时调用 `project_info`。
 
 ## 数据内容与可选上下文（V0.7.4）
 

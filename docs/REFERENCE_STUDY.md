@@ -90,6 +90,12 @@ MCP/DSH 中对应工具：`game_reference_study({ reference, authorized: true, o
 - `reference-study --authorized` 输出 `kind=unity-project`：类 68（MonoBehaviour 26 / ScriptableObject 0）、脚本 56、场景 1、预制体 28、设计信号 15 类；报告与 `study.json` 位于 `game-harness-validation/robodash-workspace/reference-study/`。
 - 同一验证副本还跑通 `inspect`（含 V0.7.3 只读诊断）、`unity_compile`、`unity_editmode_tests`（验证副本新增最小夹具 1/1）与 `unity_build_windows`；旧 2019.3 场景不能直接在 Unity 6000.7.1 的 EditMode 中打开（`TilemapCollider2D` v1 < 最低 v2，崩溃），详见 `docs/CROSS_PROJECT_VALIDATION.md` 第 4 节。
 
+### V0.7.11：RedRunner 开源工程（MIT，Unity 6）
+
+- 对象：`BayatGames/RedRunner`（master commit `0d96182b…`，MIT），仓库外验证副本，未复制源码/素材进本仓库。
+- `reference-study --authorized` 输出 `kind=unity-project`：类 120（MonoBehaviour 36 / ScriptableObject 1）、脚本 90、场景 8、预制体 104、设计信号 17 类；报告与 `study.json` 位于 `game-harness-validation/redrunner-workspace/reference-study/`。
+- 同一验证副本还跑通 `inspect`、`unity_compile`、18 个编辑器桥动作、自建 EditMode 夹具 2/2、`unity_build_windows` 与真实签名账本；该工程大量使用 Unity 二进制序列化资源，暴露静态 `inspect` 误报 0 对象/0 场景的缺陷（V0.7.11 已显式标记未解析），详见 `docs/CROSS_PROJECT_VALIDATION.md` 第 5 节。
+
 ## 限制
 
 - REA 6.0.0 在本机 Windows LTSC 已验证；6.5+ 曾因 Windows 原生 DACL 自检失败，7.x 还要求更高 Node 小版本；可用 `GAME_HARNESS_REA_PACKAGE` 覆盖后重测。
