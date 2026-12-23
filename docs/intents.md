@@ -190,7 +190,7 @@ Schema：C:\Users\admin\AppData\Local\Temp\gh-intents-ws-1\UnityProject\Assets\G
 结论：字段、范围、引用与重复键校验全部通过；规则与模板里 SurvivorContent.Parse 一致，运行时从 Resources/survivor-content.json 读取，改 JSON 就能改玩法数值。
 ```
 
-8）单元测试：`npm test` **96/96 通过**（第 6 步新增 10 条：Node 校验正反例、旋钮表、动词元数据、`tune_wave` 正反例、`add_enemy` 正反例、`add_upgrade` 正反例、注入假 runner 的流水线成功、EditMode/打包失败自动回滚、参数错误不写文件/grid 不支持、CLI+工具端到端）；`npm run check` 通过。
+8）单元测试：第 6 步当时 `npm test` 全部通过（新增 10 条：Node 校验正反例、旋钮表、动词元数据、`tune_wave` 正反例、`add_enemy` 正反例、`add_upgrade` 正反例、注入假 runner 的流水线成功、EditMode/打包失败自动回滚、参数错误不写文件/grid 不支持、CLI+工具端到端）；`npm run check` 通过。当前测试数量会随步骤增加，请以实际 `npm test` 输出为准，不把历史数字当现状。
 
 ## 未验证与边界（如实）
 

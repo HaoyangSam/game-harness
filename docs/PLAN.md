@@ -159,12 +159,12 @@
   - 新增 `lib/apk.mjs`（纯 Node 零依赖）：ZIP 中央目录（含 Zip64）只读枚举、轻量 Android 二进制 `AndroidManifest.xml` 解析（包名/版本/SDK/权限/启动 Activity）、引擎指纹与后端识别（Unity IL2CPP/Mono、Cocos2d-x、Flutter、React Native、Unreal、Godot）、`libunity.so` 版本候选提取、`global-metadata.dat` 魔数/元数据版本、`ScriptingAssemblies.json` 程序集名称、ABI/原生库/资源目录与体积统计；
   - `detectReferenceKind` / `studyReference` / `game_reference_study` / CLI `reference-study` 支持 `.apk`（`kind: "apk"`）；报告包含“架构/热更新/测试命名线索”和合规说明；**不反编译、不脱壳、不提取/复制资源或代码，不输出清单中的签名/密钥值**；
   - 3 个用户提供的真实 APK 在仓库外 `game-harness-validation/apk-study/` 验证：1 个 Cocos2d-x C++（10,218 条目 / 144.2 MB）、2 个 Unity IL2CPP 2022.3.62（metadata v31；分别 164 与 235 个脚本程序集名，后者可见 `HybridCLR.Runtime.dll`/`*.Hotfix.dll` 命名线索）；不把分析产物提交进仓库；
-  - 新增 `docs/OPEN_SOURCE_REFERENCES.md`：记录 awesome-unity（样本池/静态分析分类）、Mindustry（GPLv3：core/平台壳分离、内容驱动生成、headless 测试隔离）与 jynew（自定义限制性许可：不复制代码/素材；借鉴分层 AGENTS、上下文包、schema/补丁校验、无头测试与署名检查）的调研结论及 P0–P3 落地顺序；
+  - 新增 `docs/advanced/OPEN_SOURCE_REFERENCES.md`：记录 awesome-unity（样本池/静态分析分类）、Mindustry（GPLv3：core/平台壳分离、内容驱动生成、headless 测试隔离）与 jynew（自定义限制性许可：不复制代码/素材；借鉴分层 AGENTS、上下文包、schema/补丁校验、无头测试与署名检查）的调研结论及 P0–P3 落地顺序；
   - 新增 APK 单测 2 项（合成 ZIP + 二进制 AXML），Node **40/40** 通过；`npm run check` 纳入 `lib/apk.mjs`。未打 release 包。
 - **V0.7.3 已验证部分（2026-12-22 · inspect 静态诊断与 RoboDash 外部验证）**：
   - `game_unity_inspect` 增加只读静态诊断（不启动/修改 Unity）：场景/预制体对象与嵌套结构、`m_Script` 缺失脚本（`fileID: 0` 或全 0 GUID）、未解析脚本/资源/预制体 GUID、asmdef GUID 引用、构建配置（启用/缺失/重复场景、`BuildGame.cs` 是否存在并含 `BuildWindows`）、manifest/asmdef JSON 解析问题；读取 `.unity/.prefab/.asset/.mat/.controller`，单文件 8 MB、总量 96 MB、80,000 个 `.meta` 上限并显式提示截断；
   - 新增 1 项合成 YAML 单测覆盖缺失脚本、未解析引用、场景/预制体结构、asmdef 引用与构建配置问题，Node **41/41** 通过；
-  - 完成 `docs/OPEN_SOURCE_REFERENCES.md` 的 P1 外部验证：从 awesome-unity 选择 MIT 工程 `Unity-Technologies/2d-gamedemo-robodash`（commit `51793174…`，声明 Unity 2019.3.0f3），仓库外副本用 Unity 6000.7.1f1 打开后跑通 `inspect`（错误 0/提醒 2，1 场景 9 对象/9 Transform/58 嵌套预制体、28 预制体、构建场景 1/1 启用）→ `reference-study`（68 类/56 脚本/1 场景/28 预制体/15 类设计信号）→ `unity_compile`（`job-mxy4x9u6-4fea` exit=0）→ `unity_editmode_tests`（验证副本新增最小夹具，`job-mxy56exh-0cd4` **1/1 通过**）→ `unity_build_windows`（`job-mxy56sli-b125` exit=0，自动补装 `BuildGame.cs`，`GameHarness.exe` 139,380,561 bytes）；
+  - 完成 `docs/advanced/OPEN_SOURCE_REFERENCES.md` 的 P1 外部验证：从 awesome-unity 选择 MIT 工程 `Unity-Technologies/2d-gamedemo-robodash`（commit `51793174…`，声明 Unity 2019.3.0f3），仓库外副本用 Unity 6000.7.1f1 打开后跑通 `inspect`（错误 0/提醒 2，1 场景 9 对象/9 Transform/58 嵌套预制体、28 预制体、构建场景 1/1 启用）→ `reference-study`（68 类/56 脚本/1 场景/28 预制体/15 类设计信号）→ `unity_compile`（`job-mxy4x9u6-4fea` exit=0）→ `unity_editmode_tests`（验证副本新增最小夹具，`job-mxy56exh-0cd4` **1/1 通过**）→ `unity_build_windows`（`job-mxy56sli-b125` exit=0，自动补装 `BuildGame.cs`，`GameHarness.exe` 139,380,561 bytes）；
   - 边界记录：原工程无测试；旧 `TilemapCollider2D` v1 场景在 6000.7.1 的 `EditorSceneManager.OpenScene` 下崩溃（3 次 exit `3221225477`），构建却成功；升级后仍有 1 个旧脚本 GUID + 11 个旧资源引用 GUID 未解析提醒（旧 UGUI/内置包映射，编译构建通过）；详见 `docs/CROSS_PROJECT_VALIDATION.md` 第 4 节。未打 release 包。
 
 ## 4. 路线
@@ -225,7 +225,7 @@
 - [x] `lib/apk.mjs`：零依赖只读 APK 清点（AndroidManifest / 引擎指纹 / Unity 版本 / metadata 版本 / 程序集名称 / 资源体积）
 - [x] `reference-study` / `game_reference_study` 支持 `.apk`
 - [x] 3 个用户提供 APK 样本仓库外验证（Cocos2d-x C++ ×1、Unity IL2CPP ×2）
-- [x] `docs/OPEN_SOURCE_REFERENCES.md`：三个开源参考源的许可边界、可借鉴经验与 P0–P3 路线
+- [x] `docs/advanced/OPEN_SOURCE_REFERENCES.md`：三个开源参考源的许可边界、可借鉴经验与 P0–P3 路线
 - [x] 从 awesome-unity 选择许可证清晰的陌生开源工程做跨项目验证（V0.7.3 完成：RoboDash，见下）
 
 ### V0.7.3 — inspect 静态诊断与 P1 跨项目验证（已完成）
@@ -235,7 +235,7 @@
 - [x] 完成 awesome-unity P1 样本 `Unity-Technologies/2d-gamedemo-robodash`（MIT）仓库外全流程验证与边界记录
 - [ ] 第二款外部工程用 `inspect` 静态诊断复验（当前仅 RoboDash 一例真实工程 + 合成单测）
 - [ ] `inspect` 后续可选：未使用资源检查、ScriptableObject 自定义字段引用、子资源 fileID 有效性
-- [x] 更新 `docs/OPEN_SOURCE_REFERENCES.md` P1 状态、`docs/CROSS_PROJECT_VALIDATION.md`、`README.md` 与 `lib/tools.mjs` 工具描述
+- [x] 更新 `docs/advanced/OPEN_SOURCE_REFERENCES.md` P1 状态、`docs/CROSS_PROJECT_VALIDATION.md`、`README.md` 与 `lib/tools.mjs` 工具描述
 
 ### V0.7.4 — 数据驱动内容与可选项目上下文导出（已完成）
 
@@ -251,7 +251,7 @@
 
 - [x] 评估 Sculta（`wrong-nebula/sculta`，`sculta-3d@0.4.7`，GPL-3.0-or-later）：Windows 实测 CLI 生成、OBJ/GLB/PNG 产物、Unity 6000.7.1f1 原生 OBJ 导入与 Z-up→Y-up 轴转换边界
 - [x] `lib/sculta.mjs`：`game_sculta_status` / `game_sculta_generate` 与 CLI `sculta`，原生二进制优先、`npx -y sculta-3d@0.4.7` 固定版本回退，校验 `--json` 水密/几何统计，生成 `SourceArt/Sculta/` 并默认复制 OBJ 到 `Assets/Art/Sculta/`
-- [x] 不捆绑/不复制 GPL 代码或二进制，不加入 npm 依赖；许可边界与推荐下载方式写入 README、`docs/ART_PIPELINE.md` 路线 E、`docs/OPEN_SOURCE_REFERENCES.md`
+- [x] 不捆绑/不复制 GPL 代码或二进制，不加入 npm 依赖；许可边界与推荐下载方式写入 README、`docs/ART_PIPELINE.md` 路线 E、`docs/advanced/OPEN_SOURCE_REFERENCES.md`
 - [x] Node 47/47 通过；仓库外真实探针跑通 `sculta status → sculta Crate → art-inspect → Unity add_object`（`job-mxyt35q0-1058`）→ `get_hierarchy`（`job-mxyt42gt-1d00`）
 - [x] 版本号 0.7.5（未打 release 包）
 

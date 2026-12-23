@@ -124,7 +124,7 @@ node bin/game-harness.mjs module remove <id> [--no-unity] [--workspace <dir>]
 - `module CLI`：真实子进程跑 `module list/info/add/configure/disable/enable/remove --no-unity`、`--json` 坏 JSON/非对象报错、装上再卸下内容与最初完全一致、版本摘要。
 - `wish rules`：AGENTS 规则 + SCOPE 范围卡/许愿池 + studio 文案含三档/三态/开局 3 问，无禁用词；REA 可选提示与 `docs/advanced/`。
 
-`npm test`：**101/101 通过**；`npm run check` 通过（`package.json` 的 check 链加了 `lib/modules.mjs`）。
+第 7 步当时快照：`npm test` 101/101 通过；`npm run check` 通过（`package.json` 的 check 链加了 `lib/modules.mjs`）。当前测试数量以实际 `npm test` 输出为准（第 8 步继续增加了单测）。
 
 ## 5. 真实端到端（Unity 6000.7.1f1，临时副本 `%TEMP%\gh-modules-ws-1` = `examples/survivor-slice` 拷贝）
 

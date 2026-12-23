@@ -46,7 +46,7 @@
 | 规则（零引擎依赖，`noEngineReferences: true`） | `Assets/Game/Runtime/SurvivorContent.cs`、`SurvivorRun.cs` | 严格 JSON 解析 + 范围校验；一局模拟（带种子） |
 | 表现 | `Assets/Game/Presentation/SurvivorGameApp.cs`、`SurvivorBootstrap.cs` | IMGUI 绘制 + 输入；任意场景自动挂载 |
 | 内容 | `Assets/Game/Resources/survivor-content.json` + `survivor-content.schema.json` | 数据驱动全部玩法数值 |
-| 测试 | `Assets/Game/Tests/EditMode/SurvivorContentTests.cs`、`SurvivorRunTests.cs` | 4 个内容测试 + 9 个规则测试 |
+| 测试 | `Assets/Game/Tests/EditMode/SurvivorContentTests.cs`、`SurvivorRunTests.cs`、`SurvivorBotSimTests.cs` | 4 个内容测试 + 9 个规则测试 + 1 个无头机器人整局试跑（`[Category("SurvivorBotSim")]`，见 `docs/sim.md`） |
 | 构建 | `Assets/Game/Editor/BuildGame.cs`、`Assets/GameHarness/Editor/HarnessBridge.cs` | 与其他模板逐字节一致（同步守护测试） |
 
 ## 内容旋钮表（`survivor-content.json` → 玩家感受）
@@ -68,7 +68,7 @@
 
 ## 验证记录（真实命令 + 真实输出）
 
-1. **EditMode 测试 13/13** — `node bin/game-harness.mjs preset unity_editmode_tests --workspace examples\survivor-slice` → `job-my0ava6g-9fec · passed · 13/13 通过`（`SurvivorContentTests` 4 个 + `SurvivorRunTests` 9 个）。
+1. **EditMode 测试 13/13（第 3 步当时）** — `node bin/game-harness.mjs preset unity_editmode_tests --workspace examples\survivor-slice` → `job-my0ava6g-9fec · passed · 13/13 通过`（`SurvivorContentTests` 4 个 + `SurvivorRunTests` 9 个）。第 8 步加入机器人整局测试后，真实完整 EditMode 回归 `job-my0fqjgi-39bf` **14/14 通过**（含 `SurvivorBotSimTests` 1 条）。
 2. **Windows 构建** — `node bin/game-harness.mjs preset unity_build_windows --workspace examples\survivor-slice` → `job-my0avm9y-887d · passed`（38 秒），产物 `UnityProject/Builds/Windows/GameHarness.exe`。
 3. **运行时冒烟** — `GameHarness.exe -gh-smoke -logFile %TEMP%\gh-survivor-smoke.log`：
    ```
@@ -87,7 +87,7 @@
 - 数值只按纸面推过，不代表“好玩”，需真人试玩后再调；
 - 敌人之间没有分离力，会重叠（占位美术可接受）；
 - 没有音效、受击反馈、开始/结算菜单、远程怪（留给第 7 步模块）；
-- 长跑 5 分钟的稳定性只做了 3 秒冒烟 + 单人 14 秒人工试跑，未做整局 5 分钟自动回归（避免拖慢 EditMode 测试）。
+- 长跑 5 分钟的稳定性：早期只做了 3 秒冒烟 + 单人 14 秒人工试跑；第 8 步起 `SurvivorBotSimTests` 会在规则层自动跑完一整局 300 秒（见 `docs/sim.md`），但这只是固定策略的规则层回归，不等同于真人在运行时/渲染层的 5 分钟体验。
 
 ## 与其它步骤的衔接
 
