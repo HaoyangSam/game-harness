@@ -36,11 +36,13 @@ import { scaffoldUnityProject } from '../lib/scaffold.mjs'
 import { analyzeJsReference, summarizeReaEvidence, REA_PACKAGE } from '../lib/rea.mjs'
 import { parseGridContent, validateGridContent, validateGridContentFile } from '../lib/content.mjs'
 import { buildProjectContext, exportProjectContext, CONTEXT_JSON_FILE, CONTEXT_MD_FILE } from '../lib/context.mjs'
-import { createSnapshot, listSnapshots, restoreSnapshot, latestSnapshot, hashTree } from '../lib/snapshots.mjs'
+import { createSnapshot, listSnapshots, restoreSnapshot, latestSnapshot, hashTree, lastRestoreAt } from '../lib/snapshots.mjs'
 import { recordPlaytest, readPlaytests, addVersion, listVersions, diffVersions, latestVersion } from '../lib/playtests.mjs'
-import { startStudio } from '../lib/studio.mjs'
+import { startStudio, computeStage, computeRestoreTarget, buildStudioState, serviceRebuild, selectStudioShots } from '../lib/studio.mjs'
+import { readPreviewIndex, recordPreview } from '../lib/previews.mjs'
+import { readSimResult, formatSimResult, runSimulation } from '../lib/sim.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
-import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherState, REPO_ROOT } from '../launcher/launcher-core.mjs'
+import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherState, REPO_ROOT, bootstrapNode, nodeBootstrapPlan } from '../launcher/launcher-core.mjs'
 import { validateSurvivorContent, parseSurvivorContent, validateSurvivorContentFile, stringifySurvivorContent, formatSurvivorContentValidation, formatSurvivorKnobs, SURVIVOR_KNOBS, SURVIVOR_UPGRADE_KINDS } from '../lib/survivor-content.mjs'
 import { INTENT_VERBS, INTENT_VERB_NAMES, runIntent, listIntentVerbsText } from '../lib/intents.mjs'
 import { runModule, loadModuleCatalog, validateModuleManifest, validateModuleParams, applyModuleEffects, undoModuleEffects, compareSemver, detectWorkspaceTemplate, readModuleLedger, formatModuleList, MODULES_DIR } from '../lib/modules.mjs'
@@ -5372,14 +5374,17 @@ test('studio: restore API puts every file back to the snapshot state', async () 
     assert.equal(res.data.ok, true)
     assert.equal(res.data.restored_seq, snap.seq)
     assert.match(res.data.message, /已经回到第 1 版/)
+    assert.match(res.data.message, /回退前的内容自动存成了第 2 份存档/)
+    assert.match(res.data.message, /刚才的试玩记录也随这一版收进了那份存档里/)
     assert.equal(fs.readFileSync(path.join(ws, 'game.txt'), 'utf8'), 'v1\n')
     assert.equal(fs.existsSync(path.join(ws, 'extra.txt')), false)
 
     const list = (await fetchJson(studio.url + 'api/snapshots')).data
     assert.equal(list.snapshots.length, 2) // 原始 + 回退前自动保存的那份
     const state = (await fetchJson(studio.url + 'api/state')).data
-    assert.equal(state.restore.seq, snap.seq) // 回到上一版 = 回到回退前自动保存的那份
-    assert.equal(state.restore.label, '存档 1')
+    assert.equal(state.restore, null) // 没有第二个版本摘要时不再拿随便一份快照兜底
+    assert.ok(state.last_restore_at > 0)
+    assert.equal(state.stale.build, false) // 没有 exe 不算「过期包」
 
     const bad = await fetchJson(studio.url + 'api/snapshots/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seq: 0 }) })
     assert.equal(bad.status, 400)
@@ -6465,4 +6470,440 @@ test('wish rules: AGENTS rules + scope card + studio wish pool copy are in place
     assert.doesNotMatch(text, /reference-study|rea-analyze|REA 参考拆解/, file + ' 不应出现 REA 入口')
   }
   assert.equal(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'runtime', 'manifest.json'), 'utf8')).rea_agents.preinstall, false)
+})
+
+// ===== 第 8 步：A 回退后 stale / 自动重建 / 试玩拦截 =====
+
+function writePreviewPng(ws, rel, mtimeMs) {
+  const abs = path.resolve(ws, ...rel.split('/'))
+  fs.mkdirSync(path.dirname(abs), { recursive: true })
+  fs.writeFileSync(abs, Buffer.from('fake-png-bytes'))
+  if (mtimeMs) { const d = new Date(mtimeMs); fs.utimesSync(abs, d, d) }
+  return abs
+}
+
+function writeStudioExe(ws) {
+  const exe = path.join(ws, 'UnityProject', 'Builds', 'Windows', 'GameHarness.exe')
+  fs.mkdirSync(path.dirname(exe), { recursive: true })
+  fs.writeFileSync(exe, 'fake-exe')
+  return exe
+}
+
+test('studio: restore marks build/tests/shots stale, records restores entry, blocks launch and reports rebuild reason', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  writeStudioExe(ws)
+  const oldPng = writePreviewPng(ws, '.game-harness/previews/old.png', Date.now() - 120000)
+  const snap = createSnapshot(ws, { reason: '测试回退', summary: '第一份' })
+  const passedAt = new Date(Date.now() - 60000).toISOString()
+  writeFakeJob(ws, { id: 'job-old-tests', preset: 'unity_editmode_tests', label: 'EditMode 测试', status: 'passed', started_at: passedAt, finished_at: passedAt, tests: { total: 14, passed: 14, failed: 0, result: 'Passed' } })
+  writeFakeJob(ws, { id: 'job-old-build', preset: 'unity_build_windows', label: 'Windows 打包', status: 'passed', started_at: passedAt, finished_at: passedAt })
+  const studio = await startStudio(ws, { open: false })
+  try {
+    let st = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(st.stale.build, false)
+    assert.equal(st.stale.tests, false)
+    assert.equal(st.stale.shots, false)
+    assert.ok(st.confidence.every(item => item.ok === true))
+    await new Promise(resolve => setTimeout(resolve, 25))
+    const res = await fetchJson(studio.url + 'api/snapshots/restore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seq: snap.seq }) })
+    assert.equal(res.status, 200)
+    assert.equal(res.data.ok, true)
+    assert.equal(res.data.rebuild_job_id, null)
+    assert.match(res.data.rebuild_reason, /工程目录不完整|没找到 Unity/)
+    assert.match(res.data.message, /已经回到第 1 版/)
+    assert.match(res.data.message, /不会丢/)
+    const saved = JSON.parse(fs.readFileSync(path.join(ws, '.game-harness', 'snapshots.json'), 'utf8'))
+    const entry = saved.restores[saved.restores.length - 1]
+    assert.equal(entry.seq, snap.seq)
+    assert.equal(entry.before_seq, 2)
+    assert.equal(typeof entry.at, 'string')
+    assert.ok(entry.at_ms > 0)
+    assert.equal(lastRestoreAt(ws), Math.max(...saved.restores.map(item => item.at_ms)))
+    st = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(st.last_restore_at, entry.at_ms)
+    assert.equal(st.stale.build, true)
+    assert.equal(st.stale.tests, true)
+    assert.equal(st.stale.shots, true)
+    assert.ok(st.confidence.every(item => item.ok === false))
+    const launch = await fetchJson(studio.url + 'api/launch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    assert.equal(launch.status, 409)
+    assert.equal(launch.data.ok, false)
+    assert.match(launch.data.message, /请先重新打包/)
+    assert.equal(launch.data.stale.build, true)
+    // 截图接口也不把回退前的旧图当这一版的图
+    const shot = await fetch(studio.url + 'api/shot?which=latest')
+    assert.equal(shot.status, 404)
+    assert.equal(fs.existsSync(oldPng), true, '旧截图文件不删，只是不再冒充这一版')
+  } finally {
+    await studio.close()
+  }
+})
+
+test('studio: fresh build, tests and screenshot after restore clear all stale flags', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  writeStudioExe(ws)
+  const snap = createSnapshot(ws, { reason: '测试', summary: '第一份' })
+  restoreSnapshot(ws, snap.seq)
+  assert.ok(lastRestoreAt(ws) > 0)
+  await new Promise(resolve => setTimeout(resolve, 25))
+  const now = new Date(Date.now() + 1000).toISOString()
+  writeFakeJob(ws, { id: 'job-new-tests', preset: 'unity_editmode_tests', label: 'EditMode 测试', status: 'passed', started_at: now, finished_at: now, tests: { total: 14, passed: 14, failed: 0, result: 'Passed' } })
+  writeFakeJob(ws, { id: 'job-new-build', preset: 'unity_build_windows', label: 'Windows 打包', status: 'passed', started_at: now, finished_at: now })
+  writePreviewPng(ws, '.game-harness/previews/new.png', Date.now() + 1000)
+  const st = buildStudioState(ws, null)
+  assert.equal(st.stale.build, false)
+  assert.equal(st.stale.tests, false)
+  assert.equal(st.stale.shots, false)
+  assert.ok(st.confidence.every(item => item.ok === true))
+  assert.equal(st.stage.index, 1)
+})
+
+test('studio: restore target never falls back to an arbitrary snapshot', () => {
+  assert.equal(computeRestoreTarget([], []), null)
+  assert.equal(computeRestoreTarget([{ seq: 1, snapshot_id: 1 }], [{ seq: 1 }, { seq: 2 }]), null)
+  assert.equal(computeRestoreTarget([{ seq: 1, snapshot_id: 9 }, { seq: 2, snapshot_id: 2 }], [{ seq: 1 }, { seq: 2 }]), null)
+  assert.equal(computeRestoreTarget([{ seq: 1, snapshot_id: 1 }, { seq: 2, snapshot_id: 2 }], [{ seq: 2 }]), null, '上一版对应快照不存在时返回 null，不拿第二份快照兜底')
+  const two = computeRestoreTarget([{ seq: 1, snapshot_id: 1 }, { seq: 2, snapshot_id: 2 }], [{ seq: 1 }, { seq: 2 }])
+  assert.deepEqual(two, { seq: 1, label: '第 1 版' })
+  const three = computeRestoreTarget([{ seq: 1, snapshot_id: 1 }, { seq: 2, snapshot_id: 2 }, { seq: 3, snapshot_id: 3 }], [{ seq: 1 }, { seq: 2 }, { seq: 3 }])
+  assert.deepEqual(three, { seq: 2, label: '第 2 版' })
+})
+
+test('studio: rebuild service turns passed build job into screenshot bound to current version, failed job into plain error', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  await addVersion(ws, { title: '第一版：能玩', summary: ['能玩'] })
+  writeStudioExe(ws)
+  const now = new Date().toISOString()
+  writeFakeJob(ws, { id: 'job-rebuildok-0001', preset: 'unity_build_windows', label: '重新打包', status: 'passed', started_at: now, finished_at: now })
+  const dir = path.join(ws, '.game-harness', 'studio')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'rebuild.json'), JSON.stringify({ job_id: 'job-rebuildok-0001', status: 'running', done: false, error: null, shot: null }))
+  let shots = 0
+  const rec = await serviceRebuild(ws, { deps: { captureShot: async (rel) => { shots += 1; writePreviewPng(ws, rel, Date.now()); return { ok: true, file: rel, detail: '截图已存到 ' + rel } } } })
+  assert.equal(shots, 1)
+  assert.equal(rec.status, 'passed')
+  assert.equal(rec.done, true)
+  assert.match(rec.shot, /\.game-harness\/previews\/survivor-rebuild-.+\.png/)
+  const idx = readPreviewIndex(ws)
+  assert.equal(idx.length, 1)
+  assert.equal(idx[0].file, rec.shot)
+  assert.equal(idx[0].version_seq, 1)
+  // 再次调用不会重复截图
+  await serviceRebuild(ws, { deps: { captureShot: async () => { shots += 1; return { ok: false } } } })
+  assert.equal(shots, 1)
+  // 失败任务给人话
+  writeFakeJob(ws, { id: 'job-rebuildbad-0002', preset: 'unity_build_windows', label: '重新打包', status: 'failed', started_at: now, finished_at: now })
+  fs.writeFileSync(path.join(dir, 'rebuild.json'), JSON.stringify({ job_id: 'job-rebuildbad-0002', status: 'running', done: false, error: null, shot: null }))
+  const bad = await serviceRebuild(ws)
+  assert.equal(bad.status, 'failed')
+  assert.equal(bad.done, true)
+  assert.equal(bad.error, '打包任务没成功')
+  const st = buildStudioState(ws, null)
+  assert.equal(st.stale.build, false)
+  assert.match(st.error.human, /重新打包没成功/)
+  assert.match(st.error.detail, /job-rebuildbad-0002/)
+  assert.match(st.rebuild.error, /打包任务没成功/)
+})
+
+test('studio: /api/shot hides screenshots older than restore and serves fresh ones', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  writeStudioExe(ws)
+  await addVersion(ws, { title: '第一版', summary: ['能玩'] })
+  const snap = createSnapshot(ws, { reason: '回退用', summary: '完整状态' })
+  writePreviewPng(ws, '.game-harness/previews/v1.png', Date.now() - 60000)
+  recordPreview(ws, { file: '.game-harness/previews/v1.png', version_seq: 1, snapshot_seq: snap.seq, created_at: '2026-12-20T00:00:00.000Z' })
+  const studio = await startStudio(ws, { open: false })
+  try {
+    let res = await fetch(studio.url + 'api/shot?which=latest')
+    assert.equal(res.status, 200)
+    let state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.version_number, 1)
+    await new Promise(resolve => setTimeout(resolve, 25))
+    const restore = await fetchJson(studio.url + 'api/snapshots/restore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seq: snap.seq }) })
+    assert.equal(restore.status, 200)
+    res = await fetch(studio.url + 'api/shot?which=latest')
+    assert.equal(res.status, 404)
+    writePreviewPng(ws, '.game-harness/previews/v1.png', Date.now() + 1000)
+    recordPreview(ws, { file: '.game-harness/previews/v1.png', version_seq: 1, snapshot_seq: snap.seq, created_at: new Date().toISOString() })
+    res = await fetch(studio.url + 'api/shot?which=latest')
+    assert.equal(res.status, 200)
+    state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.stale.shots, false)
+  } finally {
+    await studio.close()
+  }
+})
+
+// ===== 第 8 步：D 固定阶段规则 + 截图归属 =====
+
+test('studio: stage rules use fixed thresholds and never skip the playable baseline', () => {
+  const p = { gates: [] }
+  const all = { compileOk: true, testsOk: true, buildOk: true, contentCount: 27, enabledModules: 0, goodPlaytests: 0 }
+  assert.equal(computeStage(p, {}).index, 0)
+  assert.equal(computeStage(p, { ...all, testsOk: false, contentCount: 40 }).index, 0, '没跑通测试不能跳过第 1 阶段')
+  assert.equal(computeStage(p, { ...all, buildOk: false, goodPlaytests: 5 }).index, 0, '没打包不能跳过第 1 阶段')
+  assert.equal(computeStage(p, all).index, 1)
+  assert.equal(computeStage(p, { ...all, contentCount: 30 }).index, 2)
+  assert.equal(computeStage(p, { ...all, enabledModules: 1 }).index, 2)
+  assert.equal(computeStage(p, { ...all, goodPlaytests: 2, contentCount: 30 }).index, 2)
+  assert.equal(computeStage(p, { ...all, contentCount: 30, goodPlaytests: 3 }).index, 3)
+  const g4 = { gates: [{ id: 'G4', status: 'passed' }] }
+  assert.equal(computeStage(g4, all).index, 2)
+  const g2g3 = { gates: [{ id: 'G2', status: 'passed' }, { id: 'G3', status: 'passed' }] }
+  assert.equal(computeStage(g2g3, all).index, 1, 'G2/G3 快照不能顶替真实达标')
+  const g3 = { gates: [{ id: 'G3', status: 'passed' }] }
+  assert.equal(computeStage(g3, { ...all, contentCount: 30 }).index, 3)
+  const g5 = { gates: [{ id: 'G5', status: 'passed' }] }
+  assert.equal(computeStage(g5, all).index, 4)
+  const s2 = computeStage(p, all)
+  assert.deepEqual(s2.stages.length, 5)
+  assert.equal(s2.label, s2.stages[1])
+})
+
+test('studio: content 30 or one module reaches stage 2; 27 without modules stays at stage 1', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  scaffoldUnityProject(ws, { template: 'survivor' })
+  writeStudioExe(ws)
+  const now = new Date().toISOString()
+  writeFakeJob(ws, { id: 'job-stage-tests', preset: 'unity_editmode_tests', label: 'EditMode 测试', status: 'passed', started_at: now, finished_at: now, tests: { total: 14, passed: 14, failed: 0, result: 'Passed' } })
+  writeFakeJob(ws, { id: 'job-stage-build', preset: 'unity_build_windows', label: 'Windows 打包', status: 'passed', started_at: now, finished_at: now })
+  const contentFile = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Resources', 'survivor-content.json')
+  const original = fs.readFileSync(contentFile, 'utf8')
+  let st = buildStudioState(ws, null)
+  assert.equal(st.stage.index, 1)
+  assert.equal(st.facts.content_count, 27)
+
+  const data = JSON.parse(original)
+  for (const id of ['stage-a', 'stage-b', 'stage-c']) data.upgrades.push({ id, name: '测试强化-' + id, description: '所有武器伤害小幅提升', kind: 'damage_pct', value: 0.1, weaponId: '' })
+  fs.writeFileSync(contentFile, JSON.stringify(data, null, 2) + '\n')
+  st = buildStudioState(ws, null)
+  assert.equal(st.facts.content_count, 30)
+  assert.equal(st.stage.index, 2)
+
+  fs.writeFileSync(contentFile, original)
+  const added = await runModule(ws, 'add', { id: 'frost-nova' }, { skipUnity: true })
+  assert.equal(added.ok, true, added.text)
+  st = buildStudioState(ws, null)
+  assert.equal(st.facts.content_count, 29)
+  assert.equal(st.facts.enabled_modules, 1)
+  assert.equal(st.stage.index, 2)
+
+  fs.writeFileSync(contentFile, original)
+  fs.rmSync(path.join(ws, '.game-harness', 'modules.json'), { force: true })
+  st = buildStudioState(ws, null)
+  assert.equal(st.facts.content_count, 27)
+  assert.equal(st.facts.enabled_modules, 0)
+  assert.equal(st.stage.index, 1)
+})
+
+test('studio: three good playtests for current version reach stage 3; stale version playtests do not count', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  scaffoldUnityProject(ws, { template: 'survivor' })
+  writeStudioExe(ws)
+  await addVersion(ws, { title: '第一版', summary: ['能玩'] })
+  const now = new Date().toISOString()
+  writeFakeJob(ws, { id: 'job-p-tests', preset: 'unity_editmode_tests', label: 'EditMode 测试', status: 'passed', started_at: now, finished_at: now, tests: { total: 14, passed: 14, failed: 0, result: 'Passed' } })
+  writeFakeJob(ws, { id: 'job-p-build', preset: 'unity_build_windows', label: 'Windows 打包', status: 'passed', started_at: now, finished_at: now })
+  const contentFile = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Resources', 'survivor-content.json')
+  const data = JSON.parse(fs.readFileSync(contentFile, 'utf8'))
+  for (const id of ['stage-a', 'stage-b', 'stage-c']) data.upgrades.push({ id, name: '测试强化-' + id, description: '所有武器伤害小幅提升', kind: 'damage_pct', value: 0.1, weaponId: '' })
+  fs.writeFileSync(contentFile, JSON.stringify(data, null, 2) + '\n')
+  recordPlaytest(ws, { seq: 1, fun: 4, minutes: 5 })
+  recordPlaytest(ws, { seq: 1, fun: 5, minutes: 6 })
+  let st = buildStudioState(ws, null)
+  assert.equal(st.stage.index, 2)
+  recordPlaytest(ws, { seq: 1, fun: 2, minutes: 5 })
+  st = buildStudioState(ws, null)
+  assert.equal(st.stage.index, 2, 'fun < 3 的试玩不算')
+  recordPlaytest(ws, { seq: 1, fun: 3, minutes: 5 })
+  st = buildStudioState(ws, null)
+  assert.equal(st.stage.index, 3)
+})
+
+test('previews: index binds latest to current version and previous to the version before, regardless of file mtime', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  await addVersion(ws, { title: '第一版', summary: ['一'] })
+  await addVersion(ws, { title: '第二版', summary: ['二'] })
+  // 故意把旧版文件 mtime 设得比新版新：仍然必须按 index 的版本归属来选
+  writePreviewPng(ws, '.game-harness/previews/v2.png', Date.now() - 120000)
+  writePreviewPng(ws, '.game-harness/previews/v1.png', Date.now() - 30000)
+  writePreviewPng(ws, '.game-harness/previews/v1b.png', Date.now() - 20000)
+  writePreviewPng(ws, '.game-harness/previews/unindexed.png', Date.now())
+  recordPreview(ws, { file: '.game-harness/previews/v2.png', version_seq: 2, snapshot_seq: 2, created_at: '2026-12-20T03:00:00.000Z' })
+  recordPreview(ws, { file: '.game-harness/previews/v1.png', version_seq: 1, snapshot_seq: 1, created_at: '2026-12-20T01:00:00.000Z' })
+  recordPreview(ws, { file: '.game-harness/previews/v1b.png', version_seq: 1, snapshot_seq: 1, created_at: '2026-12-20T02:00:00.000Z' })
+  const pick = selectStudioShots(ws, 2)
+  assert.equal(pick.from_index, true)
+  assert.equal(pick.latest.rel, '.game-harness/previews/v2.png')
+  assert.equal(pick.latest.version_seq, 2)
+  assert.equal(pick.previous.rel, '.game-harness/previews/v1b.png', '上一版取小于当前版本的最大版本号里最新一张')
+  assert.equal(pick.previous.version_seq, 1)
+  const none = selectStudioShots(ws, 3)
+  assert.equal(none.latest, null, '当前版没有归属截图就返回 null，不拿别的版顶替')
+  assert.equal(none.previous.rel, '.game-harness/previews/v2.png')
+  assert.ok(pick.all.some(item => item.rel === '.game-harness/previews/unindexed.png'))
+  // 没有 index 的老项目退回 mtime
+  const plain = tempDir()
+  initDemo(plain)
+  writePreviewPng(plain, '.game-harness/previews/a.png', Date.now() - 10000)
+  writePreviewPng(plain, '.game-harness/previews/b.png', Date.now())
+  const fb = selectStudioShots(plain, 1)
+  assert.equal(fb.from_index, false)
+  assert.equal(fb.latest.rel, '.game-harness/previews/b.png')
+  assert.equal(fb.previous.rel, '.game-harness/previews/a.png')
+})
+
+test('previews: successful intent and module screenshots are recorded in previews/index.json with version/snapshot ownership', async () => {
+  const { ws } = makeSurvivorWorkspace()
+  const shots = []
+  const report = await runIntent(ws, 'tune_wave', { enemy: 'slime', at_second: 10, count: 2 }, {
+    deps: {
+      runPreset: async () => ({ ok: true, detail: '假跑通过' }),
+      captureShot: async (rel) => { shots.push(rel); writePreviewPng(ws, rel, Date.now()); return { ok: true, detail: '截图已存到 ' + rel, file: rel } },
+    },
+  })
+  assert.equal(report.ok, true, report.text)
+  let idx = readPreviewIndex(ws)
+  assert.equal(idx.length, 1)
+  assert.equal(idx[0].file, shots[0])
+  assert.equal(idx[0].version_seq, null)
+  assert.equal(idx[0].snapshot_seq, 1)
+
+  const moduleShots = []
+  const add = await runModule(ws, 'add', { id: 'frost-nova' }, {
+    deps: {
+      runPreset: async () => ({ ok: true, detail: '假跑通过' }),
+      captureShot: async (rel) => { moduleShots.push(rel); writePreviewPng(ws, rel, Date.now()); return { ok: true, detail: '截图已存到 ' + rel, file: rel } },
+    },
+  })
+  assert.equal(add.ok, true, add.text)
+  assert.equal(moduleShots.length, 1)
+  assert.match(add.text, /截图：截图已存到/)
+  idx = readPreviewIndex(ws)
+  const hit = idx.find(item => item.file === moduleShots[0])
+  assert.ok(hit, '模组截图要写进 index')
+  assert.equal(hit.version_seq, 1)
+  assert.equal(typeof hit.snapshot_seq, 'number')
+})
+
+// ===== 第 8 步：B 无头机器人全流程模拟 =====
+
+test('sim: latest.json reader/formatter, template assets and headless runner contract', async () => {
+  const sample = {
+    schema: 1, seed: 20261224, dt: 0.016667, content_id: 'survivor-slice', duration_seconds: 300,
+    time_seconds: 300, victory: true, defeat: false, timed_out: false, hp: 200, max_hp: 200,
+    kills: 536, level: 23, spawned: 543, damage_taken: 0, ticks: 18002,
+    weapons: ['bolt', 'lance'], upgrades: ['rapid', 'sharp'],
+  }
+  const ws = tempDir()
+  initDemo(ws)
+  assert.equal(readSimResult(ws), null)
+  const file = path.join(ws, '.game-harness', 'sim', 'latest.json')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify(sample))
+  const got = readSimResult(ws)
+  assert.equal(got.kills, 536)
+  const text = formatSimResult(got, ws)
+  assert.match(text, /机器人试跑：胜利/)
+  assert.match(text, /击杀 536 · 等级 23 · 血量 200\/200/)
+  assert.match(text, /随机种子 20261224/)
+  assert.match(text, /weapons|武器 2 把/)
+  fs.writeFileSync(file, '{bad')
+  assert.throws(() => readSimResult(ws), err => err.code === 'SIM_RESULT_CORRUPT')
+  fs.writeFileSync(file, JSON.stringify({ schema: 99 }))
+  assert.throws(() => readSimResult(ws), err => err.code === 'SIM_RESULT_INVALID')
+  fs.rmSync(file)
+
+  const tpl = path.join(REPO_ROOT, 'templates', 'survivor-slice', 'Assets', 'Game', 'Tests', 'EditMode', 'SurvivorBotSimTests.cs')
+  const ex = path.join(REPO_ROOT, 'examples', 'survivor-slice', 'UnityProject', 'Assets', 'Game', 'Tests', 'EditMode', 'SurvivorBotSimTests.cs')
+  assert.equal(fs.existsSync(tpl), true)
+  assert.equal(fs.readFileSync(tpl, 'utf8'), fs.readFileSync(ex, 'utf8'))
+  const cs = fs.readFileSync(tpl, 'utf8')
+  for (const needle of ['Category("SurvivorBotSim")', 'latest.json', '20261224', 'GH_SIM_SEED', 'ChooseUpgrade']) assert.ok(cs.includes(needle), '模拟测试缺少：' + needle)
+
+  let ran = 0
+  const simWs = makeSurvivorWorkspace().ws
+  const simFile = path.join(simWs, '.game-harness', 'sim', 'latest.json')
+  const res = await runSimulation(simWs, { deps: { run: async () => { ran += 1; fs.mkdirSync(path.dirname(simFile), { recursive: true }); fs.writeFileSync(simFile, JSON.stringify(sample)); return { ok: true, job_id: 'job-sim', sim: sample } } } })
+  assert.equal(ran, 1)
+  assert.equal(res.ok, true)
+  assert.match(res.text, /机器人试跑：胜利/)
+
+  const emptyWs = tempDir()
+  initDemo(emptyWs)
+  await assert.rejects(() => runSimulation(emptyWs), err => err.code === 'SIM_UNSUPPORTED_TEMPLATE')
+  const cli = spawnSync(process.execPath, [CLI_PATH, 'survivor-sim', '--workspace', emptyWs], { encoding: 'utf8' })
+  assert.equal(cli.status, 1)
+  assert.match(cli.stdout + cli.stderr, /只支持割草幸存者底板|survivor-content/)
+
+  assert.ok(tools.some(item => item.name === 'game_survivor_sim'), 'MCP 工具列表要有 game_survivor_sim')
+  assert.ok(tools.length >= 38)
+})
+
+// ===== 第 8 步：C 无 Node 下载校验安装（mock 单测） =====
+
+test('launcher: bootstrapNode downloads, verifies sha256, refuses tampered file, and only then calls msiexec', async () => {
+  const dir = tempDir()
+  const bytes = Buffer.from('fake-msi-bytes')
+  const goodSha = createHash('sha256').update(bytes).digest('hex')
+  const manifest = { node: { version: 'v22.0.0', download_url: 'https://example.test/node-v22.0.0-x64.msi', sha256: goodSha, size_bytes: bytes.length } }
+  const plan = nodeBootstrapPlan(manifest, { tempDir: dir })
+  assert.equal(plan.msiPath, path.join(dir, 'node-v22.0.0-x64.msi'))
+
+  // 1) 下载失败：不调用安装器
+  let spawnCalls = 0
+  let r = await bootstrapNode({ manifest, tempDir: dir, platform: 'win32', fetchImpl: async () => ({ ok: false, status: 503, arrayBuffer: async () => Buffer.alloc(0) }), spawnSyncImpl: () => { spawnCalls += 1; return { status: 0 } } })
+  assert.equal(r.ok, false)
+  assert.equal(r.stage, 'download_failed')
+  assert.equal(r.text.includes('下载失败'), true)
+  assert.equal(spawnCalls, 0)
+
+  // 2) 指纹不对：删掉文件，绝不运行安装包
+  r = await bootstrapNode({ manifest, tempDir: dir, platform: 'win32', fetchImpl: async () => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from('tampered-msi') }), spawnSyncImpl: () => { spawnCalls += 1; return { status: 0 } } })
+  assert.equal(r.ok, false)
+  assert.equal(r.stage, 'hash_failed')
+  assert.match(r.text, /文件指纹对不上，已停止安装（没有运行安装包）/)
+  assert.equal(spawnCalls, 0)
+  assert.equal(fs.existsSync(plan.msiPath), false)
+
+  // 3) 校验通过：调用 msiexec /i <msi> /qb /norestart
+  const calls = []
+  r = await bootstrapNode({ manifest, tempDir: dir, platform: 'win32', fetchImpl: async () => ({ ok: true, status: 200, arrayBuffer: async () => bytes }), spawnSyncImpl: (cmd, args, opts) => { calls.push({ cmd, args, opts }); return { status: 0 } } })
+  assert.equal(r.ok, true)
+  assert.equal(r.stage, 'installed')
+  assert.equal(r.ran_installer, true)
+  assert.equal(r.bytes, bytes.length)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].cmd, 'msiexec')
+  assert.deepEqual(calls[0].args, ['/i', plan.msiPath, '/qb', '/norestart'])
+  assert.equal(fs.existsSync(plan.msiPath), true)
+
+  // 4) 演练模式只校验不真装
+  calls.length = 0
+  r = await bootstrapNode({ manifest, tempDir: dir, platform: 'win32', dryRun: true, fetchImpl: async () => ({ ok: true, status: 200, arrayBuffer: async () => bytes }), spawnSyncImpl: (...a) => { calls.push(a); return { status: 0 } } })
+  assert.equal(r.ok, true)
+  assert.equal(r.stage, 'dry_run')
+  assert.equal(calls.length, 0)
+  assert.match(r.text, /演练模式没有真的运行：msiexec \/i/)
+
+  // 5) CLI bootstrap-node --mock-download --manifest --dry-run-install
+  const manifestFile = path.join(dir, 'manifest.json')
+  const fakeMsi = path.join(dir, 'fake-download.bin')
+  fs.writeFileSync(fakeMsi, bytes)
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest))
+  const cli = spawnSync(process.execPath, [path.join(REPO_ROOT, 'launcher', 'launcher-core.mjs'), 'bootstrap-node', '--mock-download', fakeMsi, '--manifest', manifestFile, '--temp-dir', dir, '--dry-run-install'], { encoding: 'utf8' })
+  assert.equal(cli.status, 0, cli.stderr)
+  assert.match(cli.stdout, /下载与指纹校验通过/)
+  const cmdText = fs.readFileSync(path.join(REPO_ROOT, 'launcher', 'GameHarnessLauncher.cmd'), 'utf8')
+  assert.ok(cmdText.includes('--simulate-no-node'))
+  assert.ok(cmdText.includes('bootstrap-node'))
+  assert.ok(cmdText.includes('Get-FileHash'))
+  assert.ok(cmdText.includes('msiexec'))
 })

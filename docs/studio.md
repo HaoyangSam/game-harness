@@ -1,76 +1,139 @@
-# Studio v1：本机网页控制台（给编程小白的一屏面板）
+# Studio：本机网页控制台（给编程小白的一屏面板）
 
 `game-harness studio --workspace <工作区>` 会在 `127.0.0.1` 上起一个本地 HTTP 服务并自动打开浏览器（`--no-open` 不开、`--port <n>` 指定端口）。零第三方依赖：Node 原生 `http` + `lib/studio-page.mjs` 里的一张静态页。
 
-## 一屏五块（对应 `GET /api/state`）
+## 一屏几块（对应 `GET /api/state`）
 
 | 屏幕位置 | 显示什么 | 数据来源（state 字段） |
 | --- | --- | --- |
 | 顶部 | 游戏名 + 「第 N 版」+ 五个阶段点（**刚起步 → 能玩了 → 有内容了 → 好玩了 → 可以分享了**，只显示人话，内部编号绝不出现在页面上）+ 上次试玩分数（与再上一次的差值） | `game` / `version_number` / `stage` / `last_playtest` / `playtest_delta` |
-| 中间 | 最新游戏画面大图，右上角按钮切换「看上一版 / 看最新画面」 | `shots.latest` / `shots.previous`（`GET /api/shot?which=latest\|previous`） |
+| 中间 | 最新游戏画面大图，右上角按钮切换「看上一版 / 看最新画面」；没有属于这一版的图时显示占位，不拿旧版图冒充 | `shots.latest` / `shots.previous`（`GET /api/shot?which=latest\|previous`） |
 | 右上 | 「这一轮改了什么」≤3 条 | `changes`（最新版本的 `summary`） |
-| 右侧按钮 | `▶ 试玩`（启动打包好的 `Builds/Windows/GameHarness.exe` 并自动计时）、`↩ 回到上一版`、`发给朋友`（占位，点了只有提示） | `launch` / `restore`；`POST /api/launch`、`POST /api/snapshots/restore` |
+| 右侧按钮 | `▶ 试玩`（启动打包好的 `Builds/Windows/GameHarness.exe` 并自动计时；这一版还没重新打包时按钮禁用，接口返回 409）、`↩ 回到上一版`、`发给朋友`（占位，点了只有提示） | `launch` / `restore` / `stale` / `rebuild`；`POST /api/launch`、`POST /api/snapshots/restore` |
+| 机器人试跑卡片 | 最近一次无头机器人试跑结果（胜利/失败、用时、击杀、等级、血量、武器与升级、种子、结果文件） | `sim.summary` / `sim.result`（`.game-harness/sim/latest.json`，见 `docs/sim.md`） |
 | 底部 | 一句话输入框 + 4 个快捷词「太难了 / 太简单了 / 加个新东西 / 挺好」，写进 `.game-harness/studio/inbox.jsonl` 交给下一轮 AI | `POST /api/inbox` |
 
 其它两块：
+
 - **试玩回来弹 4 问**：好玩吗（1–5）/ 哪里卡住了 / 哪里无聊或太难 / 最想改的一件事（+ 自动带上的分钟数，可改）。提交写 `playtests.json`，返回与上一条试玩记录的分数对比并在页面上提示。
-- **可信度**：只显示「已确认：能编译 ✓ · 测试 N/N ✓ · 能打包 ✓ · 截图已看 ✓」，没确认的显示 `… 还没确认`。
-- **出错**：一句人话 + `让 AI 修` 按钮 + 折叠的「给懂技术的人看」（任务号、状态、日志尾部）。
+- **可信度**：只显示「已确认：能编译 ✓ · 测试 N/N ✓ · 能打包 ✓ · 截图已看 ✓」，没确认的显示 `… 还没确认`。四项都用**回退后的严格口径**计算（见下）。
+- **出错**：一句人话 + `让 AI 修` 按钮 + 折叠的「给懂技术的人看」（任务号、状态、日志尾部）。自动重新打包失败时有专门人话「这一版重新打包没成功。可能是代码里有个小错——点“让 AI 修”就行。」
+- **回退后提示**：顶部有「这一版还没重新打包 / 还没跑测试 / 还没截图 / 正在重新打包…」标签，按钮区下方有重新打包进度或原因行；试玩按钮在重新打包或未打包时禁用。
+
+## 固定阶段规则（`computeStage`，不靠猜）
+
+阶段不是“有什么就算什么”，必须从第 1 阶段逐级满足，且事实全部来自真实记录：
+
+| 阶段 | 显示文案 | 规则 |
+| --- | --- | --- |
+| 0 | 刚起步 | 未满足下一阶段 |
+| 1 | 能玩了 | 有最近一次正式运行记录 `passed`（编译/测试/构建预设中最新一条），且存在 `GameHarness.exe`；同时 `unity_editmode_tests`/`unity_playmode_tests` 有 `passed` 且 `tests.total > 0 && failed === 0 && passed === total > 0`，`unity_build_windows` 有 `passed`，且这些记录的时间都晚于最近一次回退 |
+| 2 | 有内容了 | 在阶段 1 基础上：内容数量 ≥ **30**（武器+敌人+波次+升级总数），或启用模组 ≥ 1，或 G4 已通过 |
+| 3 | 好玩了 | 在阶段 2 基础上：当前版本 `seq` 且 `fun ≥ 3` 的试玩 ≥ **3** 条，或 G3 已通过 |
+| 4 | 可以分享了 | G5 已通过 |
+
+G2/G3 等快照不能顶替真实达标（例如没有编译/测试/打包记录时，G2/G3 通过仍停在 0）；不可跳过阶段 1 去凑内容或试玩。
+
+## 回退后过期（stale）、自动重新打包与试玩拦截
+
+- 每次回退（Studio 按钮、CLI `snapshot restore`、意图/模组失败自动回滚）都会进 `restoreSnapshot`，并在 `.game-harness/snapshots.json` 的 `restores` 里追加 `{ seq, at, at_ms, before_seq }`；`lastRestoreAt(ws)` 取最大 `at_ms`（旧数据退回解析 `at`）。
+- 快照排除目录新增 `sim`（`.game-harness/sim/` 不进快照）。
+- **stale 三项**：
+  - `stale.build`：exe 存在，但最近一次通过且晚于回退的 `unity_build_windows` 没有，或最新正式运行记录不是 `passed`；
+  - `stale.tests`：没有晚于回退、XML 全通过的 EditMode/PlayMode 记录；
+  - `stale.shots`：`.game-harness/previews` 与 `docs/screenshots` 里没有修改时间晚于回退的截图。
+- **自动重新打包**：`POST /api/snapshots/restore` 成功后立刻调 `startRebuildAfterRestore`：
+  - 工程目录不完整 → 写入 `.game-harness/studio/rebuild.json` `{ job_id: null, status: 'unavailable', done: true, reason: '工程目录不完整，暂时没法自动重新打包；让 AI 重新搭一次工程再打包。' }`；
+  - 找不到 Unity → `reason: '没找到 Unity 编辑器，暂时没法自动重新打包；装好 Unity 后让 AI 重新打包。'`；
+  - 找到 Unity → 启动 `unity_build_windows` 后台任务并写 `{ job_id, started_ms, status: 'running', done: false, error: null, shot: null }`。
+  - `GET /api/state` 先 `serviceRebuild(ws)` 刷新：任务 `queued/running` 继续轮询；`passed` → 记 `passed/done`，调用 `-gh-shot` 生成 `.game-harness/previews/survivor-rebuild-<时间戳>.png` 并写进截图归属索引（成功记 `shot`，失败记 `shot_detail` 不影响打包成功）；`failed` / `timed_out` → 记 `failed/done` 与「打包任务没成功 / 打包任务超时了」。
+  - 页面在 `stale.build` 或正在重新打包时每 2 秒自动刷新。
+- **试玩拦截**：`POST /api/launch` 先计算状态，若 `stale.build` 直接返回 409，文案为「这一版还没重新打包，打包好才能试玩。请先重新打包。」或正在打包时「这一版正在重新打包，打包好才能试玩。请先重新打包。」。
+- **回退响应**：仍返回 `restored_seq / before_seq / file_count`，新增 `rebuild_job_id` 与 `rebuild_reason`；`message` 固定为「已经回到第 N 版。回退前的内容自动存成了第 M 份存档，不会丢；刚才的试玩记录也随这一版收进了那份存档里。」
+- **回到上一版按钮**：仅当有 ≥2 个版本摘要且上一个版本记录的 `snapshot_id` 确实存在时出现（label `第 X 版`）；没有第二个版本就禁用（不再拿随便第二份快照兜底）。回退会把当前内容连同最新 `playtests.json` 先自动存成一份存档。
+
+## 截图归属（`.game-harness/previews/index.json`）
+
+- 每条 `{ file, version_seq, snapshot_seq, created_at }`，由 `lib/previews.mjs` 的 `recordPreview` 写入；意图动词、模组流水线、自动重新打包截图成功后都会记录（同文件去重后追加）。
+- `selectStudioShots(ws, 当前版本号)`：
+  - 有 index：只认文件确实存在的条目；`latest` 只取 `version_seq === 当前版本号` 的最新一条（没有就 `null`）；`previous` 取 `version_seq < 当前版本号` 中最大版本号那一组里最新的一条；`all` 并入未入索引的旧 png 按 mtime 降序（给 `stale.shots` 判定用）。
+  - 没有 index 的老项目退回按文件修改时间从新到旧取前两张，`shots.from_index=false`。
+- `GET /api/shot?which=latest|previous` 按 index 选出文件后，还要求该文件 `mtime_ms > lastRestoreAt`，否则 404「还没有这一张截图」；旧图文件保留但不冒充这一版。
+- 老项目 `.game-harness/previews/*.png` 与 `docs/screenshots/*.png` 仍会扫描，仅作为无索引时的兜底。
 
 ## HTTP API（全部绑定 127.0.0.1）
 
 | 方法 路径 | 说明 |
 | --- | --- |
 | `GET /` | 单页 HTML（`lib/studio-page.mjs`） |
-| `GET /api/state` | 页面需要的全部状态（见上） |
+| `GET /api/state` | 页面需要的全部状态（含 `stage / stale / rebuild / sim / last_restore_at / facts / shots.from_index`）；先刷新自动重建任务 |
 | `GET /api/snapshots` | `{ snapshots, versions }` 列表 |
-| `POST /api/snapshots/restore` `{ seq }` | 调 `restoreSnapshot`：回退前自动存一份当前状态，文件逐字节回到快照，响应 `restored_seq / before_seq / file_count` |
-| `POST /api/playtests` `{ fun, minutes, stuck, bored, wish, note, build_label }` | 调 `appendPlaytestRecord`，返回 `playtest` 与 `compare { fun_before, fun_after, delta }` |
-| `POST /api/launch` | 启动构建好的 exe（单实例；没有包时 409 + 一句人话），进程退出时记录结束时间与分钟数 |
+| `POST /api/snapshots/restore` `{ seq }` | 回退前自动存一份当前状态，文件逐字节回到快照，返回 `restored_seq / before_seq / file_count / rebuild_job_id / rebuild_reason / message` |
+| `POST /api/playtests` `{ fun, minutes, stuck, bored, wish, note, build_label }` | 追加试玩记录，返回 `playtest` 与 `compare { fun_before, fun_after, delta }` |
+| `POST /api/launch` | 启动构建好的 exe（单实例；没有包或 `stale.build` 时 409 + 一句人话），进程退出时记录结束时间与分钟数 |
 | `GET /api/doctor` | 4 项人话自检：Node 环境 / Unity 编辑器 / 游戏工程 / 能运行的包 |
 | `POST /api/inbox` `{ text, kind }` | 底部输入框与「让 AI 修」写进 `.game-harness/studio/inbox.jsonl` |
-| `GET /api/shot?which=latest\|previous` | 截图原图（`image/png`） |
+| `GET /api/shot?which=latest\|previous` | 截图原图（`image/png`）；按归属与回退时间过滤，不满足返回 404 |
 
 ## 状态怎么算（都在 `lib/studio.mjs`）
 
-- **阶段**：按事实/阶段点推导——能运行（正式运行任务最新一次通过且 exe 存在）→ 能玩了；内容文件存在 → 有内容了；G3 已通过或满 3 次「当前版本、≥3 分」试玩 → 好玩了；G5 已通过 → 可以分享了；否则刚起步。
-- **已确认**：只看正式预设 `unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows` 的记录（编辑器桥的临时动作不算），按开始时间取最新。最新一次失败/超时才显示「出错」卡片。
-- **截图**：`.game-harness/previews/*.png` + `docs/screenshots/*.png`，按修改时间从新到旧，第 1 张=最新、第 2 张=上一版。
-- **回到上一版**：有 ≥2 个版本时 = 上一个版本的 `snapshot_id`；否则退到倒数第 2 份快照；都不满足时按钮禁用。
+- **阶段**：见上「固定阶段规则」。
+- **已确认**：只看正式预设 `unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows` 的记录（编辑器桥的临时动作不算），按时间取最新；测试要求 `total > 0 / failed = 0 / passed = total`，四项都要求晚于最近一次回退。最新一次失败/超时才显示「出错」卡片（自动重新打包失败用专门文案）。
+- **截图**：见上「截图归属」。
+- **回到上一版**：见上「回退后过期」。
+- **机器人试跑**：读 `.game-harness/sim/latest.json` 用 `formatSimResult` 生成四行摘要；文件缺失或格式不认识时 `sim=null`，页面显示「还没跑过机器人试跑」。
 
-## 真实输出（`examples/survivor-slice`）
+## 真实检查（`examples/survivor-slice`，2026-12-24）
 
-```
+```text
 $ node bin/game-harness.mjs studio --workspace examples\survivor-slice --no-open
-studio 已启动：http://127.0.0.1:55783/
+studio 已启动：http://127.0.0.1:<端口>/
 
-GET /api/state（节选）
-{"stage":"有内容了","confidence":[["能编译",true],["测试 13/13",true],["能打包",true],["截图已看",true]],
- "shots":{"latest":"/api/shot?which=latest&v=1798040770017","previous":"/api/shot?which=previous&v=1798040762190","count":3}}
-GET /api/doctor → [["Node 环境",true],["Unity 编辑器",true],["游戏工程",true],["能运行的包",true]]
+GET /api/state（节选，真实返回）
+stage: 1「能玩了」
+facts: { exe_exists: true, content_ready: true, content_count: 27, enabled_modules: 0, tests: 14/14, compile_ok: true, build_ok: true, shot_count: 3, last_restore_at: 0 }
+stale: { build: false, tests: false, shots: false }
+shots: { count: 3, from_index: false }  // 该示例尚无 previews/index.json，退回 mtime
+restore: null                          // 只有 1 个版本，不再拿第二份快照兜底
+sim: 机器人试跑：胜利 · 用时 300.0 秒 ...（见 docs/sim.md）
 ```
 
-无头浏览器 1280×900 截图人工看过：标题区、阶段点（有内容了 高亮）、升级三选一大图、「这一轮改了什么」、三个按钮、已确认四项、快捷词与输入框排版正常。
+- 已用临时副本跑过：回退后 `stale.build/tests/shots` 全为 true、四项可信度全 false、`/api/launch` 返回 409、旧截图 `/api/shot` 返回 404；补齐回退后的新测试/打包/截图记录后三项 stale 清除、阶段回到「能玩了」。
+- 阶段阈值单测覆盖：内容 27 且 0 模组时停在阶段 1；内容加到 30 或装 1 个模组到阶段 2；当前版本 3 条 `fun ≥ 3` 试玩到阶段 3（`fun < 3` 与旧版本试玩不算）；G2/G3 快照不能顶替真实记录；G4/G5 规则按表生效。
+- 截图归属单测覆盖：即使旧版文件 mtime 更新，index 仍把 `latest` 绑定当前版本、`previous` 绑定上一版本；当前版本无归属截图时 `latest=null`；无 index 时退回 mtime；意图动词与模组的成功截图会写入 index 并带 `version_seq/snapshot_seq`。
+- 自动重新打包单测用 mock job 与注入截图：passed 任务生成 `survivor-rebuild-*.png` 并写 index，重复调用不重复截图；failed 任务写入 `打包任务没成功`，页面错误卡片出现「这一版重新打包没成功」；没有工程版本文件/没有 Unity 时返回对应 `rebuild_reason`（真实 Unity 自动重建整条链路因测试不启动 Unity，仅代码路径与 mock 服务验证，另见文末未验证）。
+- 页面文案测试用正则 `\b(job|gate|guided|free|bridge|evidence|p0)\b|阶段门|垂直切片`（忽略大小写）和 `\bG[0-5]\b` 断言页面 HTML 不出现内部术语。
 
 ## 验证
 
 ```powershell
-npm run check   # 含 lib/studio.mjs、lib/studio-page.mjs
-npm test        # 81/81 通过，其中 6 条 studio 测试：
-#   studio: page speaks plain language with no internal jargon and every block exists
-#   studio: state reflects versions, playtests, confidence, errors and screenshots
-#   studio: restore API puts every file back to the snapshot state
-#   studio: playtest API writes playtests.json and reports comparison with the previous one
-#   studio: launch times the game run and missing build gets a plain-language hint
-#   studio: CLI studio command serves the page on 127.0.0.1 and stops when killed
+npm run check   # 含 lib/studio.mjs、lib/studio-page.mjs、lib/previews.mjs、lib/sim.mjs
+npm test        # 以实际输出为准（本轮含新增回退 stale/阶段/截图归属/机器人/启动器单测）
 ```
 
-页面文案测试用正则 `\b(job|gate|guided|free|bridge|evidence|p0)\b|阶段门|垂直切片`（忽略大小写）和 `\bG[0-5]\b` 断言页面 HTML 不出现内部术语。
+新增/受影响的 Studio 单测名：
 
-## 边界（v1 没做的）
+- `studio: restore marks build/tests/shots stale, records restores entry, blocks launch and reports rebuild reason`
+- `studio: fresh build, tests and screenshot after restore clear all stale flags`
+- `studio: restore target never falls back to an arbitrary snapshot`
+- `studio: rebuild service turns passed build job into screenshot bound to current version, failed job into plain error`
+- `studio: /api/shot hides screenshots older than restore and serves fresh ones`
+- `studio: stage rules use fixed thresholds and never skip the playable baseline`
+- `studio: content 30 or one module reaches stage 2; 27 without modules stays at stage 1`
+- `studio: three good playtests for current version reach stage 3; stale version playtests do not count`
+- `previews: index binds latest to current version and previous to the version before, regardless of file mtime`
+- `previews: successful intent and module screenshots are recorded in previews/index.json with version/snapshot ownership`
+- 旧测试 `studio: restore API puts every file back to the snapshot state` 按新规则更新期望：不再要求 `restore` 指向随便第二份快照，改为断言回退记录、`last_restore_at`、`restore=null` 与陈旧状态。
 
+### 改了哪条旧测试及原因
+
+- `studio: restore API puts every file back to the snapshot state`：旧断言要求只有 1 个版本时「回到上一版」仍指回退前自动存的第二份快照（`state.restore.seq === snap.seq`、label `存档 1`）。第 8 步明确去掉该兜底（A8），改为 `restore=null` 并检查回退前自动存档、`restores` 记录、文案与 `stale`。
+
+## 边界（仍未做/未验证）
+
+- 自动重新打包在真实 Unity 工程上完整从回退到新截图入索引的端到端流程未在测试中运行（单测用注入的 job 与截图函数；真实 Unity 重建链路需要本机 Unity 且耗时长）。
 - `发给朋友` 只是占位按钮；底部输入与「让 AI 修」只写收件箱文件，studio 本身不含 AI，由下一轮代理读取。
 - 试玩固定启动 `UnityProject/Builds/Windows/GameHarness.exe`，不支持自定义路径/多平台；同一时间只跑一局。
-- 截图按修改时间排序，没有和版本记录绑定；「上一版」是次新的一张图。
 - 服务只监听 127.0.0.1、无登录；回退/试玩只应单人在本机使用。
-- 真人多轮试玩（≥3 人 × 10 分钟）仍未验证：`playtests.json` 为空，页面上的试玩分数要等真人点过才有。
+- 真人多轮试玩（≥3 人 × 10 分钟）仍未验证；机器人试跑只能说明规则层能打完，不代表真人体验。
+- 页面新卡片与回退提示只做了 DOM/接口/文案单测，没有重新做无头浏览器肉眼截图复核。
