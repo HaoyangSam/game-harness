@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.19 更新）
+# Game Harness 项目方案（V0.7.20 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,7 +23,13 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
-- **五版路线图**：接下来 V0.7.19–V0.7.23 的工具层路线、每版范围/验收/边界与推进顺序见 `docs/ROADMAP.md`（网格编辑闭环 → 预制体资产编辑 → 动画片段与预览采样 → Play Mode 运行态验证 → UI 画布与布局）。
+- **五版路线图**：V0.7.19–V0.7.23 的工具层路线、每版范围/验收/边界与推进顺序见 `docs/ROADMAP.md`（V0.7.19 网格编辑闭环、V0.7.20 预制体资产编辑均已完成，下一步 V0.7.21 动画片段与预览采样 → V0.7.22 Play Mode 运行态验证 → V0.7.23 UI 画布与布局）。
+- **V0.7.20 已验证部分（2026-12-23 · 预制体资产读写与批处理编辑）**：
+  - `game_unity_editor` 新增 `get_prefab` / `edit_prefab`（动作数 31）：`get_prefab` 按 `prefab_path`（`Assets/` 下 `.prefab`，拒绝 `..` 与 `.meta`）用 `PrefabUtility.LoadPrefabContents` 只读返回完整层级（`path/name/depth/active/components/local_position/local_euler/local_scale/prefab`，嵌套预制体实例根才填 `prefab`）、材质槽（`object_path/material_paths/material_count/mesh_submesh_count`）、对象数、contents 空间包围盒与 `saved: false`，`finally` 卸载且不保存；`edit_prefab` 传 `prefab_path` + 非空 `steps`（1–100 步），9 种 `op`：`add_object`（empty/cube/sphere/capsule/cylinder/plane/quad，可带父级/变换/材质/碰撞体）、`delete_object`（禁止删根）、`rename_object`、`set_transform`（局部变换/激活至少一项）、`set_parent`（空串回根，禁止挂到自身/后代）、`add_component` / `set_component` / `remove_component`（可带 `component_index` 与 `properties`，object 引用支持 `Assets/` 资产或预制体内对象完整路径 + `component_type`，禁止增删 Transform/RectTransform）、`assign_material`（单槽或整组 `material_paths`）；步骤在同一个临时 Prefab Contents 上顺序执行，任一步失败抛错并卸载、不保存，全部成功后只 `SaveAsPrefabAsset` 一次并保存刷新，返回 `applied_count / modified_paths / saved: true` 与修改后摘要；对象路径统一含根对象名。
+  - 自建探针 `examples/probes/prefab-edit` 用 CLI 初始化并套用 RollBall 模板，在 `Assets/PrefabLab/` 用真实动作生成 `Accent.mat` / `Dark.mat` / `Lab.unity` / `Gate`（Body + Trim）并 `create_prefab` 为 `Gate.prefab`：`get_prefab` 初始 `job-my05luu0-d2f3`（3 对象、2 材质槽对象、包围盒 1.2×2.55×0.5）；13 步批处理 `job-my05mb5q-9ed1` 依次 add Mount/Banner/Temp、delete Temp、rename Trim→Finial、改 Body 变换、把 Banner 重挂到 Mount 并改局部位置、新增并回写 Finial Rigidbody 字段（最终 mass 3.25/useGravity=false）、移除 SphereCollider、给两对象 assign_material，结果 5 对象/3 材质槽对象/包围盒 1.5×3×0.5；中途失败批处理 `job-my05mou3-0b36`（先 rename/delete 后第 3 步引用缺失路径）与删根 `job-my05mws3-f2ac` 均 exit=1 且 `Gate.prefab` 前后 SHA256 均为 `0F7EF4F9228C92DE6EE63E54AC34A94643456C39D6DE82F79BED3D1261280C5F` 未落盘，随后 `get_prefab` `job-my05n4bl-d88d` 读回未污染结构。
+  - 探针新增 `PrefabEditTests` 2 项（`GatePrefabStructureMatchesBatchEdits` 检查 5 Transform、改名/临时/失败残留不存在、Body/Finial/Mount/Banner 局部变换与组件/材质槽/Rigidbody 字段；`EditedPrefabInstantiatesWithExpectedComponents` 在空场景实例化并核对 Banner 世界位置 (0,3.1,0)），真实 EditMode `job-my05nvz2-c127` **9/9 通过**（RollBall 7 + PrefabEditTests 2），T1 done / G0 passed。
+  - 外部 RedRunner 副本更新桥 0.7.20，仅新增 `Assets/Validation/V0720Scene.unity`、`V0720Gate.prefab` 与 `docs/validation/v0720-prefab.png`：初始 `get_prefab` `job-my05ptly-3316`（3 对象）、13 步 `edit_prefab` `job-my05qdl7-1342`（5 对象/3 材质槽对象/包围盒 1.5×3×0.5）、失败批处理 `job-my05qrnq-20cc` 与删根 `job-my05r11p-d710` 均 exit=1 且文件 SHA256 保持 `3890FEB7C4D4B11AD9B41FD36ED82406FC0F212DE32289280174C4994C7DD320`、复读 `job-my05r9tv-4530` 未污染、透明预览 `job-my05s9ir-6bbe`（320×320 RGBA、10582 字节）均 exit=0，T10 done；未改业务源码/上游场景。
+  - 全量 **65/65** 单测通过（新增预制体两动作 payload 正负向、9 种 step 规范化、格式化、工具 schema/skill、桥关键实现与探针 T1/9 项/`Gate.prefab` 哈希守护）；`npm run check` 通过；12 份桥与 `package.json` 同步 `0.7.20`；未打 release 包。
 - **V0.7.19 已验证部分（2026-12-23 · 网格编辑闭环）**：
   - `game_unity_editor` 新增 `copy_mesh_to_asset` / `sync_mesh_references`（动作数 29）：不可读网格在 `get_mesh include_geometry` 或任何 `set_mesh*` 写动作中明确报 `MESH_NOT_READABLE`；`copy_mesh_to_asset` 从 `Assets/` 下模型（`.obj/.fbx/.glb/.gltf/.dae/.3ds/.dxf/.blend`）或 `.asset` 复制单个网格到可读 `.asset`（`mesh_name` / `mesh_index` / `overwrite`，默认拒绝覆盖；源模型不可读时临时置 `ModelImporter.isReadable=true` 重导入并在复制后恢复，不修改源模型）；`sync_mesh_references` 按 `scene_path`（可选 `object_path` / `mesh_path` / `save` 默认 true）重新加载网格并刷新 `MeshFilter / MeshCollider / SkinnedMeshRenderer` 引用，返回 `refreshed_paths`、分类计数、跳过数与保存结果。
   - 自建探针 `examples/probes/mesh-edit` 新增自建 `ProbeModel.obj`（默认不可读）、`ModelCopy.asset`、`ColliderScene.unity` 与 `MeshEditTests` 2 项：真实 Unity 验证 `copy_mesh_to_asset`（`job-my01ddpl-3587`，16 顶点/6 三角形，源不可读、导入器已恢复，`.obj.meta` 的 `isReadable: 0`）、覆盖拒绝（`job-my01dw09-907a`）、`set_mesh` 缩放/平移（`job-my01ejy6-ed5a` / `job-my01fbmj-5566`）、`sync_mesh_references` 刷新 1 MeshFilter + 1 MeshCollider（`job-my01fjsk-c555`）；EditMode `job-my01gr1w-3da9` **13/13 通过**（RollBall 7 + 网格编辑 6），T3 done / G0 passed（3 条证据）。
@@ -361,7 +367,16 @@
 - [x] 外部 RedRunner 副本更新 0.7.19，复验非可读模型复制、编辑、引用刷新与透明预览，T9 done（4 个核心 job 全 exit=0）
 - [x] 单元测试 64/64 通过（新增复制/同步动作 payload 正负向、格式化、schema、桥关键实现与探针 T3/13 项守护）；`npm run check` 通过；11 份桥同步 `0.7.19`；文档同步；未打 release 包
 - [x] 五版路线图写入 `docs/ROADMAP.md`（V0.7.19–V0.7.23），README/PLAN 建入口
-- [ ] 后续：按 `docs/ROADMAP.md` 推进 V0.7.20 预制体资产读写与批处理编辑；跨调用事务回滚、骨骼/BlendShape、Play Mode 控制等仍不在当前能力内
+- [x] 后续：已按 `docs/ROADMAP.md` 完成 V0.7.20（见下节）；跨调用事务回滚、骨骼/BlendShape、Play Mode 控制等仍不在当前能力内
+
+### V0.7.20 — 预制体资产读写与批处理编辑（已完成）
+
+- [x] `lib/unity.mjs` / `lib/tools.mjs`：新增 `get_prefab`（`prefab_path` 必填，拒绝其它顶层字段）与 `edit_prefab`（`prefab_path` + 1–100 步 `steps`，9 种 `op` 白名单字段与 `PREFAB_STEP_OPS` 导出；`normalizeComponentPropertySpec` 支持嵌套错误路径 `prefix`）；`steps` 顶层仅允许 `edit_prefab`；输出格式化预制体层级、局部变换、组件、嵌套预制体、材质槽、包围盒、编辑步数与 `modified_paths`；`MIN_BRIDGE_VERSION` 与 `package.json` 至 `0.7.20`
+- [x] `HarnessBridge.cs`：`BridgeVersion = "0.7.20"`；`BridgeRequest.steps` 与预制体响应字段、`BridgePrefabStep` / `BridgePrefabObjectInfo` / `BridgePrefabMaterialSlot`；`ResolveComponent` 复用 `ResolveComponentOnObject`，`ApplyComponentProperties` / `ApplyPropertyValue` / `ResolveObjectReferenceValue` 增加 `objectRoot` 支持预制体内对象引用；`GetPrefab` 用 `LoadPrefabContents`/`UnloadPrefabContents`（`finally`，不保存）；`EditPrefab` 在同一临时内容上顺序执行 `ApplyPrefabStep`（`AddPrefabObject`、删根/自挂/后代检查、组件字段写入、`ApplyRendererMaterialAssignment` 单槽/整组材质槽），失败直接抛出并卸载不保存，全部成功后只 `SaveAsPrefabAsset` + `SaveAssets`/`Refresh` 一次并填回摘要；12 份桥同步且哈希一致（SHA256 前缀 `55460F59327F`）
+- [x] 新建探针 `examples/probes/prefab-edit`（`init` + `scaffold rollball`）：`Assets/PrefabLab/` 自建 `Accent.mat` / `Dark.mat` / `Lab.unity` / `Gate.prefab`（初始 3 对象）与 `PrefabEditTests` 2 项；真实 Unity 跑通 `get_prefab`、13 步批处理编辑（5 对象/3 材质槽对象/包围盒 1.5×3×0.5）、失败批处理与删根均 exit=1 且 `Gate.prefab` 哈希不变未落盘、失败后复读未污染；EditMode **9/9 通过**（`job-my05nvz2-c127`），T1 done / G0 passed
+- [x] 外部 RedRunner 副本更新 0.7.20，复验 `V0720Gate.prefab` 读取、13 步批处理、失败不落盘复读与透明预览 `docs/validation/v0720-prefab.png`，T10 done（4 个核心 job 全 exit=0）
+- [x] 单元测试 65/65 通过（新增预制体两动作 payload 正负向、9 种 step 规范化、格式化、schema/skill、桥关键实现、探针 T1/9 项与 `Gate.prefab` 哈希守护）；`npm run check` 通过；12 份桥同步 `0.7.20`；文档同步；未打 release 包
+- [ ] 后续：按 `docs/ROADMAP.md` 推进 V0.7.21 动画片段与预览采样；`create_prefab_variant`、预制体 override 合并、预制体阶段 UI、数组/嵌套 struct 字段与跨调用事务回滚仍不在当前能力内
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

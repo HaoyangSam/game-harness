@@ -1,0 +1,68 @@
+{
+  "next_task": 2,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "验证预制体资产读写与批处理编辑（get_prefab / edit_prefab）",
+      "description": "在独立 prefab-edit 探针里用真实 Unity 验证预制体读取、批处理编辑增删改名变换父级组件字段材质槽、失败不落盘与 EditMode 断言。",
+      "acceptance": "EditMode 测试覆盖并通过预制体结构、组件字段、材质与失败不落盘断言（PrefabEditTests，XML 平台为 EditMode）",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-my05nvz2-c127 passed；EditMode 9/9 通过",
+          "at": "2026-12-23T13:15:41.312Z",
+          "verified": {
+            "text": "job-my05nvz2-c127 passed；EditMode 9/9 通过",
+            "job_ids": [
+              "job-my05nvz2-c127"
+            ],
+            "checks": [
+              {
+                "job_id": "job-my05nvz2-c127",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T13:15:22.145Z",
+                "finished_at": "2026-12-23T13:15:33.447Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\prefab-edit\\.game-harness\\jobs\\job-my05nvz2-c127.log",
+                "tests": {
+                  "total": 9,
+                  "passed": 9,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\prefab-edit\\.game-harness\\test-results\\editmode-job-my05nvz2-c127.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "9/9 通过"
+                },
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "EditMode 9/9"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T13:15:41.315Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T13:12:07.845Z",
+      "updated_at": "2026-12-23T13:15:41.315Z",
+      "work_updated_at": "2026-12-23T13:12:12.103Z"
+    }
+  ]
+}

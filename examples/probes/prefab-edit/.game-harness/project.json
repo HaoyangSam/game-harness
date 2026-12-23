@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "name": "Prefab Edit Probe",
+  "engine": "unity",
+  "mode": "free",
+  "mode_policy": "user_only",
+  "genre": "Unity 预制体资产读写与批处理编辑",
+  "core_loop": "用受控编辑器动作读取并批处理修改预制体资产内部对象、组件与材质槽",
+  "art_tier": "placeholder-only",
+  "target_slice_minutes": 5,
+  "unity_project": "UnityProject",
+  "editor_path": "",
+  "scope_limits": {
+    "max_mechanics": 3,
+    "max_p0_in_progress": 1,
+    "placeholder_art_until_gate": "G3"
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "环境就绪",
+      "status": "passed",
+      "evidence": [
+        {
+          "note": "job-my05nvz2-c127 passed；EditMode 9/9 通过",
+          "at": "2026-12-23T13:15:41.491Z",
+          "verified": {
+            "text": "job-my05nvz2-c127 passed；EditMode 9/9 通过",
+            "job_ids": [
+              "job-my05nvz2-c127"
+            ],
+            "checks": [
+              {
+                "job_id": "job-my05nvz2-c127",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T13:15:22.145Z",
+                "finished_at": "2026-12-23T13:15:33.447Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\prefab-edit\\.game-harness\\jobs\\job-my05nvz2-c127.log",
+                "tests": {
+                  "total": 9,
+                  "passed": 9,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\prefab-edit\\.game-harness\\test-results\\editmode-job-my05nvz2-c127.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "9/9 通过"
+                },
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "EditMode 9/9"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T13:15:41.490Z"
+          }
+        }
+      ],
+      "updated_at": "2026-12-23T13:15:41.491Z"
+    },
+    {
+      "id": "G1",
+      "name": "垂直切片定义",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T13:11:54.325Z"
+    },
+    {
+      "id": "G2",
+      "name": "核心循环可玩",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T13:11:54.325Z"
+    },
+    {
+      "id": "G3",
+      "name": "10 分钟切片",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T13:11:54.325Z"
+    },
+    {
+      "id": "G4",
+      "name": "内容管线",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T13:11:54.325Z"
+    },
+    {
+      "id": "G5",
+      "name": "发布候选",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T13:11:54.325Z"
+    }
+  ],
+  "created_at": "2026-12-23T13:11:54.325Z",
+  "updated_at": "2026-12-23T13:15:41.491Z"
+}

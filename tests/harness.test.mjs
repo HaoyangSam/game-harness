@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 import zlib from 'node:zlib'
+import { createHash } from 'node:crypto'
 
 const CLI_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'game-harness.mjs')
 
@@ -21,7 +22,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, MESH_TOPOLOGIES, MESH_ATTRIBUTE_NAMES, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, MESH_TOPOLOGIES, MESH_ATTRIBUTE_NAMES, PREFAB_STEP_OPS, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
@@ -2396,7 +2397,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.19/)
+  assert.match(skill.content, /版本低于 0\.7\.20/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2543,7 +2544,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.19/)
+  assert.match(skill.content, /版本低于 0\.7\.20/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2713,7 +2714,7 @@ test('buildRequestPayload validates mesh attribute and vertex replacement action
     for (const fragment of ['SetMeshAttributes(', 'SetMeshVertices(', 'ValidateSubmeshSpecs(', 'MaxMeshVertices', 'mesh.Clear(false)', 'mesh_normals', 'mesh_tangents', 'mesh_uvs', 'mesh_colors', 'dropped_attributes', 'RequireFinite(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /BridgeVersion = "0\.7\.19"/)
+    assert.match(bridge, /BridgeVersion = "0\.7\.20"/)
   }
 
   const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
@@ -2977,7 +2978,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.match(skill.content, /capture_preview/)
   assert.match(skill.content, /camera_position/)
   assert.match(skill.content, /transparent_background/)
-  assert.match(skill.content, /版本低于 0\.7\.19/)
+  assert.match(skill.content, /版本低于 0\.7\.20/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2987,7 +2988,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
     for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'ParsePreviewSettings(', 'ApplyExplicitPreviewCamera(', 'ApplySceneCameraOverrides(', 'ComputePreviewOrthoSize(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'preview_transparent', 'transparent_background', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /public const string BridgeVersion = "0\.7\.19"/)
+    assert.match(bridge, /public const string BridgeVersion = "0\.7\.20"/)
   }
 
   const wsCmd = tempDir()
@@ -3181,7 +3182,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
   assert.match(schema.asset_path.description, /copy_mesh_to_asset/)
   assert.match(schema.mesh_path.description, /sync_mesh_references/)
   assert.match(schema.save.description, /sync_mesh_references/)
-  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0\\.7\\.19']) {
+  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0\\.7\\.20']) {
     assert.ok(skill.content.includes(fragment.replace(/\\/g, '')) || new RegExp(fragment).test(skill.content), `skill missing ${fragment}`)
   }
 
@@ -3190,7 +3191,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
     for (const action of ['copy_mesh_to_asset', 'sync_mesh_references']) {
       assert.match(bridge, new RegExp(`case "${action}"`))
     }
-    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.19"']) {
+    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.20"']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
   }
@@ -3210,6 +3211,192 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
   assert.equal(t3.evidence[0].verified.checks[0].tests.platform, 'EditMode')
   assert.equal(t3.evidence[0].verified.checks[0].tests.passed, 13)
   assert.equal(t3.evidence[0].verified.checks[0].tests.total, 13)
+})
+
+test('prefab asset actions validate payloads, formatting, schema and bridge implementation', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const prefabPath = 'Assets/Game/PrefabLab/Gate.prefab'
+  const accentMat = 'Assets/Game/PrefabLab/Accent.mat'
+  const darkMat = 'Assets/Game/PrefabLab/Dark.mat'
+
+  assert.deepEqual(PREFAB_STEP_OPS, ['add_object', 'delete_object', 'rename_object', 'set_transform', 'set_parent', 'add_component', 'set_component', 'remove_component', 'assign_material'])
+
+  const read = buildRequestPayload('get_prefab', { prefab_path: 'Assets\\Game\\PrefabLab\\Gate.prefab' })
+  assert.deepEqual(read, { action: 'get_prefab', prefab_path: prefabPath })
+  assert.throws(() => buildRequestPayload('get_prefab', {}), err => err.code === 'INVALID_INPUT' && /prefab_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('get_prefab', { prefab_path: 'Assets/Game/PrefabLab/Gate.unity' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_prefab', { prefab_path: 'Assets/../Gate.prefab' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_prefab', { prefab_path: 'Assets/Game/PrefabLab/Gate.prefab.meta' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_prefab', { prefab_path: prefabPath, steps: [{ op: 'delete_object', object_path: 'Gate' }] }), err => err.code === 'INVALID_INPUT' && /steps 只能用于 edit_prefab/.test(err.message))
+  assert.throws(() => buildRequestPayload('get_prefab', { prefab_path: prefabPath, object_path: 'Gate' }), err => err.code === 'INVALID_INPUT' && /不接受顶层字段 object_path/.test(err.message))
+
+  const steps = [
+    { op: 'add_object', name: ' Mount ', primitive: 'CUBE', parent: ' Gate ', position: [0, 2.8, 0], rotation: [0, 45, 0], scale: [1, 2, 1], material_path: 'Assets\\Game\\PrefabLab\\Dark.mat', add_collider: true },
+    { op: 'delete_object', object_path: ' Gate/Temp ' },
+    { op: 'rename_object', object_path: 'Gate/Trim', new_name: ' Finial ' },
+    { op: 'set_transform', object_path: 'Gate/Body', position: [0, 1.2, 0], rotation: [0, 0, 0], scale: [1.5, 2, 0.5], active: false },
+    { op: 'set_parent', object_path: 'Gate/Banner', parent: '' },
+    { op: 'add_component', object_path: 'Gate/Finial', component_type: 'Rigidbody', properties: [{ name: 'm_Mass', type: 'float', value: 2.5 }, { name: 'm_UseGravity', type: 'bool', value: false }] },
+    { op: 'set_component', object_path: 'Gate/Finial', component_type: 'Rigidbody', component_index: 1, properties: [{ name: 'm_Mass', type: 'float', value: 3.25 }] },
+    { op: 'remove_component', object_path: 'Gate/Finial', component_type: 'SphereCollider', component_index: 0 },
+    { op: 'assign_material', object_path: 'Gate/Body', material_paths: ['Assets\\Game\\PrefabLab\\Accent.mat', 'Assets/Game/PrefabLab/Dark.mat'] },
+    { op: 'assign_material', object_path: 'Gate/Finial', material_path: 'Assets\\Game\\PrefabLab\\Dark.mat' },
+  ]
+  const edited = buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps })
+  assert.equal(edited.action, 'edit_prefab')
+  assert.equal(edited.prefab_path, prefabPath)
+  assert.equal(edited.steps.length, 10)
+  assert.deepEqual(edited.steps[0], { op: 'add_object', name: 'Mount', primitive: 'cube', parent: 'Gate', position: [0, 2.8, 0], rotation: [0, 45, 0], scale: [1, 2, 1], material_path: darkMat, add_collider: true })
+  assert.deepEqual(edited.steps[1], { op: 'delete_object', object_path: 'Gate/Temp' })
+  assert.deepEqual(edited.steps[2], { op: 'rename_object', object_path: 'Gate/Trim', new_name: 'Finial' })
+  assert.deepEqual(edited.steps[3], { op: 'set_transform', object_path: 'Gate/Body', position: [0, 1.2, 0], rotation: [0, 0, 0], scale: [1.5, 2, 0.5], active: false, set_active: true })
+  assert.deepEqual(edited.steps[4], { op: 'set_parent', object_path: 'Gate/Banner', parent: '' })
+  assert.deepEqual(edited.steps[5], { op: 'add_component', object_path: 'Gate/Finial', component_type: 'Rigidbody', properties: [{ name: 'm_Mass', type: 'float', float_value: 2.5 }, { name: 'm_UseGravity', type: 'bool', bool_value: false }] })
+  assert.deepEqual(edited.steps[6], { op: 'set_component', object_path: 'Gate/Finial', component_type: 'Rigidbody', properties: [{ name: 'm_Mass', type: 'float', float_value: 3.25 }], component_index: 1, has_component_index: true })
+  assert.deepEqual(edited.steps[7], { op: 'remove_component', object_path: 'Gate/Finial', component_type: 'SphereCollider', component_index: 0, has_component_index: true })
+  assert.deepEqual(edited.steps[8], { op: 'assign_material', object_path: 'Gate/Body', material_paths: [accentMat, darkMat] })
+  assert.deepEqual(edited.steps[9], { op: 'assign_material', object_path: 'Gate/Finial', material_path: darkMat })
+
+  const minimalAdd = buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_object', name: 'Empty' }, { op: 'add_component', object_path: 'Gate/Empty', component_type: 'Rigidbody' }] })
+  assert.deepEqual(minimalAdd.steps[0], { op: 'add_object', name: 'Empty' })
+  assert.deepEqual(minimalAdd.steps[1], { op: 'add_component', object_path: 'Gate/Empty', component_type: 'Rigidbody' })
+
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath }), err => err.code === 'INVALID_INPUT' && /非空 steps/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: 'x' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: Array.from({ length: 101 }, (_, i) => ({ op: 'delete_object', object_path: `Gate/T${i}` })) }), err => err.code === 'INVALID_INPUT' && /最多 100 步/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [null] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ object_path: 'Gate' }] }), err => err.code === 'INVALID_INPUT' && /op 必填/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'explode', object_path: 'Gate' }] }), err => err.code === 'INVALID_INPUT' && /不支持/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'delete_object', object_path: 'Gate', new_name: 'X' }] }), err => err.code === 'INVALID_INPUT' && /不是 delete_object 支持的字段/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_object' }] }), err => err.code === 'INVALID_INPUT' && /name/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_object', name: 'A/B' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_object', name: 'A', primitive: 'torus' }] }), err => err.code === 'INVALID_INPUT' && /primitive/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_object', name: 'A', parent: 5 }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_object', name: 'A', position: [0, 0] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_object', name: 'A', material_path: 'Assets/A.png' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_object', name: 'A', add_collider: 'yes' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'delete_object' }] }), err => err.code === 'INVALID_INPUT' && /object_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'rename_object', object_path: 'Gate/A', new_name: 'B/C' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'set_transform', object_path: 'Gate/A' }] }), err => err.code === 'INVALID_INPUT' && /至少需要/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'set_transform', object_path: 'Gate/A', active: 'false' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'set_parent', object_path: 'Gate/A' }] }), err => err.code === 'INVALID_INPUT' && /parent/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'set_parent', object_path: 'Gate/A', parent: 4 }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_component', object_path: 'Gate/A' }] }), err => err.code === 'INVALID_INPUT' && /component_type/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_component', object_path: 'Gate/A', component_type: 'A/B' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_component', object_path: 'Gate/A', component_type: 'Rigidbody', properties: [] }] }), err => err.code === 'INVALID_INPUT' && /properties/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'add_component', object_path: 'Gate/A', component_type: 'Rigidbody', properties: [{ name: 'x', type: 'quaternion', value: 1 }] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'set_component', object_path: 'Gate/A', component_type: 'Rigidbody' }] }), err => err.code === 'INVALID_INPUT' && /set_component/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'remove_component', object_path: 'Gate/A', component_type: 'Rigidbody', component_index: -1 }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'assign_material', object_path: 'Gate/A' }] }), err => err.code === 'INVALID_INPUT' && /material_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'assign_material', object_path: 'Gate/A', material_path: accentMat, material_paths: [accentMat] }] }), err => err.code === 'INVALID_INPUT' && /不能同时传/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'assign_material', object_path: 'Gate/A', material_paths: [] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'assign_material', object_path: 'Gate/A', material_paths: Array.from({ length: 17 }, () => accentMat) }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'assign_material', object_path: 'Gate/A', material_path: 'Assets/A.txt' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'delete_object', object_path: 'Gate/A' }], object_path: 'Gate' }), err => err.code === 'INVALID_INPUT' && /不接受顶层字段 object_path/.test(err.message))
+  assert.throws(() => buildRequestPayload('edit_prefab', { prefab_path: prefabPath, steps: [{ op: 'delete_object', object_path: 'Gate/A' }], material_path: accentMat }), err => err.code === 'INVALID_INPUT' && /不接受顶层字段 material_path/.test(err.message))
+
+  const hierarchy = [
+    { path: 'Gate', name: 'Gate', depth: 0, active: true, components: ['Transform'], local_position: [0, 0, 0], local_euler: [0, 0, 0], local_scale: [1, 1, 1] },
+    { path: 'Gate/Body', name: 'Body', depth: 1, active: true, components: ['Transform', 'MeshFilter', 'BoxCollider', 'MeshRenderer'], local_position: [0, 1.2, 0], local_euler: [0, 0, 0], local_scale: [1.5, 2, 0.5] },
+    { path: 'Gate/Module', name: 'Module', depth: 1, active: false, components: ['Transform'], local_position: [0, 2.8, 0], local_euler: [0, 0, 0], local_scale: [1, 1, 1], prefab: 'Assets/Game/PrefabLab/Module.prefab' },
+  ]
+  const slots = [{ object_path: 'Gate/Body', material_paths: [accentMat], material_count: 1, mesh_submesh_count: 1 }]
+  const readFormatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-prefab-read', exit_code: 0 },
+    response: {
+      action: 'get_prefab',
+      message: '已读取预制体（3 个对象，1 个材质槽对象，只读未保存）。',
+      prefab_path: prefabPath,
+      prefab_object_count: 3,
+      prefab_hierarchy: hierarchy,
+      prefab_material_slots: slots,
+      prefab_bounds_center: [0, 1.7, 0],
+      prefab_bounds_size: [1.5, 3, 0.5],
+      saved: false,
+    },
+  })
+  assert.match(readFormatted, /编辑器动作完成：get_prefab · job job-test-prefab-read \(exit=0\)/)
+  assert.match(readFormatted, /预制体：Assets\/Game\/PrefabLab\/Gate\.prefab/)
+  assert.match(readFormatted, /对象数量：3/)
+  assert.match(readFormatted, /- Gate \[Transform\] · pos=0,0,0 rot=0,0,0 scale=1,1,1/)
+  assert.match(readFormatted, /  - Gate\/Body \[Transform, MeshFilter, BoxCollider, MeshRenderer\] · pos=0,1\.2,0 rot=0,0,0 scale=1\.5,2,0\.5/)
+  assert.match(readFormatted, /  - Gate\/Module \(inactive\) \[Transform\] \(嵌套预制体: Assets\/Game\/PrefabLab\/Module\.prefab\) · pos=0,2\.8,0/)
+  assert.match(readFormatted, /材质槽对象数量：1/)
+  assert.match(readFormatted, /- Gate\/Body · 1 槽 · 网格子网格 1 · \[0\] Assets\/Game\/PrefabLab\/Accent\.mat/)
+  assert.match(readFormatted, /包围盒中心：0, 1\.7, 0/)
+  assert.match(readFormatted, /包围盒尺寸：1\.5 × 3 × 0\.5/)
+  assert.doesNotMatch(readFormatted, /编辑步骤/)
+
+  const editFormatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-prefab-edit', exit_code: 0 },
+    response: {
+      action: 'edit_prefab',
+      message: '已批处理编辑预制体（2 步）并保存。',
+      prefab_path: prefabPath,
+      prefab_object_count: 3,
+      prefab_hierarchy: hierarchy,
+      prefab_material_slots: slots,
+      prefab_bounds_center: [0, 1.7, 0],
+      prefab_bounds_size: [1.5, 3, 0.5],
+      applied_count: 2,
+      modified_paths: ['Gate/Body', 'Gate/Mount'],
+      saved: true,
+    },
+  })
+  assert.match(editFormatted, /编辑器动作完成：edit_prefab · job job-test-prefab-edit \(exit=0\)/)
+  assert.match(editFormatted, /编辑步骤：已执行 2 步 · 已保存预制体/)
+  assert.match(editFormatted, /- Gate\/Body\n- Gate\/Mount/)
+
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  const schema = editorTool.parameters.properties
+  for (const action of ['get_prefab', 'edit_prefab']) assert.ok(schema.action.enum.includes(action), action)
+  assert.match(editorTool.description, /get_prefab/)
+  assert.match(editorTool.description, /edit_prefab/)
+  assert.match(editorTool.description, /最多 100 步/)
+  assert.match(schema.prefab_path.description, /get_prefab \/ edit_prefab/)
+  assert.equal(schema.steps.type, 'array')
+  assert.equal(schema.steps.minItems, 1)
+  assert.equal(schema.steps.maxItems, 100)
+  assert.deepEqual(schema.steps.items.required, ['op'])
+  assert.deepEqual(schema.steps.items.properties.op.enum, PREFAB_STEP_OPS)
+  assert.equal(schema.steps.items.additionalProperties, false)
+  assert.deepEqual(schema.steps.items.properties.primitive.enum, ['empty', 'cube', 'sphere', 'capsule', 'cylinder', 'plane', 'quad'])
+  assert.equal(schema.steps.items.properties.properties.items.properties.type.enum.includes('object'), true)
+  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 0.7.20']) {
+    assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
+  }
+  assert.match(skill.content, /不落盘|不保存/)
+
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    for (const action of ['get_prefab', 'edit_prefab']) assert.match(bridge, new RegExp(`case "${action}"`))
+    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "0.7.20"']) {
+      assert.ok(bridge.includes(fragment), `${template} bridge is missing ${fragment}`)
+    }
+  }
+
+  const probeRoot = path.join(root, 'examples', 'probes', 'prefab-edit')
+  const probeTest = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'PrefabLab', 'Tests', 'Editor', 'PrefabEditTests.cs'), 'utf8')
+  for (const fragment of ['GatePrefabStructureMatchesBatchEdits', 'EditedPrefabInstantiatesWithExpectedComponents', 'AssertEditedHierarchy', 'BodyMutated', 'SphereCollider should be removed by remove_component', 'Rigidbody should be added by add_component', 'set_component should overwrite the mass', 'Banner should have been reparented under Mount', 'Banner world position should reflect Mount(2.8) + Banner(0.3)']) {
+    assert.ok(probeTest.includes(fragment), `prefab-edit probe test is missing ${fragment}`)
+  }
+  const gatePrefabPath = path.join(probeRoot, 'UnityProject', 'Assets', 'PrefabLab', 'Gate.prefab')
+  assert.ok(fs.existsSync(gatePrefabPath), 'Gate.prefab missing')
+  assert.equal(createHash('sha256').update(fs.readFileSync(gatePrefabPath)).digest('hex').toUpperCase(), '0F7EF4F9228C92DE6EE63E54AC34A94643456C39D6DE82F79BED3D1261280C5F')
+  for (const file of ['Accent.mat', 'Dark.mat', 'Lab.unity']) assert.ok(fs.existsSync(path.join(probeRoot, 'UnityProject', 'Assets', 'PrefabLab', file)), `${file} missing`)
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  assert.equal(probeTasks.tasks[0].id, 'T1')
+  assert.equal(probeTasks.tasks[0].status, 'done')
+  const latestEvidence = probeTasks.tasks[0].evidence.at(-1)
+  assert.equal(latestEvidence.verified.checks[0].tests.platform, 'EditMode')
+  assert.equal(latestEvidence.verified.checks[0].tests.passed, 9)
+  assert.equal(latestEvidence.verified.checks[0].tests.total, 9)
+  const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')
 })
 
 test('renderer material slots validate payloads, formatting, schema and bridge implementation', () => {
@@ -3257,7 +3444,7 @@ test('renderer material slots validate payloads, formatting, schema and bridge i
 
   const root = path.resolve(path.dirname(CLI_PATH), '..')
   const bridge = fs.readFileSync(path.join(root, 'templates', 'rollball-3d', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
-  for (const fragment of ['case "get_renderer_materials"', 'GetRendererMaterials(', 'request.material_paths.Length != mesh.subMeshCount', 'renderer.sharedMaterials = materials;', 'assign_material accepts either material_path or material_paths, not both', 'NormalizeMaterialPath(']) {
+  for (const fragment of ['case "get_renderer_materials"', 'GetRendererMaterials(', 'ApplyRendererMaterialAssignment(', 'materialPaths.Length != mesh.subMeshCount', 'must equal mesh submesh count', 'renderer.sharedMaterials = materials;', 'assign_material accepts either material_path or material_paths, not both', 'NormalizeMaterialPath(']) {
     assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
   }
 })

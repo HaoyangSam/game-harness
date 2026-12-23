@@ -85,6 +85,7 @@ namespace GameHarness.Bridge
         public string mesh_name;
         public int mesh_index;
         public bool overwrite;
+        public BridgePrefabStep[] steps;
     }
 
     [Serializable]
@@ -139,6 +140,52 @@ namespace GameHarness.Bridge
         public int triangle_count;
         public float[] bounds_center;
         public float[] bounds_size;
+    }
+
+    [Serializable]
+    public class BridgePrefabStep
+    {
+        public string op;
+        public string object_path;
+        public string parent;
+        public string name;
+        public string new_name;
+        public string primitive;
+        public float[] position;
+        public float[] rotation;
+        public float[] scale;
+        public bool active;
+        public bool set_active;
+        public bool add_collider;
+        public string material_path;
+        public string[] material_paths;
+        public string component_type;
+        public int component_index;
+        public bool has_component_index;
+        public BridgePropertySpec[] properties;
+    }
+
+    [Serializable]
+    public class BridgePrefabObjectInfo
+    {
+        public string path;
+        public string name;
+        public int depth;
+        public bool active;
+        public string[] components;
+        public float[] local_position;
+        public float[] local_euler;
+        public float[] local_scale;
+        public string prefab;
+    }
+
+    [Serializable]
+    public class BridgePrefabMaterialSlot
+    {
+        public string object_path;
+        public string[] material_paths;
+        public int material_count;
+        public int mesh_submesh_count;
     }
 
     [Serializable]
@@ -241,6 +288,14 @@ namespace GameHarness.Bridge
         public int skinned_mesh_renderer_count;
         public int unresolved_count;
         public bool saved;
+        public string prefab_path;
+        public BridgePrefabObjectInfo[] prefab_hierarchy;
+        public BridgePrefabMaterialSlot[] prefab_material_slots;
+        public int prefab_object_count;
+        public float[] prefab_bounds_center;
+        public float[] prefab_bounds_size;
+        public int applied_count;
+        public string[] modified_paths;
 
         public BridgeResponse()
         {
@@ -283,6 +338,12 @@ namespace GameHarness.Bridge
             source_path = "";
             mesh_name = "";
             refreshed_paths = new string[0];
+            prefab_path = "";
+            prefab_hierarchy = new BridgePrefabObjectInfo[0];
+            prefab_material_slots = new BridgePrefabMaterialSlot[0];
+            prefab_bounds_center = new float[0];
+            prefab_bounds_size = new float[0];
+            modified_paths = new string[0];
         }
     }
 
@@ -292,7 +353,7 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.19";
+        public const string BridgeVersion = "0.7.20";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
@@ -401,6 +462,8 @@ namespace GameHarness.Bridge
                 case "set_mesh_topology": SetMeshTopology(request, response); break;
                 case "copy_mesh_to_asset": CopyMeshToAsset(request, response); break;
                 case "sync_mesh_references": SyncMeshReferences(request, response); break;
+                case "get_prefab": GetPrefab(request, response); break;
+                case "edit_prefab": EditPrefab(request, response); break;
                 case "capture_preview": CapturePreview(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
@@ -904,7 +967,12 @@ namespace GameHarness.Bridge
             if (string.IsNullOrEmpty(request.object_path)) throw new Exception("object_path is required");
             go = FindByPath(scene, request.object_path);
             if (go == null) throw new Exception("object not found: " + request.object_path);
-            string wanted = (request.component_type ?? "").Trim();
+            return ResolveComponentOnObject(go, request.object_path, request.component_type, request.has_component_index, request.component_index, out index, out count);
+        }
+
+        private static Component ResolveComponentOnObject(GameObject go, string objectLabel, string rawType, bool hasComponentIndex, int componentIndex, out int index, out int count)
+        {
+            string wanted = (rawType ?? "").Trim();
             if (string.IsNullOrEmpty(wanted)) throw new Exception("component_type is required");
             var matches = new List<Component>();
             foreach (Component candidate in go.GetComponents<Component>())
@@ -922,7 +990,7 @@ namespace GameHarness.Bridge
                     if (candidate == null) continue;
                     available.Add(candidate.GetType().Name);
                 }
-                throw new Exception("component not found: " + wanted + " on " + request.object_path + " (available: " + string.Join(", ", available.ToArray()) + ")");
+                throw new Exception("component not found: " + wanted + " on " + objectLabel + " (available: " + string.Join(", ", available.ToArray()) + ")");
             }
             count = matches.Count;
             if (count == 1)
@@ -930,9 +998,9 @@ namespace GameHarness.Bridge
                 index = 0;
                 return matches[0];
             }
-            if (!request.has_component_index)
-                throw new Exception("multiple " + matches[0].GetType().Name + " components found on " + request.object_path + " (" + count + "); pass component_index (0-based)");
-            index = request.component_index;
+            if (!hasComponentIndex)
+                throw new Exception("multiple " + matches[0].GetType().Name + " components found on " + objectLabel + " (" + count + "); pass component_index (0-based)");
+            index = componentIndex;
             if (index < 0 || index >= count)
                 throw new Exception("component_index out of range: " + index + " (count " + count + ")");
             return matches[index];
@@ -1014,7 +1082,7 @@ namespace GameHarness.Bridge
             return resolved;
         }
 
-        private static void ApplyComponentProperties(Component component, BridgePropertySpec[] specs, Scene scene)
+        private static void ApplyComponentProperties(Component component, BridgePropertySpec[] specs, Scene scene, GameObject objectRoot = null)
         {
             SerializedObject serialized = new SerializedObject(component);
             serialized.Update();
@@ -1029,14 +1097,14 @@ namespace GameHarness.Bridge
                     throw new Exception("properties[" + i + "] not found: " + name + " on " + component.GetType().Name + " (use get_component to inspect field names)");
                 if (IsHiddenComponentProperty(property.propertyPath))
                     throw new Exception("properties[" + i + "] is read-only: " + property.propertyPath);
-                ApplyPropertyValue(property, spec, scene, i);
+                ApplyPropertyValue(property, spec, scene, i, objectRoot);
             }
             if (!serialized.ApplyModifiedPropertiesWithoutUndo())
                 throw new Exception("failed to apply component properties");
             EditorUtility.SetDirty(component);
         }
 
-        private static void ApplyPropertyValue(SerializedProperty property, BridgePropertySpec spec, Scene scene, int index)
+        private static void ApplyPropertyValue(SerializedProperty property, BridgePropertySpec spec, Scene scene, int index, GameObject objectRoot = null)
         {
             string type = (spec.type ?? "").Trim().ToLowerInvariant();
             switch (type)
@@ -1100,7 +1168,7 @@ namespace GameHarness.Bridge
                     break;
                 case "object":
                     RequirePropertyType(property, SerializedPropertyType.ObjectReference, index, "object");
-                    UnityEngine.Object target = ResolveObjectReferenceValue(spec, scene, index);
+                    UnityEngine.Object target = ResolveObjectReferenceValue(spec, scene, index, objectRoot);
                     property.objectReferenceValue = target;
                     if (property.objectReferenceValue != target)
                         throw new Exception("properties[" + index + "] object reference was rejected for " + property.propertyPath + " (check the expected type; use component_type for component references)");
@@ -1122,7 +1190,7 @@ namespace GameHarness.Bridge
                 throw new Exception("properties[" + index + "].vector_value needs at least " + minimum + " numbers");
         }
 
-        private static UnityEngine.Object ResolveObjectReferenceValue(BridgePropertySpec spec, Scene scene, int index)
+        private static UnityEngine.Object ResolveObjectReferenceValue(BridgePropertySpec spec, Scene scene, int index, GameObject objectRoot = null)
         {
             string raw = (spec.string_value ?? "").Trim();
             if (string.IsNullOrEmpty(raw)) return null;
@@ -1133,9 +1201,19 @@ namespace GameHarness.Bridge
                 if (asset == null) throw new Exception("properties[" + index + "] asset not found: " + raw);
                 return asset;
             }
-            GameObject targetObject = FindByPath(scene, NormalizeObjectPath(raw));
-            if (targetObject == null)
-                throw new Exception("properties[" + index + "] scene object not found: " + raw + " (use Assets/... for assets or a scene path such as Root/Child)");
+            GameObject targetObject;
+            if (objectRoot != null)
+            {
+                targetObject = FindPrefabObject(objectRoot, NormalizeObjectPath(raw));
+                if (targetObject == null)
+                    throw new Exception("properties[" + index + "] prefab object not found: " + raw + " (use Assets/... for assets or a prefab path such as Root/Child)");
+            }
+            else
+            {
+                targetObject = FindByPath(scene, NormalizeObjectPath(raw));
+                if (targetObject == null)
+                    throw new Exception("properties[" + index + "] scene object not found: " + raw + " (use Assets/... for assets or a scene path such as Root/Child)");
+            }
             string componentType = (spec.component_type ?? "").Trim();
             if (string.IsNullOrEmpty(componentType)) return targetObject;
             Component component = FindComponentByName(targetObject, componentType);
@@ -2600,6 +2678,361 @@ namespace GameHarness.Bridge
                 + (request.save ? (didSave ? "，已保存场景。" : "，场景保存失败。") : "，未保存场景。");
         }
 
+        private static string NormalizePrefabPath(string raw)
+        {
+            string prefabPath = NormalizeAssetPath(raw);
+            if (Array.IndexOf(prefabPath.Split('/'), "..") >= 0)
+                throw new Exception("prefab path cannot contain '..': " + raw);
+            if (!prefabPath.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("prefab_path must end with .prefab: " + raw);
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) == null)
+                throw new Exception("prefab not found: " + prefabPath);
+            return prefabPath;
+        }
+
+        private static GameObject FindPrefabObject(GameObject root, string objectPath)
+        {
+            if (root == null || string.IsNullOrEmpty(objectPath)) return null;
+            string[] parts = objectPath.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return null;
+            if (parts[0] != root.name) return null;
+            Transform current = root.transform;
+            for (int i = 1; i < parts.Length; i++)
+            {
+                current = current.Find(parts[i]);
+                if (current == null) return null;
+            }
+            return current == null ? null : current.gameObject;
+        }
+
+        private static GameObject RequirePrefabObject(GameObject root, string rawPath, int stepIndex)
+        {
+            string normalized = NormalizeObjectPath(rawPath);
+            GameObject go = FindPrefabObject(root, normalized);
+            if (go == null)
+                throw new Exception("steps[" + stepIndex + "] object not found: " + (rawPath ?? "") + " (use the full prefab path including the root object name, as returned by get_prefab)");
+            return go;
+        }
+
+        private static void AppendPrefabHierarchy(Transform transform, string parentPath, int depth, List<BridgePrefabObjectInfo> rows, List<BridgePrefabMaterialSlot> slots)
+        {
+            GameObject go = transform.gameObject;
+            string path = string.IsNullOrEmpty(parentPath) ? transform.name : parentPath + "/" + transform.name;
+            string[] components = go.GetComponents<Component>()
+                .Where(c => c != null)
+                .Select(c => c.GetType().Name)
+                .ToArray();
+            string nestedPrefab = "";
+            try
+            {
+                if (PrefabUtility.IsAnyPrefabInstanceRoot(go))
+                    nestedPrefab = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(go) ?? "";
+            }
+            catch { }
+            Vector3 p = transform.localPosition;
+            Vector3 e = transform.localEulerAngles;
+            Vector3 s = transform.localScale;
+            rows.Add(new BridgePrefabObjectInfo
+            {
+                path = path,
+                name = transform.name,
+                depth = depth,
+                active = go.activeSelf,
+                components = components,
+                local_position = new[] { p.x, p.y, p.z },
+                local_euler = new[] { e.x, e.y, e.z },
+                local_scale = new[] { s.x, s.y, s.z },
+                prefab = nestedPrefab,
+            });
+            Renderer renderer = go.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                Material[] materials = renderer.sharedMaterials ?? new Material[0];
+                string[] materialPaths = new string[materials.Length];
+                for (int i = 0; i < materials.Length; i++)
+                    materialPaths[i] = materials[i] == null ? "" : (AssetDatabase.GetAssetPath(materials[i]) ?? "");
+                Mesh mesh = MeshOfRenderer(go, renderer);
+                slots.Add(new BridgePrefabMaterialSlot
+                {
+                    object_path = path,
+                    material_paths = materialPaths,
+                    material_count = materialPaths.Length,
+                    mesh_submesh_count = mesh == null ? 0 : mesh.subMeshCount,
+                });
+            }
+            foreach (Transform child in transform)
+                AppendPrefabHierarchy(child, path, depth + 1, rows, slots);
+        }
+
+        private static void FillPrefabResponse(GameObject root, string prefabPath, BridgeResponse response)
+        {
+            var rows = new List<BridgePrefabObjectInfo>();
+            var slots = new List<BridgePrefabMaterialSlot>();
+            AppendPrefabHierarchy(root.transform, "", 0, rows, slots);
+            response.prefab_path = prefabPath;
+            response.prefab_hierarchy = rows.ToArray();
+            response.prefab_material_slots = slots.ToArray();
+            response.prefab_object_count = rows.Count;
+            Bounds bounds;
+            if (TryGetObjectRendererBounds(root, out bounds))
+            {
+                response.prefab_bounds_center = new[] { bounds.center.x, bounds.center.y, bounds.center.z };
+                response.prefab_bounds_size = new[] { bounds.size.x, bounds.size.y, bounds.size.z };
+            }
+            else
+            {
+                response.prefab_bounds_center = new float[0];
+                response.prefab_bounds_size = new float[0];
+            }
+        }
+
+        private static void GetPrefab(BridgeRequest request, BridgeResponse response)
+        {
+            string prefabPath = NormalizePrefabPath(request.prefab_path);
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (root == null) throw new Exception("failed to load prefab contents: " + prefabPath);
+            try
+            {
+                FillPrefabResponse(root, prefabPath, response);
+                response.saved = false;
+                response.message = "已读取预制体（" + response.prefab_object_count + " 个对象，" + response.prefab_material_slots.Length + " 个材质槽对象，只读未保存）。";
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static void EditPrefab(BridgeRequest request, BridgeResponse response)
+        {
+            string prefabPath = NormalizePrefabPath(request.prefab_path);
+            BridgePrefabStep[] steps = request.steps ?? new BridgePrefabStep[0];
+            if (steps.Length == 0) throw new Exception("edit_prefab requires at least one step");
+            if (steps.Length > 100) throw new Exception("edit_prefab is limited to 100 steps per call");
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (root == null) throw new Exception("failed to load prefab contents: " + prefabPath);
+            var modified = new List<string>();
+            try
+            {
+                for (int i = 0; i < steps.Length; i++)
+                    modified.Add(ApplyPrefabStep(root, steps[i], i));
+                GameObject savedAsset = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                if (savedAsset == null) throw new Exception("failed to save prefab: " + prefabPath);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                FillPrefabResponse(root, prefabPath, response);
+                response.applied_count = steps.Length;
+                response.modified_paths = modified.ToArray();
+                response.saved = true;
+                response.message = "已批处理编辑预制体（" + steps.Length + " 步）并保存。";
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static string ApplyPrefabStep(GameObject root, BridgePrefabStep step, int index)
+        {
+            if (step == null) throw new Exception("steps[" + index + "] is null");
+            string op = (step.op ?? "").Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(op)) throw new Exception("steps[" + index + "].op is required");
+            switch (op)
+            {
+                case "add_object":
+                    return AddPrefabObject(root, step, index);
+                case "delete_object":
+                    {
+                        GameObject go = RequirePrefabObject(root, step.object_path, index);
+                        if (go == root) throw new Exception("steps[" + index + "] cannot delete the prefab root object");
+                        string path = PathOf(go.transform);
+                        UnityEngine.Object.DestroyImmediate(go);
+                        return path;
+                    }
+                case "rename_object":
+                    {
+                        GameObject go = RequirePrefabObject(root, step.object_path, index);
+                        string newName = (step.new_name ?? "").Trim();
+                        if (string.IsNullOrEmpty(newName)) throw new Exception("steps[" + index + "].new_name must not be empty");
+                        if (newName.IndexOf('/') >= 0 || newName == "." || newName == "..")
+                            throw new Exception("steps[" + index + "].new_name is invalid: " + step.new_name);
+                        if (go.transform.parent != null)
+                        {
+                            Transform clash = go.transform.parent.Find(newName);
+                            if (clash != null && clash != go.transform)
+                                throw new Exception("steps[" + index + "] target object path already exists: " + PathOf(go.transform.parent) + "/" + newName);
+                        }
+                        go.name = newName;
+                        EditorUtility.SetDirty(go);
+                        return PathOf(go.transform);
+                    }
+                case "set_transform":
+                    {
+                        GameObject go = RequirePrefabObject(root, step.object_path, index);
+                        if (step.position == null && step.rotation == null && step.scale == null && !step.set_active)
+                            throw new Exception("steps[" + index + "] set_transform requires position, rotation, scale or active");
+                        if (step.position != null) go.transform.localPosition = ToVector3(step.position, go.transform.localPosition);
+                        if (step.rotation != null) go.transform.localEulerAngles = ToVector3(step.rotation, go.transform.localEulerAngles);
+                        if (step.scale != null) go.transform.localScale = ToVector3(step.scale, go.transform.localScale);
+                        if (step.set_active) go.SetActive(step.active);
+                        EditorUtility.SetDirty(go);
+                        return PathOf(go.transform);
+                    }
+                case "set_parent":
+                    {
+                        GameObject go = RequirePrefabObject(root, step.object_path, index);
+                        if (go == root) throw new Exception("steps[" + index + "] cannot reparent the prefab root object");
+                        Transform target = root.transform;
+                        string rawParent = (step.parent ?? "").Trim();
+                        if (rawParent.Length > 0)
+                        {
+                            GameObject parentGo = RequirePrefabObject(root, rawParent, index);
+                            target = parentGo.transform;
+                        }
+                        for (Transform cursor = target; cursor != null; cursor = cursor.parent)
+                        {
+                            if (cursor == go.transform)
+                                throw new Exception("steps[" + index + "] cannot parent an object to itself or its descendant");
+                        }
+                        go.transform.SetParent(target, false);
+                        EditorUtility.SetDirty(go);
+                        return PathOf(go.transform);
+                    }
+                case "set_component":
+                    {
+                        GameObject go = RequirePrefabObject(root, step.object_path, index);
+                        int componentIndex;
+                        int componentCount;
+                        Component component = ResolveComponentOnObject(go, step.object_path ?? "", step.component_type, step.has_component_index, step.component_index, out componentIndex, out componentCount);
+                        BridgePropertySpec[] specs = step.properties ?? new BridgePropertySpec[0];
+                        if (specs.Length == 0) throw new Exception("steps[" + index + "].properties must contain at least one property");
+                        ApplyComponentProperties(component, specs, default(Scene), root);
+                        EditorUtility.SetDirty(component);
+                        return PathOf(go.transform);
+                    }
+                case "add_component":
+                    {
+                        GameObject go = RequirePrefabObject(root, step.object_path, index);
+                        Type type = ResolveComponentType(step.component_type);
+                        Component component;
+                        try
+                        {
+                            component = go.AddComponent(type);
+                        }
+                        catch (Exception ex)
+                        {
+                            throw new Exception("steps[" + index + "] failed to add component " + type.Name + ": " + ex.Message);
+                        }
+                        if (component == null)
+                            throw new Exception("steps[" + index + "] failed to add component " + type.Name + " (the type may disallow multiple instances or cannot be added)");
+                        BridgePropertySpec[] specs = step.properties ?? new BridgePropertySpec[0];
+                        if (specs.Length > 0) ApplyComponentProperties(component, specs, default(Scene), root);
+                        EditorUtility.SetDirty(go);
+                        return PathOf(go.transform);
+                    }
+                case "remove_component":
+                    {
+                        GameObject go = RequirePrefabObject(root, step.object_path, index);
+                        int componentIndex;
+                        int componentCount;
+                        Component component = ResolveComponentOnObject(go, step.object_path ?? "", step.component_type, step.has_component_index, step.component_index, out componentIndex, out componentCount);
+                        Type type = component.GetType();
+                        if (type == typeof(Transform) || type == typeof(RectTransform))
+                            throw new Exception("steps[" + index + "] Transform cannot be removed");
+                        UnityEngine.Object.DestroyImmediate(component);
+                        EditorUtility.SetDirty(go);
+                        return PathOf(go.transform);
+                    }
+                case "assign_material":
+                    {
+                        GameObject go = RequirePrefabObject(root, step.object_path, index);
+                        string[] normalized;
+                        int submeshCount;
+                        ApplyRendererMaterialAssignment(go, step.material_path, step.material_paths, out normalized, out submeshCount);
+                        return PathOf(go.transform);
+                    }
+                default:
+                    throw new Exception("steps[" + index + "].op is unsupported: " + step.op + " (use add_object / delete_object / rename_object / set_transform / set_parent / add_component / set_component / remove_component / assign_material)");
+            }
+        }
+
+        private static string AddPrefabObject(GameObject root, BridgePrefabStep step, int index)
+        {
+            string name = (step.name ?? "").Trim();
+            if (string.IsNullOrEmpty(name)) throw new Exception("steps[" + index + "].name must not be empty");
+            if (name.IndexOf('/') >= 0 || name == "." || name == "..")
+                throw new Exception("steps[" + index + "].name is invalid: " + step.name);
+            Transform parent = root.transform;
+            string rawParent = (step.parent ?? "").Trim();
+            if (rawParent.Length > 0)
+            {
+                GameObject parentGo = RequirePrefabObject(root, rawParent, index);
+                parent = parentGo.transform;
+            }
+            string targetPath = PathOf(parent) + "/" + name;
+            if (parent.Find(name) != null)
+                throw new Exception("steps[" + index + "] target object path already exists: " + targetPath);
+            PrimitiveType? primitive = ParsePrimitive(step.primitive);
+            GameObject go = primitive.HasValue ? GameObject.CreatePrimitive(primitive.Value) : new GameObject();
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = ToVector3(step.position, Vector3.zero);
+            go.transform.localEulerAngles = ToVector3(step.rotation, Vector3.zero);
+            go.transform.localScale = ToVector3(step.scale, Vector3.one);
+            if (step.add_collider && go.GetComponent<Collider>() == null) go.AddComponent<BoxCollider>();
+            if (!string.IsNullOrEmpty(step.material_path))
+            {
+                string[] normalized;
+                int submeshCount;
+                ApplyRendererMaterialAssignment(go, step.material_path, null, out normalized, out submeshCount);
+            }
+            EditorUtility.SetDirty(go);
+            return PathOf(go.transform);
+        }
+
+        private static void ApplyRendererMaterialAssignment(GameObject go, string materialPath, string[] materialPaths, out string[] normalized, out int meshSubmeshCount)
+        {
+            Renderer renderer = go.GetComponent<Renderer>();
+            if (renderer == null) throw new Exception("object has no Renderer; cannot assign material");
+            bool hasMulti = materialPaths != null;
+            bool hasSingle = !string.IsNullOrEmpty(materialPath);
+            if (hasMulti && hasSingle)
+                throw new Exception("assign_material accepts either material_path or material_paths, not both");
+            if (!hasMulti && !hasSingle)
+                throw new Exception("assign_material requires material_path or material_paths");
+            Mesh mesh = MeshOfRenderer(go, renderer);
+            meshSubmeshCount = mesh == null ? 0 : mesh.subMeshCount;
+            if (hasMulti)
+            {
+                if (materialPaths.Length == 0)
+                    throw new Exception("material_paths must not be empty");
+                if (mesh == null)
+                    throw new Exception("material_paths requires a MeshFilter or SkinnedMeshRenderer with a mesh");
+                if (materialPaths.Length != mesh.subMeshCount)
+                    throw new Exception("material_paths count (" + materialPaths.Length + ") must equal mesh submesh count (" + mesh.subMeshCount + ")");
+                Material[] materials = new Material[materialPaths.Length];
+                normalized = new string[materialPaths.Length];
+                for (int i = 0; i < materialPaths.Length; i++)
+                {
+                    string path = NormalizeMaterialPath(materialPaths[i]);
+                    Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                    if (material == null) throw new Exception("material not found: " + path);
+                    materials[i] = material;
+                    normalized[i] = path;
+                }
+                renderer.sharedMaterials = materials;
+            }
+            else
+            {
+                string path = NormalizeMaterialPath(materialPath);
+                Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (material == null) throw new Exception("material not found: " + path);
+                renderer.sharedMaterial = material;
+                normalized = new string[] { path };
+            }
+            EditorUtility.SetDirty(renderer);
+        }
+
         private static void CreatePrefab(BridgeRequest request, BridgeResponse response)
         {
             Scene scene = ActiveSceneFor(request);
@@ -2663,53 +3096,17 @@ namespace GameHarness.Bridge
             Scene scene = ActiveSceneFor(request);
             GameObject go = FindByPath(scene, request.object_path);
             if (go == null) throw new Exception("object not found: " + request.object_path);
-            Renderer renderer = go.GetComponent<Renderer>();
-            if (renderer == null) throw new Exception("object has no Renderer; cannot assign material");
+            string[] normalized;
+            int meshSubmeshCount;
             bool hasMulti = request.material_paths != null;
-            bool hasSingle = !string.IsNullOrEmpty(request.material_path);
-            if (hasMulti && hasSingle)
-                throw new Exception("assign_material accepts either material_path or material_paths, not both");
-            if (!hasMulti && !hasSingle)
-                throw new Exception("assign_material requires material_path or material_paths");
-            Mesh mesh = MeshOfRenderer(go, renderer);
+            ApplyRendererMaterialAssignment(go, request.material_path, request.material_paths, out normalized, out meshSubmeshCount);
             response.scene_path = scene.path ?? "";
             response.object_path = request.object_path;
-            response.mesh_submesh_count = mesh == null ? 0 : mesh.subMeshCount;
-            if (hasMulti)
-            {
-                if (request.material_paths.Length == 0)
-                    throw new Exception("material_paths must not be empty");
-                if (mesh == null)
-                    throw new Exception("material_paths requires a MeshFilter or SkinnedMeshRenderer with a mesh");
-                if (request.material_paths.Length != mesh.subMeshCount)
-                    throw new Exception("material_paths count (" + request.material_paths.Length + ") must equal mesh submesh count (" + mesh.subMeshCount + ")");
-                Material[] materials = new Material[request.material_paths.Length];
-                string[] normalized = new string[request.material_paths.Length];
-                for (int i = 0; i < request.material_paths.Length; i++)
-                {
-                    string materialPath = NormalizeMaterialPath(request.material_paths[i]);
-                    Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
-                    if (material == null) throw new Exception("material not found: " + materialPath);
-                    materials[i] = material;
-                    normalized[i] = materialPath;
-                }
-                renderer.sharedMaterials = materials;
-                response.material_paths = normalized;
-                response.material_count = materials.Length;
-                response.asset_path = normalized.Length == 1 ? normalized[0] : "";
-                response.message = "已给对象赋 " + materials.Length + " 个材质槽。";
-            }
-            else
-            {
-                string materialPath = NormalizeMaterialPath(request.material_path);
-                Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
-                if (material == null) throw new Exception("material not found: " + materialPath);
-                renderer.sharedMaterial = material;
-                response.asset_path = materialPath;
-                response.material_paths = new string[] { materialPath };
-                response.material_count = 1;
-                response.message = "已给对象赋材质。";
-            }
+            response.mesh_submesh_count = meshSubmeshCount;
+            response.material_paths = normalized;
+            response.material_count = normalized.Length;
+            response.asset_path = normalized.Length == 1 ? normalized[0] : "";
+            response.message = hasMulti ? "已给对象赋 " + normalized.Length + " 个材质槽。" : "已给对象赋材质。";
             if (request.save) EditorSceneManager.SaveScene(scene);
             AssetDatabase.Refresh();
         }

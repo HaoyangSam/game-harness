@@ -1,6 +1,6 @@
 # Game Harness 下一阶段路线图（V0.7.19 – V0.7.23）
 
-> 基线：V0.7.18（2026-12-23，已提交 `7ba0a43`）。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
+> 当前进度：V0.7.20 已完成（2026-12-23），下一步 V0.7.21 动画片段与预览采样。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
 
 ## 总览
 
@@ -24,7 +24,7 @@
 6. **文档同步**：README、PLAN、WORKFLOW、CROSS_PROJECT_VALIDATION、MCP_SETUP、对应探针 README 更新到当前版本。
 7. **明确边界**：不把未运行的层（如真实输入、联网、其他平台）写成已通过；不主动打 release 包。
 
-## V0.7.19 网格编辑闭环（当前开始）
+## V0.7.19 网格编辑闭环（已完成）
 
 **目标**：让导入模型和网格资产进入同一条可验证编辑链路，并保证编辑后场景中的引用/碰撞体能被显式刷新。
 
@@ -43,7 +43,7 @@
 - 复制动作只处理单个 Mesh，不处理骨骼/BlendShape/动画片段；不把 ModelImporter 保持为可读。
 - 刷新动作只作用于当前打开的场景对象，不遍历所有未打开场景或预制体资产内部引用；不提供跨调用事务回滚。
 
-## V0.7.20 预制体资产读写与批处理编辑
+## V0.7.20 预制体资产读写与批处理编辑（已完成，下一步 V0.7.21）
 
 **目标**：补齐预制体资产本身的读取与修改，不再只能“实例化”或“从场景创建”。
 
@@ -57,7 +57,14 @@
 
 **边界**：不支持预制体覆写（override）合并、预制体阶段 UI、数组/嵌套 struct 字段、脚本组件内部逻辑执行；不替代通用 Editor 脚本。
 
-## V0.7.21 动画片段与预览采样
+**完成结果（2026-12-23）**：
+- 新增 `get_prefab` / `edit_prefab`（动作数 31，桥 `0.7.20`）；`edit_prefab` 支持 9 种 `op`（add_object / delete_object / rename_object / set_transform / set_parent / add_component / set_component / remove_component / assign_material），最多 100 步，整批失败不落盘、全部成功只保存一次。
+- 自建探针 `examples/probes/prefab-edit`：`Gate.prefab` 初始 3 对象 → 13 步批处理编辑为 5 对象/3 材质槽对象；失败批处理与删根均 `exit=1` 且 `Gate.prefab` SHA256 前后一致；EditMode **9/9 通过**（`job-my05nvz2-c127`），T1 done / G0 passed。
+- 外部 RedRunner 验证副本更新 0.7.20，复验 `V0720Gate.prefab` 读取（`job-my05ptly-3316`）、13 步编辑（`job-my05qdl7-1342`）、失败不落盘复查（`job-my05r9tv-4530`）与透明预览 `docs/validation/v0720-prefab.png`（`job-my05s9ir-6bbe`）均 exit=0，T10 done。
+- 单元测试 **65/65 通过**、`npm run check` 通过；12 份仓库内桥与 `package.json` 同步 `0.7.20`；文档同步；未打 release 包。
+- 取舍：`create_prefab_variant` 是路线图可选项，本版不硬凑，留到确有需求时再评估；预制体 override 合并、预制体阶段 UI、数组/嵌套 struct 与 UI 画布仍不在本版能力内。
+
+## V0.7.21 动画片段与预览采样（下一步）
 
 **目标**：让 AI 能创建/读取简单动画片段，并在静态预览里查看指定时间点的姿态。
 
