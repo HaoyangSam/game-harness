@@ -368,15 +368,34 @@ test('scaffoldUnityProject copies the verified slice template and merges manifes
   fs.writeFileSync(path.join(ws, 'UnityProject', 'Packages', 'manifest.json'), JSON.stringify({ dependencies: { 'com.unity.modules.ui': '1.0.0' } }))
   const result = scaffoldUnityProject(ws)
   assert.equal(result.alreadyInitialized, false)
-  assert.equal(result.template, 'grid')
-  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'GridRun.cs')))
-  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Tests', 'EditMode', 'GridRunTests.cs')))
+  // 默认模板是第 3 步选出的新旗舰：割草幸存者。
+  assert.equal(result.template, 'survivor')
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'SurvivorRun.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'SurvivorContent.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Presentation', 'SurvivorGameApp.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Resources', 'survivor-content.json')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Tests', 'EditMode', 'SurvivorRunTests.cs')))
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Editor', 'BuildGame.cs')))
   const manifest = JSON.parse(fs.readFileSync(path.join(result.unityProject, 'Packages', 'manifest.json'), 'utf8'))
   assert.ok(manifest.dependencies['com.unity.test-framework'])
   assert.ok(manifest.dependencies['com.unity.modules.ui'])
   assert.ok(manifest.dependencies['com.unity.modules.physics'])
   assert.equal(scaffoldUnityProject(ws).alreadyInitialized, true)
+})
+
+test('scaffoldUnityProject keeps the grid fixture template selectable', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const fakeEditor = path.join(ws, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(ws, { editor_path: fakeEditor })
+  const result = scaffoldUnityProject(ws, { template: 'grid' })
+  assert.equal(result.alreadyInitialized, false)
+  assert.equal(result.template, 'grid')
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'GridRun.cs')))
+  assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Tests', 'EditMode', 'GridRunTests.cs')))
+  assert.equal(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Runtime', 'SurvivorRun.cs')), false)
+  assert.equal(scaffoldUnityProject(ws).template, 'grid')
 })
 
 test('scaffoldUnityProject supports the rollball 3D template and rejects unknown templates', () => {
@@ -397,6 +416,39 @@ test('scaffoldUnityProject supports the rollball 3D template and rejects unknown
   assert.equal(scaffoldUnityProject(ws, { template: 'grid' }).alreadyInitialized, true)
   assert.equal(scaffoldUnityProject(ws, { template: 'grid' }).template, 'rollball')
   assert.throws(() => scaffoldUnityProject(ws, { template: 'unknown' }), err => err.code === 'INVALID_TEMPLATE')
+})
+
+test('survivor flagship template: runtime rules are engine-free and content/schema are valid JSON', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+  const templateDir = path.join(root, 'templates', 'survivor-slice', 'Assets')
+  const runtimeDir = path.join(templateDir, 'Game', 'Runtime')
+  for (const name of ['SurvivorContent.cs', 'SurvivorRun.cs']) {
+    const src = fs.readFileSync(path.join(runtimeDir, name), 'utf8')
+    assert.equal(/UnityEngine/.test(src), false, `${name} 不能引用 UnityEngine（规则层要能脱离引擎单测）`)
+  }
+  const runtimeAsm = JSON.parse(fs.readFileSync(path.join(runtimeDir, 'Survivor.Runtime.asmdef'), 'utf8'))
+  assert.equal(runtimeAsm.noEngineReferences, true)
+  const presentationAsm = JSON.parse(fs.readFileSync(path.join(templateDir, 'Game', 'Presentation', 'Survivor.Presentation.asmdef'), 'utf8'))
+  assert.ok(presentationAsm.references.includes('Survivor.Runtime'))
+  const testsAsm = JSON.parse(fs.readFileSync(path.join(templateDir, 'Game', 'Tests', 'EditMode', 'Survivor.Tests.EditMode.asmdef'), 'utf8'))
+  assert.ok(testsAsm.references.includes('Survivor.Runtime'))
+  assert.ok(testsAsm.references.includes('UnityEngine.TestRunner'))
+
+  const content = JSON.parse(fs.readFileSync(path.join(templateDir, 'Game', 'Resources', 'survivor-content.json'), 'utf8'))
+  assert.equal(content.schemaVersion, 1)
+  assert.ok(content.weapons.length >= 1 && content.enemies.length >= 1 && content.waves.length >= 1)
+  assert.ok(content.waves.some(w => w.startSecond === 0), '至少要有一波从第 0 秒开始')
+  assert.ok(content.upgrades.length >= 3, '升级三选一至少要有 3 个升级')
+  const weaponIds = new Set(content.weapons.map(w => w.id))
+  const enemyIds = new Set(content.enemies.map(e => e.id))
+  assert.ok(weaponIds.has(content.run.startWeaponId))
+  for (const wave of content.waves) assert.ok(enemyIds.has(wave.enemyId), `波次引用了不存在的敌人 ${wave.enemyId}`)
+  for (const upgrade of content.upgrades) {
+    if (upgrade.kind === 'weapon' || upgrade.kind === 'weapon_count') assert.ok(weaponIds.has(upgrade.weaponId), `升级 ${upgrade.id} 引用了不存在的武器`)
+  }
+  const schema = JSON.parse(fs.readFileSync(path.join(templateDir, 'Game', 'Resources', 'survivor-content.schema.json'), 'utf8'))
+  assert.ok(schema.$id.endsWith('survivor-content.schema.json'))
+  assert.deepEqual([...schema.required].sort(), Object.keys(content).sort(), 'schema 的 required 字段应该与模板内容顶层字段一致')
 })
 
 function reaSampleEvidence() {
@@ -3510,7 +3562,8 @@ test('grid-content schema and validator accept the shipped template content and 
 test('content validation tool and CLI validate workspace grid-content.json', async () => {
   const ws = tempDir()
   initDemo(ws)
-  const result = scaffoldUnityProject(ws)
+  // grid-content.json 属于旧夹具模板（默认模板已换成 survivor 新旗舰），这里显式选 grid。
+  const result = scaffoldUnityProject(ws, { template: 'grid' })
   const contentFile = path.join(result.unityProject, 'Assets', 'Game', 'Resources', 'grid-content.json')
   assert.ok(fs.existsSync(contentFile))
   assert.ok(fs.existsSync(path.join(result.unityProject, 'Assets', 'Game', 'Resources', 'grid-content.schema.json')))
@@ -3538,7 +3591,7 @@ test('content validation tool and CLI validate workspace grid-content.json', asy
 test('context export writes compact project map and stays optional', async () => {
   const ws = tempDir()
   initDemo(ws)
-  scaffoldUnityProject(ws)
+  scaffoldUnityProject(ws, { template: 'grid' })
   createTask(ws, { title: '实现数据驱动关卡内容', area: 'content', priority: 'P0', acceptance: '校验通过并跑通 EditMode' })
 
   const snapshotOnly = exportProjectContext(ws, { write: false })
@@ -3708,6 +3761,13 @@ test('template bridges, build scripts, content runtime and package version stay 
   const paired = [
     ['templates/unity-slice/Assets/Game/Presentation/GridGameApp.cs', 'examples/first-slice/UnityProject/Assets/Game/Presentation/GridGameApp.cs'],
     ['templates/unity-slice/Assets/Game/Tests/EditMode/GridContentTests.cs', 'examples/first-slice/UnityProject/Assets/Game/Tests/EditMode/GridContentTests.cs'],
+    ['templates/survivor-slice/Assets/Game/Presentation/SurvivorGameApp.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Presentation/SurvivorGameApp.cs'],
+    ['templates/survivor-slice/Assets/Game/Presentation/SurvivorBootstrap.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Presentation/SurvivorBootstrap.cs'],
+    ['templates/survivor-slice/Assets/Game/Runtime/SurvivorRun.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Runtime/SurvivorRun.cs'],
+    ['templates/survivor-slice/Assets/Game/Runtime/SurvivorContent.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Runtime/SurvivorContent.cs'],
+    ['templates/survivor-slice/Assets/Game/Resources/survivor-content.json', 'examples/survivor-slice/UnityProject/Assets/Game/Resources/survivor-content.json'],
+    ['templates/survivor-slice/Assets/Game/Tests/EditMode/SurvivorRunTests.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Tests/EditMode/SurvivorRunTests.cs'],
+    ['templates/survivor-slice/Assets/Game/Tests/EditMode/SurvivorContentTests.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Tests/EditMode/SurvivorContentTests.cs'],
     ['templates/rollball-3d/Assets/RollBall/Tests/PlayMode/RollBall.Tests.PlayMode.asmdef', 'examples/probes/playmode-tests/UnityProject/Assets/RollBall/Tests/PlayMode/RollBall.Tests.PlayMode.asmdef'],
     ['templates/rollball-3d/Assets/RollBall/Tests/PlayMode/RollBallPlayModeTests.cs', 'examples/probes/playmode-tests/UnityProject/Assets/RollBall/Tests/PlayMode/RollBallPlayModeTests.cs'],
   ]
@@ -3717,6 +3777,9 @@ test('template bridges, build scripts, content runtime and package version stay 
   const contentRuntime = fs.readFileSync(path.join(root, 'templates/unity-slice/Assets/Game/Presentation/GridGameApp.cs'), 'utf8')
   assert.match(contentRuntime, /grid-content-loaded/)
   assert.match(contentRuntime, /grid-content-fallback/)
+  const survivorRuntime = fs.readFileSync(path.join(root, 'templates/survivor-slice/Assets/Game/Presentation/SurvivorGameApp.cs'), 'utf8')
+  assert.match(survivorRuntime, /survivor-content-loaded/)
+  assert.match(survivorRuntime, /survivor-smoke-ok/)
 })
 
 test('Sculta optional detection, pinned npx fallback and license boundary', async () => {

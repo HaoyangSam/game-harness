@@ -1,0 +1,16 @@
+{
+  "name": "Survivor.Presentation",
+  "rootNamespace": "GameHarness.Presentation",
+  "references": [
+    "Survivor.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

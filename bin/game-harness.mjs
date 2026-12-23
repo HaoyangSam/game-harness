@@ -60,7 +60,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--slice-minutes <5-30>] [--mode guided|free]
   game-harness mode <guided|free> [--workspace <dir>]     仅用户：切换项目运行模式（代理无权切换）
   game-harness status [--workspace <dir>]                 查看项目状态
-  game-harness scaffold [--template grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板
+  game-harness scaffold [--template survivor|grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板（默认 survivor 新旗舰）
   game-harness inspect [--workspace <dir>]               只读检查 Unity 工程结构并做静态诊断
   game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
   game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
