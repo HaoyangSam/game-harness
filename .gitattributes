@@ -1,0 +1,2 @@
+# 快照目录必须按原始字节保存（-text）：回退时会校验文件摘要，不能因换行转换改动
+**/.game-harness/snapshots/** -text

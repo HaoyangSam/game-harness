@@ -16,11 +16,11 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试与检查 | **75/75 通过**（`npm test`）；`npm run check` 通过（含 `lib/ledger.mjs`、`lib/snapshots.mjs`、`lib/playtests.mjs`） |
-| 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / snapshot / playtest / version / mcp / tools` |
+| 单元测试与检查 | **81/81 通过**（`npm test`）；`npm run check` 通过（含 `lib/ledger.mjs`、`lib/snapshots.mjs`、`lib/playtests.mjs`、`lib/studio.mjs`、`lib/studio-page.mjs`） |
+| 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / snapshot / playtest / version / studio / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
 | DSH 插件 | 已完成；注册 **33** 个 `game_*` 工具（与软件版共用 `lib/tools.mjs`） |
-| 新旗舰第 1–3 步（V0.7.23 之后） | **快照回退**：`lib/snapshots.mjs` + CLI `snapshot create/list/latest/restore` + 工具 `game_snapshot_create/list/restore`（存 `.game-harness/snapshots/<seq>/`，排除 Library/Builds 等；`game_unity_editor` 写动作与任务开工前自动快照；恢复前自动存“回退前”快照，摘要不一致拒恢复）。**试玩与版本**：`lib/playtests.mjs` + CLI `playtest add/list`、`version add/list/show` + 工具 `game_playtest_record`、`game_version_add/list`（写版本摘要自动快照，diff 上一版的 1–3 条人话变更与试玩分数）。**新旗舰**：`templates/survivor-slice/`（俯视角割草幸存者：4 武器 / 4 敌人 / 9 波次 / 10 升级 / 5 分钟；规则零引擎依赖；EditMode 13/13、Windows 构建、`-gh-smoke` 通过；截图 `docs/screenshots/`；选型报告 `docs/flagship.md`）；`scaffoldUnityProject` 默认模板改为 `survivor`，`grid` 降级为回归夹具；真人 10 分钟试玩**未验证** |
+| 新旗舰第 1–4 步（V0.7.23 之后） | **Studio v1**（`docs/studio.md`）：`lib/studio.mjs` + `lib/studio-page.mjs` + CLI `studio [--port <端口>] [--no-open]`（127.0.0.1 单页，零依赖）：一屏显示「我的游戏 · 第 N 版」+ 五段人话阶段（刚起步→能玩了→有内容了→好玩了→可以分享了，不显示内部编号）+ 上次试玩分数 / 最新截图大图（可切上一版）/ 这一轮改了什么（≤3 条）/ [▶ 试玩][↩ 回到上一版][发给朋友 占位] / 已确认（能编译、测试 N/N、能打包、截图已看）/ 底部一句话输入 + 4 快捷词；试玩自动计时，回来弹 4 问写 `playtests.json` 并对比上次分数；出错一句人话 + [让 AI 修] + 折叠「给懂技术的人看」；API `GET /api/state|snapshots|doctor|shot`、`POST /api/snapshots/restore|playtests|launch|inbox`；单测断言页面文案无内部术语、回退后文件逐字节回到快照（81/81 中 6 条 studio 测试）；`examples/survivor-slice` 已记录第 1 版与快照并实拍页面核对排版；「发给朋友」为占位、收件箱 `inbox.jsonl` 由下一轮 AI 读取、试玩分数需真人上手（未验证）。**快照回退**：`lib/snapshots.mjs` + CLI `snapshot create/list/latest/restore` + 工具 `game_snapshot_create/list/restore`（存 `.game-harness/snapshots/<seq>/`，排除 Library/Builds 等；`game_unity_editor` 写动作与任务开工前自动快照；恢复前自动存“回退前”快照，摘要不一致拒恢复）。**试玩与版本**：`lib/playtests.mjs` + CLI `playtest add/list`、`version add/list/show` + 工具 `game_playtest_record`、`game_version_add/list`（写版本摘要自动快照，diff 上一版的 1–3 条人话变更与试玩分数）。**新旗舰**：`templates/survivor-slice/`（俯视角割草幸存者：4 武器 / 4 敌人 / 9 波次 / 10 升级 / 5 分钟；规则零引擎依赖；EditMode 13/13、Windows 构建、`-gh-smoke` 通过；截图 `docs/screenshots/`；选型报告 `docs/flagship.md`）；`scaffoldUnityProject` 默认模板改为 `survivor`，`grid` 降级为回归夹具；真人 10 分钟试玩**未验证** |
 | V0.7.23 UI 画布与布局构建 | `game_unity_editor` 新增 `create_ui_canvas` / `add_ui_element` / `get_ui_layout`（动作数 37）：`create_ui_canvas` 在已有场景创建 Screen Space Overlay Canvas（自动加 `CanvasScaler`、`GraphicRaycaster`，按需创建唯一 `EventSystem`；默认 `constant_pixel_size` / `ui_scale_factor=1` / `ui_sort_order=0` / `ui_pixel_perfect=false` / `ui_event_system=true`，缩放模式支持 `ui_reference_resolution` 与 `ui_match_width_or_height`，跨模式专属字段会被拒绝）；`add_ui_element` 批量添加 `empty / panel / image / text / button`（1–100 项，支持父子层级、9 点锚点与 stretch、`anchor_min/anchor_max/pivot/anchored_position/size_delta`、颜色、文本/字号/对齐、按钮 `interactable` 与 horizontal/vertical/grid 布局组，整批预校验失败不落盘、成功保存一次）；`get_ui_layout` 只读返回 Canvas/CanvasScaler/GraphicRaycaster 摘要、元素层级、RectTransform 锚点/偏移/rect、`world_corners`、`world_rect_*` 与 `screen_rect_*`（强制布局重建后采样，不保存场景）。新探针 `examples/probes/ui-canvas` 自建 `UiLab.unity`（2 Canvas、10 个 UI 元素、唯一 EventSystem）并用 `UiCanvasTests` 2 项验证层级持久化与布局数值；真实 EditMode `job-my097es9-4caa` **9/9 通过**（RollBall 7 + `UiCanvasTests` 2），`get_ui_layout` `job-my09768i-c816` 实测主 Canvas 640×480 与 ScaleCanvas/GridLayoutGroup 单元格坐标；整批重复路径、缺失父级、前置引用、重复 Canvas、常量模式传 ref 等负向均被拒且场景哈希不变；T1 done / G0 passed；外部 RedRunner 副本更新 0.7.23 复验 `Assets/Validation/V0723UiScene.unity`（1 Canvas/8 RectTransform/唯一 EventSystem，布局 `job-my09b0n6-ab72`，EditMode 2/2 `job-my09ba19-9036`，T13 done）；全部 15 份桥与 asmdef 同步 `0.7.23` + `GAME_HARNESS_UGUI` 条件编译（SHA256 `048006824CC0…`）；依赖工程已安装 `com.unity.ugui`，不生成美术/字体资产、不做 TextMeshPro 高级排版或运行时点击交互测试 |
 | V0.7.22 Play Mode 运行态预览 | `game_unity_editor` 新增 `capture_runtime_preview`（动作数 34）：按 `scene_path` 打开场景并进入真实 Play Mode，等待 `wait_frames`（0–600 整数，默认 30）帧后截图；`camera_path` 可选（省略时依次选 `Camera.main`、启用的场景相机、按包围盒临时创建自动相机），`width`/`height` 64–2048 默认 960×540，`output_path` 在 workspace 内且为 `.png`（默认 `.game-harness/previews/runtime-*.png`），`background_color` 仅用于无相机临时相机；返回预览路径/字节数与运行态快照 `runtime_scene_path / runtime_frames / runtime_time_seconds / runtime_realtime_seconds / runtime_object_count / runtime_console_error_count / runtime_console_errors / runtime_camera_path / runtime_camera_created`；桥以 `GAME_HARNESS_BRIDGE_KEEP_ALIVE=1` + 状态文件跨域重载恢复，省略 `-quit` 并以图形模式启动，写 PNG 后统计活动场景根对象后代 Transform 数、读取 Console 错误摘要（最多 20 条、过滤内部 Search 噪声），写响应后退出进程结束 Play Mode，不保存场景；失败写 `ok=false` 并 exit=1，90 秒看门狗。新探针 `examples/probes/runtime-preview` 用自建 `Mover`（逐帧移动/旋转并在运行时生成 `RuntimeMarker`）与 `RuntimeErrorProbe` 真实验证：`RuntimeLab.unity` 第 3 帧（480×270、57822 字节、18 对象、Console 0）与第 35 帧（56355 字节、18 对象）画面内容不同；`ErrorLab.unity` 第 4 帧（320×180、26670 字节、16 对象、Console 错误 1 条 `RuntimeErrorProbe expected error`）；缺失 `camera_path` 被拒 exit=1 且不生成 PNG；场景文件哈希运行前后一致；EditMode `job-my07zl8w-66a9` **9/9 通过**（RollBall 7 + `RuntimePreviewTests` 2），T1 done / G0 passed；外部 RedRunner 副本更新 0.7.22 复验 `Assets/Scenes/Play.unity` 第 5 帧（9877 字节、388 对象）与第 60 帧（9829 字节、284 对象、显式 `Main Camera`）均 exit=0、Console 0，`Play.unity` 哈希不变，T12 done；全部 14 份桥与 `package.json` 同步 `0.7.22`；无相机临时自动相机、`background_color` 与 `wait_frames=0` 分支尚未单独做真实 Unity 截图验证 |
 | V0.7.21 动画片段读写与预览采样 | `game_unity_editor` 新增 `get_animation_clip` / `set_animation_clip`（动作数 33），扩展 `capture_preview` 动画采样参数：`get_animation_clip` 按 `animation_clip_path` 只读 `.anim`，返回时长、采样率、WrapMode/循环、曲线路径/属性/关键帧/切线/插值（Transform 绑定映射为 `localPosition/localRotation/localScale` 友好名，按 path + unity property 排序）；`set_animation_clip` 整体创建或替换 `.anim`，`curves` 1–24 组（`path` 相对采样根对象，省略为空串根对象；`property` 为 `localPosition/localRotation/localScale`），每组展开 3/4 条标量曲线，关键帧 `time` 0–3600 严格递增、`interpolation` 默认 `linear`（`constant/linear/smooth`），四元数归一化并拒绝零向量，上限每组 256 帧、总 4096 帧、总 64 条标量绑定，可选 `loop` 默认 true、`frame_rate` 1–240 默认 30，整批校验后一次保存、失败不落盘；`capture_preview` 传 `animation_clip_path + animation_time (+ scene_path 时必填 animation_object_path)` 在渲染前按 Transform 曲线采样姿态，场景目标可为任意对象（clip 路径相对该对象根），资产预览仅允许 prefab/model 且目标路径相对资源根，渲染后恢复原姿态/销毁临时对象、不保存场景或资产，响应增加 `preview_animation_applied/clip_path/object_path/time/length`。新探针 `examples/probes/animation-clip` 用自建 `Lift.anim`（SHA256 `8D5F1D0D…`）、`Actor.prefab` 与 `Lab.unity` 真实验证：场景 t=0/t=1 预览 `Previews/scene-t0.png`（5084 字节）与 `scene-t1.png`（6201 字节）内容不同，透明资产预览 `actor-t0.png`（5410 字节）/ `actor-t1.png`（8095 字节，RGBA）内容不同，采样后场景姿态已恢复；负向 `animation_time` 超片段长度、缺失目标对象、非法曲线时间等均被拒且不落盘；EditMode `job-my06ufv5-3666` **9/9 通过**（RollBall 7 + `AnimationClipTests` 2），T1 done / G0 passed；外部 RedRunner 副本更新 0.7.21，复验 `V0721Lift.anim` 读取、场景动画采样与透明资产预览（`job-my06t9ts-7e02` / `job-my06tirq-1bf1` / `job-my06tsd7-411b` 均 exit=0，T11 done）；全部 13 份桥与 `package.json` 同步 `0.7.21` |
@@ -73,7 +73,7 @@
 - 证据纪律：`game_task_update` / `game_gate_set` 的 `evidence` 必须包含真实 `job_id`；工具回查签名、状态/退出码、日志与 XML 摘要、XML 平台、时间顺序、跨任务复用与数字声明；验收文本提到 `EditMode` 时必须提供通过的 `unity_editmode_tests` 证据，提到 `PlayMode` 时必须提供通过的 `unity_playmode_tests` 证据，两者都提到则两项都要有，只写“测试”时任一测试预设通过即可。HMAC 密钥默认 `~/.game-harness/ledger.key`（`GAME_HARNESS_LEDGER_KEY_FILE` 可覆盖），属于防误改/防手写而非 OS 隔离；旧版无签名 job 不被接受。
 - 模式策略：`project.json` 记录 `mode_policy: "user_only"`；`game_project_update` 不暴露 `mode`，`game_project_init` 非用户传 `free` 报 `MODE_USER_ONLY`；切换入口由用户在 CLI 执行 `game-harness mode guided|free`。`project.json` 仍在工作区，这属于流程约束与工具侧校验，不能宣称强隔离。
 - 后台任务：每个 job 独立监管进程写状态，含 `pid` / `timeout_ms` / `test_results_path` / `tests` 快照 / `log_sha256` / `integrity`；超时标 `timed_out`、取消标 `cancelled`，都终止进程树并释放锁。启动锁只锁 harness 自己发起的引擎预设与桥任务（`unity:<abs project path>`），`game_custom_run` 直接调 Unity 不经过锁。CLI 启动任务立即返回。
-- 非 DSH 客户端除 27 个工具外，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）与 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
+- 非 DSH 客户端除 33 个工具外，还能通过 MCP `resources/read`（`game-harness://skill/game-harness`）与 `prompts/get`（`game-harness-workflow`）拿到同一份操作规范。
 
 ## 示例切片：GridRun（格子肉鸽）
 
@@ -122,7 +122,7 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | `doctor` | 探测 Unity Hub / Unity Editor 与项目路径（当前仅支持 Unity） |
 | `init --name ... [--mode guided\|free]` | 由用户初始化 `.game-harness`、GDD、范围卡、AGENTS.md；模式后续由用户用 `mode` 切换 |
 | `mode <guided\|free>` | 仅用户：切换项目模式并刷新 `AGENTS.md`；工具不提供代理改模式入口 |
-| `scaffold [--template grid\|rollball]` | 套用已验证的 Unity 模板（含 `HarnessBridge.cs` 与 `BuildGame.cs`，不覆盖已有文件） |
+| `scaffold [--template survivor\|grid\|rollball]` | 套用 Unity 模板（默认 `survivor` 新旗舰；`grid` 旧夹具；含 `HarnessBridge.cs` 与 `BuildGame.cs`，不覆盖已有文件） |
 | `inspect` | 只读检查 Unity 工程结构并做静态诊断 |
 | `editor <action> --json '<args>'` | 调用受控 Unity Editor 桥（37 动作：列资源/读层级/场景对象与组件/材质创建与属性读写/网格读取、几何与拓扑/属性与顶点编辑/非可读网格复制与场景引用刷新/预制体资产读取与批处理编辑/动画片段读写/场景与资产预览截图及动画采样/Play Mode 运行态预览/渲染器材质槽读写/预制体/程序化网格/UI 画布与布局构建） |
 | `diagnose [jobId]` | 解析本任务隔离日志、EditMode/PlayMode XML（含平台校验）、内容信号与打包场景为结构化诊断；缺 XML 或平台不符标未验证/未通过 |
@@ -138,6 +138,10 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | `preset <name> [--timeout-ms N]` | 后台运行 `unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows / unity_open`；省略超时时批任务默认 30 分钟、`unity_open` 不超时 |
 | `wait <jobId>` / `jobs` / `cancel <jobId>` | 等待并看日志尾部 / 列出历史任务 / 取消并终止进程树释放锁 |
 | `tool <name> --json '<json>'` | 调用任意工具（含 `game_custom_run` 任意命令） |
+| `snapshot create/list/latest/restore <seq>` | 存/列/看/回退快照（`.game-harness/snapshots/<seq>/`，回退前自动保存当前状态并校验摘要） |
+| `playtest add --fun <1-5> [...]` / `playtest list` | 记一条 4 问试玩（写 `playtests.json`）/ 列出 |
+| `version add --title ... --summary ...` / `version list` / `version show [seq]` | 写 1–3 条人话版本摘要（自动存快照）/ 列出 / 看与上一版的 diff |
+| `studio [--port <端口>] [--no-open]` | 起本机网页面板：我的游戏 · 第 N 版 / 截图对比 / 一键试玩计时 / 回到上一版 / 一句话收件箱（`docs/studio.md`） |
 | `mcp --workspace <dir>` | 启动 MCP stdio 服务器，给任意 MCP 客户端接入 |
 
 REA 参考拆解（只对有权分析的参考对象使用；`--authorized` 必填）：
@@ -171,7 +175,7 @@ npx -y @deepseek-ai/dsh plugin --profile web add "C:\Users\admin\Documents\game-
 npx -y @deepseek-ai/dsh web
 ```
 
-启动后会话中有 27 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
+启动后会话中有 33 个 `game_*` 工具与 `game-harness` 技能。DSH 插件只是 `lib/tools.mjs` 的薄适配器，与软件版共用完全相同的实现。
 
 ## 两种运行模式：不限制强 AI 的上限
 
@@ -186,7 +190,7 @@ npx -y @deepseek-ai/dsh web
 - 后台任务由独立监管进程管理：启动后立即返回 `job id` 与 `pid`；`game_job_cancel` 或 CLI `cancel` 可取消，超时标 `timed_out`；`game_job_wait` 一次拿到最终状态与日志尾部。
 - 核心逻辑不依赖 DSH，MCP 让更多 AI 客户端可接入；后续可再加 GUI 安装包或桌面壳，而不动核心。
 
-## 工具（27 个，DSH / MCP / CLI 共用）
+## 工具（33 个，DSH / MCP / CLI 共用）
 
 | 工具 | 作用 |
 | --- | --- |
@@ -217,7 +221,7 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 68 个单元测试
+npm test                 # 81 个单元测试
 npm run check            # 语法检查（含 lib/ledger.mjs）
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
@@ -230,7 +234,7 @@ game-harness/
 ├─ index.mjs                 ← DSH 插件薄适配器
 ├─ bin/game-harness.mjs      ← 软件版 CLI + MCP 入口
 ├─ lib/
-│  ├─ tools.mjs              ← 27 个工具的唯一定义（DSH/MCP/CLI 共用）
+│  ├─ tools.mjs              ← 33 个工具的唯一定义（DSH/MCP/CLI 共用）
 │  ├─ mcp.mjs                ← 零依赖 MCP stdio 服务器（tools + resources + prompts）
 │  ├─ harness.mjs            ← 项目/任务/阶段门/模式/试玩账本与证据准入
 │  ├─ ledger.mjs             ← job 记录 HMAC 签名、日志/XML SHA256 与账本密钥

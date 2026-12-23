@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "next_seq": 2,
+  "snapshots": [
+    {
+      "seq": 1,
+      "created_at": "2026-12-23T15:57:08.366Z",
+      "reason": "version:1",
+      "summary": "第一版：能玩的第一关",
+      "parent": null,
+      "digest": "1d5fa84009d3eba331e5efcea16b6ee4248753445c821818e4c6980097da281c",
+      "path": ".game-harness/snapshots/0001",
+      "file_count": 92,
+      "bytes": 1079312
+    }
+  ],
+  "restores": []
+}

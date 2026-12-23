@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://game-harness.local/schemas/survivor-content.schema.json",
+  "title": "Game Harness SurvivorRun Content",
+  "description": "数据驱动 SurvivorRun（俯视角割草幸存者）的场地/玩家/武器/敌人/波次/升级配置。除以下 JSON Schema 约束外，还要求：id 不得重复；waves[].enemyId 必须存在于 enemies；run.startWeaponId 必须存在于 weapons；至少一波 startSecond=0；upgrades 中 kind=weapon / weapon_count 的 weaponId 必须存在于 weapons；kind=weapon 的 value 必须为 0；同一字段不允许重复。完整校验请运行 game-harness content-validate。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "title", "arena", "player", "run", "weapons", "enemies", "waves", "upgrades"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "arena": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "number", "minimum": 8, "maximum": 60 },
+        "height": { "type": "number", "minimum": 8, "maximum": 60 }
+      },
+      "description": "场地大小（单位：格/米，俯视角矩形，玩家从中心出生）"
+    },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxHp", "moveSpeed", "pickupRadius", "radius"],
+      "properties": {
+        "maxHp": { "type": "number", "minimum": 10, "maximum": 9999 },
+        "moveSpeed": { "type": "number", "minimum": 0.5, "maximum": 20 },
+        "pickupRadius": { "type": "number", "minimum": 0.5, "maximum": 12 },
+        "radius": { "type": "number", "minimum": 0.1, "maximum": 2 }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationSeconds", "startWeaponId", "maxEnemies"],
+      "properties": {
+        "durationSeconds": { "type": "integer", "minimum": 30, "maximum": 1800 },
+        "startWeaponId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+        "maxEnemies": { "type": "integer", "minimum": 10, "maximum": 400 }
+      }
+    },
+    "weapons": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "damage", "cooldown", "range", "projectileSpeed", "pierce", "count", "spreadDegrees", "aoeRadius", "projectileRadius", "color"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+          "damage": { "type": "number", "minimum": 1, "maximum": 999 },
+          "cooldown": { "type": "number", "minimum": 0.05, "maximum": 10 },
+          "range": { "type": "number", "minimum": 0.5, "maximum": 30 },
+          "projectileSpeed": { "type": "number", "minimum": 2, "maximum": 40 },
+          "pierce": { "type": "integer", "minimum": 0, "maximum": 10 },
+          "count": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "spreadDegrees": { "type": "number", "minimum": 0, "maximum": 180 },
+          "aoeRadius": { "type": "number", "minimum": 0, "maximum": 6 },
+          "projectileRadius": { "type": "number", "minimum": 0.05, "maximum": 1 },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        }
+      }
+    },
+    "enemies": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "hp", "speed", "damage", "radius", "xp", "color"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+          "hp": { "type": "number", "minimum": 1, "maximum": 9999 },
+          "speed": { "type": "number", "minimum": 0.1, "maximum": 12 },
+          "damage": { "type": "number", "minimum": 0, "maximum": 999 },
+          "radius": { "type": "number", "minimum": 0.1, "maximum": 3 },
+          "xp": { "type": "integer", "minimum": 1, "maximum": 999 },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        }
+      }
+    },
+    "waves": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["startSecond", "endSecond", "spawnInterval", "enemyId", "count", "hpScale"],
+        "properties": {
+          "startSecond": { "type": "number", "minimum": 0, "maximum": 1800 },
+          "endSecond": { "type": "number", "minimum": 0.05, "maximum": 1800 },
+          "spawnInterval": { "type": "number", "minimum": 0.05, "maximum": 120 },
+          "enemyId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "count": { "type": "integer", "minimum": 1, "maximum": 20 },
+          "hpScale": { "type": "number", "minimum": 0.1, "maximum": 20 }
+        },
+        "description": "窗口 [startSecond, endSecond) 内，窗口一打开立即生成 count 只，之后每 spawnInterval 秒再生成一批；血量乘以 hpScale"
+      }
+    },
+    "upgrades": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "description", "kind", "value", "weaponId"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+          "description": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "kind": { "enum": ["damage_pct", "cooldown_pct", "max_hp", "heal", "speed_pct", "pickup_pct", "weapon", "weapon_count"] },
+          "value": { "type": "number" },
+          "weaponId": { "type": "string", "maxLength": 40 }
+        },
+        "allOf": [
+          { "if": { "properties": { "kind": { "const": "damage_pct" } } }, "then": { "properties": { "value": { "minimum": 0.05, "maximum": 5 } } } },
+          { "if": { "properties": { "kind": { "const": "cooldown_pct" } } }, "then": { "properties": { "value": { "minimum": 0.05, "maximum": 0.9 } } } },
+          { "if": { "properties": { "kind": { "const": "max_hp" } } }, "then": { "properties": { "value": { "minimum": 1, "maximum": 500 } } } },
+          { "if": { "properties": { "kind": { "const": "heal" } } }, "then": { "properties": { "value": { "minimum": 1, "maximum": 999 } } } },
+          { "if": { "properties": { "kind": { "const": "speed_pct" } } }, "then": { "properties": { "value": { "minimum": 0.02, "maximum": 2 } } } },
+          { "if": { "properties": { "kind": { "const": "pickup_pct" } } }, "then": { "properties": { "value": { "minimum": 0.05, "maximum": 5 } } } },
+          { "if": { "properties": { "kind": { "const": "weapon" } } }, "then": { "properties": { "value": { "const": 0 }, "weaponId": { "minLength": 1 } } } },
+          { "if": { "properties": { "kind": { "const": "weapon_count" } } }, "then": { "properties": { "value": { "type": "integer", "minimum": 1, "maximum": 5 }, "weaponId": { "minLength": 1 } } } }
+        ]
+      }
+    }
+  }
+}

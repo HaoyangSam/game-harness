@@ -38,6 +38,7 @@ import { parseGridContent, validateGridContent, validateGridContentFile } from '
 import { buildProjectContext, exportProjectContext, CONTEXT_JSON_FILE, CONTEXT_MD_FILE } from '../lib/context.mjs'
 import { createSnapshot, listSnapshots, restoreSnapshot, latestSnapshot, hashTree } from '../lib/snapshots.mjs'
 import { recordPlaytest, readPlaytests, addVersion, listVersions, diffVersions, latestVersion } from '../lib/playtests.mjs'
+import { startStudio } from '../lib/studio.mjs'
 import { callTool } from '../lib/tools.mjs'
 import { apply, tools, skill } from '../index.mjs'
 
@@ -5240,4 +5241,257 @@ test('versions & playtests: CLI and tool entry points work with repeated --summa
   assert.match(t3, /第 2 版「更好玩」/)
   assert.match(t3, /· 修了出口/)
   assert.equal(readPlaytests(ws).playtests.length, 3)
+})
+
+// ---------- studio v1（本地网页控制台） ----------
+
+const STUDIO_BANNED = /\b(job|gate|guided|free|bridge|evidence|p0)\b|阶段门|垂直切片/i
+
+async function fetchJson(url, options) {
+  const res = await fetch(url, options)
+  const data = await res.json()
+  return { status: res.status, data }
+}
+
+function writeFakeJob(ws, job) {
+  const dir = path.join(ws, '.game-harness', 'jobs')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, job.id + '.json'), JSON.stringify(job))
+}
+
+test('studio: page speaks plain language with no internal jargon and every block exists', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  scaffoldUnityProject(ws, { template: 'grid' })
+  const studio = await startStudio(ws, { open: false })
+  try {
+    const res = await fetch(studio.url)
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get('content-type'), /text\/html/)
+    const html = await res.text()
+    for (const text of ['我的游戏', '这一轮改了什么', '已确认', '▶ 试玩', '回到上一版', '发给朋友', '太难了', '太简单了', '加个新东西', '挺好', '给懂技术的人看', '让 AI 修']) {
+      assert.ok(html.includes(text), '页面缺少：' + text)
+    }
+    assert.doesNotMatch(html, STUDIO_BANNED)
+    assert.doesNotMatch(html, /\bG[0-5]\b/)
+    assert.match(studio.url, /^http:\/\/127\.0\.0\.1:\d+\/$/)
+    const { status, data } = await fetchJson(studio.url + 'api/state')
+    assert.equal(status, 200)
+    assert.equal(data.ok, true)
+    assert.equal(data.game.name, '占位肉鸽')
+    assert.equal(data.version_number, 0)
+    assert.equal(data.stage.label, '刚起步')
+    assert.equal(data.stage.stages.length, 5)
+    assert.equal(data.stage.stages[4], '可以分享了')
+    assert.deepEqual(data.shortcuts, ['太难了', '太简单了', '加个新东西', '挺好'])
+    assert.equal(data.restore, null)
+    assert.equal(data.error, null)
+    assert.equal(data.shots.latest, null)
+  } finally {
+    await studio.close()
+  }
+})
+
+test('studio: state reflects versions, playtests, confidence, errors and screenshots', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  scaffoldUnityProject(ws, { template: 'grid' })
+  const shotsDir = path.join(ws, 'docs', 'screenshots')
+  fs.mkdirSync(shotsDir, { recursive: true })
+  fs.writeFileSync(path.join(shotsDir, 'first.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 1, 1]))
+  fs.writeFileSync(path.join(shotsDir, 'second.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 2, 2, 2]))
+  const old = new Date(Date.now() - 120000)
+  fs.utimesSync(path.join(shotsDir, 'first.png'), old, old)
+
+  await addVersion(ws, { title: '第一版', summary: ['能走能打'] })
+  await addVersion(ws, { title: '第二版', summary: ['加了新武器', '怪更聪明', '多了一条命'] })
+  await callTool('game_playtest_record', { workspace: ws, fun: 3, minutes: 5 }, { defaultWorkspace: ws })
+  await callTool('game_playtest_record', { workspace: ws, fun: 4, minutes: 6, wish: '加个远程怪' }, { defaultWorkspace: ws })
+
+  writeFakeJob(ws, { id: 'job-t1', preset: 'unity_editmode_tests', label: 'EditMode 测试', status: 'passed', started_at: '2026-12-23 10:00:00', finished_at: '2026-12-23 10:00:30', tests: { total: 8, passed: 8, failed: 0, result: 'Passed' } })
+  writeFakeJob(ws, { id: 'job-b1', preset: 'unity_build_windows', label: 'Windows 打包', status: 'passed', started_at: '2026-12-23 10:01:00', finished_at: '2026-12-23 10:01:40' })
+  writeFakeJob(ws, { id: 'job-bridge', preset: 'unity_bridge', label: '桥动作', status: 'failed', started_at: '2026-12-23 10:02:00', finished_at: '2026-12-23 10:02:05' })
+
+  const studio = await startStudio(ws, { open: false })
+  try {
+    let state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.version_number, 2)
+    assert.equal(state.version.title, '第二版')
+    assert.deepEqual(state.changes, ['加了新武器', '怪更聪明', '多了一条命'])
+    assert.equal(state.last_playtest.fun, 4)
+    assert.equal(state.playtest_delta, 1)
+    assert.equal(state.confidence.find(item => item.key === 'compile').ok, true)
+    assert.equal(state.confidence.find(item => item.key === 'tests').label, '测试 8/8')
+    assert.equal(state.confidence.find(item => item.key === 'tests').ok, true)
+    assert.equal(state.confidence.find(item => item.key === 'shot').ok, true)
+    assert.equal(state.error, null) // 编辑器桥的失败不算「最近一次运行失败」
+    assert.ok(state.shots.latest && state.shots.previous)
+    assert.equal(state.restore.label, '第 1 版')
+
+    const list = (await fetchJson(studio.url + 'api/snapshots')).data
+    assert.equal(list.ok, true)
+    assert.equal(list.versions.length, 2)
+    assert.ok(list.snapshots.length >= 2)
+
+    const latestPng = await fetch(studio.url.slice(0, -1) + state.shots.latest)
+    assert.equal(latestPng.headers.get('content-type'), 'image/png')
+    const latestBytes = Buffer.from(await latestPng.arrayBuffer())
+    assert.deepEqual([...latestBytes], [0x89, 0x50, 0x4e, 0x47, 2, 2, 2])
+    const prevPng = await fetch(studio.url.slice(0, -1) + state.shots.previous)
+    const prevBytes = Buffer.from(await prevPng.arrayBuffer())
+    assert.deepEqual([...prevBytes], [0x89, 0x50, 0x4e, 0x47, 1, 1, 1])
+
+    // 最新一次正式运行失败 → 出错卡片（一句人话 + 给懂技术的人看的细节）
+    writeFakeJob(ws, { id: 'job-t2', preset: 'unity_editmode_tests', label: 'EditMode 测试', status: 'failed', started_at: '2026-12-23 11:00:00', finished_at: '2026-12-23 11:00:20', exit_code: 1 })
+    state = (await fetchJson(studio.url + 'api/state')).data
+    assert.ok(state.error)
+    assert.match(state.error.human, /让 AI 修/)
+    assert.match(state.error.detail, /job-t2/)
+    assert.equal(state.confidence.find(item => item.key === 'compile').ok, false)
+  } finally {
+    await studio.close()
+  }
+})
+
+test('studio: restore API puts every file back to the snapshot state', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  fs.writeFileSync(path.join(ws, 'game.txt'), 'v1\n')
+  const snap = createSnapshot(ws, { reason: 'test: v1', summary: '第一版' })
+  fs.writeFileSync(path.join(ws, 'game.txt'), 'v2\n')
+  fs.writeFileSync(path.join(ws, 'extra.txt'), '回退后应该被删掉\n')
+  const studio = await startStudio(ws, { open: false })
+  try {
+    const res = await fetchJson(studio.url + 'api/snapshots/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seq: snap.seq }) })
+    assert.equal(res.status, 200)
+    assert.equal(res.data.ok, true)
+    assert.equal(res.data.restored_seq, snap.seq)
+    assert.match(res.data.message, /已经回到第 1 版/)
+    assert.equal(fs.readFileSync(path.join(ws, 'game.txt'), 'utf8'), 'v1\n')
+    assert.equal(fs.existsSync(path.join(ws, 'extra.txt')), false)
+
+    const list = (await fetchJson(studio.url + 'api/snapshots')).data
+    assert.equal(list.snapshots.length, 2) // 原始 + 回退前自动保存的那份
+    const state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.restore.seq, snap.seq) // 回到上一版 = 回到回退前自动保存的那份
+    assert.equal(state.restore.label, '存档 1')
+
+    const bad = await fetchJson(studio.url + 'api/snapshots/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seq: 0 }) })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.data.ok, false)
+  } finally {
+    await studio.close()
+  }
+})
+
+test('studio: playtest API writes playtests.json and reports comparison with the previous one', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const studio = await startStudio(ws, { open: false })
+  const postJson = (url, body) => fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    const first = await postJson(studio.url + 'api/playtests', { fun: 4, minutes: 7.5, stuck: '不知道往哪走', bored: '有点简单', wish: '加一种远程怪' })
+    assert.equal(first.status, 200)
+    assert.equal(first.data.ok, true)
+    assert.equal(first.data.playtest.id, 'pt-1')
+    assert.equal(first.data.playtest.fun, 4)
+    assert.equal(first.data.playtest.minutes, 7.5)
+    assert.equal(first.data.compare.fun_before, null)
+    assert.equal(first.data.compare.delta, null)
+
+    const second = await postJson(studio.url + 'api/playtests', { fun: 2, minutes: 4, stuck: '', bored: '太难了', wish: '简单点' })
+    assert.equal(second.data.ok, true)
+    assert.deepEqual(second.data.compare, { fun_before: 4, fun_after: 2, delta: -2 })
+    assert.match(second.data.playtest.build_label || '', /^$/)
+    assert.equal(readPlaytests(ws).playtests.length, 2)
+
+    const bad = await postJson(studio.url + 'api/playtests', { fun: 9 })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.data.ok, false)
+    assert.match(bad.data.message, /fun/)
+  } finally {
+    await studio.close()
+  }
+})
+
+test('studio: launch times the game run and missing build gets a plain-language hint', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  scaffoldUnityProject(ws, { template: 'grid' })
+
+  const bare = await startStudio(ws, { open: false })
+  try {
+    const res = await fetchJson(bare.url + 'api/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    assert.equal(res.status, 409)
+    assert.equal(res.data.ok, false)
+    assert.match(res.data.message, /还没有打包好的游戏/)
+
+    const doctor = (await fetchJson(bare.url + 'api/doctor')).data
+    assert.equal(doctor.ok, false)
+    assert.equal(doctor.items.length, 4)
+    assert.equal(doctor.items.find(item => item.key === 'build').ok, false)
+
+    const said = await fetchJson(bare.url + 'api/inbox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '太难了' }) })
+    assert.equal(said.data.ok, true)
+    assert.equal(said.data.count, 1)
+    const said2 = await fetchJson(bare.url + 'api/inbox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '请修一下上次出错的地方', kind: 'fix' }) })
+    assert.equal(said2.data.count, 2)
+    const inboxLines = fs.readFileSync(path.join(ws, '.game-harness', 'studio', 'inbox.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    assert.equal(inboxLines[0].text, '太难了')
+    assert.equal(inboxLines[1].kind, 'fix')
+  } finally {
+    await bare.close()
+  }
+
+  // 用一个 300ms 就退出的程序模拟「打包好的游戏」，验证计时与结束状态
+  const studio = await startStudio(ws, { open: false, launchCommand: { command: process.execPath, args: ['-e', 'setTimeout(function () {}, 300)'] } })
+  try {
+    const started = await fetchJson(studio.url + 'api/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    assert.equal(started.status, 200)
+    assert.equal(started.data.ok, true)
+    assert.equal(typeof started.data.launch.started_ms, 'number')
+    let state = null
+    const deadline = Date.now() + 6000
+    while (Date.now() < deadline) {
+      state = (await fetchJson(studio.url + 'api/state')).data
+      if (state.launch && state.launch.finished_ms) break
+      await new Promise(resolve => setTimeout(resolve, 120))
+    }
+    assert.ok(state.launch.finished_ms, '游戏退出后应给出结束时间')
+    assert.equal(state.launch.active, false)
+    assert.equal(state.launch.exit_code, 0)
+    assert.ok(state.launch.elapsed_ms >= 250, '用时 ' + state.launch.elapsed_ms)
+    assert.equal(typeof state.launch.minutes, 'number')
+  } finally {
+    await studio.close()
+  }
+})
+
+test('studio: CLI studio command serves the page on 127.0.0.1 and stops when killed', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const child = spawn(process.execPath, [CLI_PATH, 'studio', '--workspace', ws, '--no-open', '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
+  try {
+    const url = await new Promise((resolve, reject) => {
+      let out = ''
+      const timer = setTimeout(() => reject(new Error('studio 没有按时启动：' + out)), 15000)
+      child.stdout.on('data', chunk => {
+        out += chunk.toString()
+        const matched = out.match(/http:\/\/127\.0\.0\.1:\d+\//)
+        if (matched) { clearTimeout(timer); resolve(matched[0]) }
+      })
+      child.on('exit', code => { clearTimeout(timer); reject(new Error('studio 提前退出：' + code + ' ' + out)) })
+    })
+    const state = await (await fetch(url + 'api/state')).json()
+    assert.equal(state.ok, true)
+    assert.equal(state.game.name, '占位肉鸽')
+    const html = await (await fetch(url)).text()
+    assert.ok(html.includes('这一轮改了什么'))
+    assert.doesNotMatch(html, STUDIO_BANNED)
+  } finally {
+    if (child.exitCode === null) {
+      child.kill()
+      await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 2000))])
+    }
+  }
 })

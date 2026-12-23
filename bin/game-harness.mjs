@@ -9,6 +9,7 @@ import { startMcpStdio } from '../lib/mcp.mjs'
 import { formatScultaRecipes } from '../lib/sculta.mjs'
 import { createSnapshot, listSnapshots, restoreSnapshot, formatSnapshotList, formatSnapshotRecord } from '../lib/snapshots.mjs'
 import { recordPlaytest, listPlaytests, addVersion, listVersions, diffVersions, formatPlaytest, formatVersion } from '../lib/playtests.mjs'
+import { startStudio } from '../lib/studio.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -87,6 +88,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness version add --title <标题> --summary <人话1> [--summary <人话2>] [--summary <人话3>]  写一条版本摘要（1–3 条，自动存快照）
   game-harness version list [--workspace <dir>]           列出所有版本摘要
   game-harness version show [seq] [--workspace <dir>]     查看某版（默认最新）与上一版的 diff
+  game-harness studio [--port <端口>] [--no-open] [--workspace <dir>]  打开本地网页面板（我的游戏 · 第 N 版 / 截图 / 试玩 / 一键回退）
   game-harness mcp [--workspace <dir>]                    启动 MCP stdio 服务器（给任意 MCP 客户端）
   game-harness tools                                      列出全部工具名
   game-harness --version
@@ -368,6 +370,17 @@ export async function runCli(argv = process.argv.slice(2)) {
         return
       }
       throw Object.assign(new Error('用法：game-harness version add --title <标题> --summary <人话>... | version list | version show [seq]'), { code: 'INVALID_INPUT' })
+    }
+    if (command === 'studio') {
+      const port = typeof flags.port === 'string' ? Number(flags.port) : undefined
+      const studio = await startStudio(workspace, { port, open: !flags['no-open'] })
+      console.log(`studio 已启动：${studio.url}`)
+      console.log('在浏览器里打开上面这个地址；按 Ctrl+C 结束。')
+      const stop = () => { studio.close().finally(() => process.exit(0)) }
+      process.once('SIGINT', stop)
+      process.once('SIGTERM', stop)
+      await new Promise(() => {})
+      return
     }
     if (command === 'jobs') {
       const limit = typeof flags.limit === 'string' ? Number(flags.limit) : 20

@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "name": "割草幸存者·第一切片",
+  "engine": "unity",
+  "mode": "guided",
+  "mode_policy": "user_only",
+  "genre": "俯视角割草幸存者",
+  "core_loop": "WASD 走位躲怪 → 武器自动攻击最近的敌人 → 捡经验球升级三选一 → 活过 5 分钟",
+  "art_tier": "placeholder-only",
+  "target_slice_minutes": 10,
+  "unity_project": "UnityProject",
+  "editor_path": "",
+  "scope_limits": {
+    "max_mechanics": 3,
+    "max_p0_in_progress": 1,
+    "placeholder_art_until_gate": "G3"
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "环境就绪",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T15:39:51.224Z"
+    },
+    {
+      "id": "G1",
+      "name": "垂直切片定义",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T15:39:51.224Z"
+    },
+    {
+      "id": "G2",
+      "name": "核心循环可玩",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T15:39:51.224Z"
+    },
+    {
+      "id": "G3",
+      "name": "10 分钟切片",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T15:39:51.224Z"
+    },
+    {
+      "id": "G4",
+      "name": "内容管线",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T15:39:51.224Z"
+    },
+    {
+      "id": "G5",
+      "name": "发布候选",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-23T15:39:51.224Z"
+    }
+  ],
+  "created_at": "2026-12-23T15:39:51.224Z",
+  "updated_at": "2026-12-23T15:39:51.224Z"
+}
