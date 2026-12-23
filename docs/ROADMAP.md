@@ -1,6 +1,6 @@
 # Game Harness 下一阶段路线图（V0.7.19 – V0.7.23）
 
-> 当前进度：V0.7.21 已完成（2026-12-23），下一步 V0.7.22 Play Mode 运行态验证。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
+> 当前进度：V0.7.22 已完成（2026-12-23），下一步 V0.7.23 UI 画布与布局构建。本路线图只规划**工具层能力**，不围绕某一款示例游戏打磨；每版都必须经过“自建探针真实 Unity 验证 → 外部 RedRunner 验证副本复验（适用时）→ 单元测试 → 文档 → Git 提交”，默认不打 release 包，不复制第三方源码/素材。
 
 ## 总览
 
@@ -64,7 +64,7 @@
 - 单元测试 **65/65 通过**、`npm run check` 通过；12 份仓库内桥与 `package.json` 同步 `0.7.20`；文档同步；未打 release 包。
 - 取舍：`create_prefab_variant` 是路线图可选项，本版不硬凑，留到确有需求时再评估；预制体 override 合并、预制体阶段 UI、数组/嵌套 struct 与 UI 画布仍不在本版能力内。
 
-## V0.7.21 动画片段与预览采样（已完成，下一步 V0.7.22）
+## V0.7.21 动画片段与预览采样（已完成）
 
 **目标**：让 AI 能创建/读取简单动画片段，并在静态预览里查看指定时间点的姿态。
 
@@ -85,7 +85,7 @@
 - 单元测试 **66/66 通过**、`npm run check` 通过；13 份仓库内桥（2 模板 + 11 探针）与 `package.json` 同步 `0.7.21`；文档同步；未打 release 包。
 - 边界与取舍：只处理 Transform 标量曲线，不评估 Animator Controller 状态/脚本属性绑定、骨骼/BlendShape/事件轨道；`smooth`（ClampedAuto）在真实 Unity 中两关键帧切线读回为 0，采样按曲线求值（中点平滑过渡），不承诺复杂曲线的自动切线重建；未做 Animator 集成。
 
-## V0.7.22 Play Mode 运行态验证（下一步）
+## V0.7.22 Play Mode 运行态验证（已完成，下一步 V0.7.23）
 
 **目标**：把预览从“编辑态静态截图”扩展到“进入 Play Mode 运行若干帧后的运行态截图与状态快照”。
 
@@ -97,6 +97,13 @@
 **验收**：真实 Unity 运行态 job `exit=0` 且 PNG 可读；退出后无残留 Play Mode 状态；证据回填账本。
 
 **边界**：不是交互式试玩机器人，不替代真人试玩记录；Play Mode 退出时日志噪声需区分；不支持视频录制。
+
+**完成结果（2026-12-23）**：
+- 新增 `capture_runtime_preview`（动作数 34，桥 `0.7.22`）：`scene_path` 必传，`wait_frames` 0–600 默认 30，`width`/`height` 64–2048 默认 960×540，`output_path` 默认 `.game-harness/previews/runtime-*.png`，可选 `camera_path` 与 `background_color`（仅无相机临时相机）；返回 `runtime_scene_path / runtime_frames / runtime_time_seconds / runtime_realtime_seconds / runtime_object_count / runtime_console_error_count / runtime_console_errors / runtime_camera_path / runtime_camera_created`。桥通过 `GAME_HARNESS_BRIDGE_KEEP_ALIVE=1` 与状态文件跨域重载恢复，省略 `-quit`、保留图形设备进入真实 Play Mode，截图与采样后写响应并 `EditorApplication.Exit(0)` 结束进程，不保存场景；失败 `ok=false` + exit=1，90 秒看门狗，Console 错误摘要最多 20 条并过滤 Unity 内部 Search 初始化噪声。
+- 自建探针 `examples/probes/runtime-preview`：`RuntimeLab.unity` 第 3 帧 `Previews/runtime-f3.png`（480×270、57822 字节、18 对象、Console 0）与第 35 帧 `runtime-f35.png`（56355 字节、18 对象）画面内容不同；`ErrorLab.unity` 第 4 帧 `error-runtime.png`（320×180、26670 字节、16 对象、Console 错误 1 条 `RuntimeErrorProbe expected error`）；缺失 `camera_path` 被拒 exit=1 且不生成 PNG；`RuntimeLab.unity` 运行前后哈希一致。EditMode `job-my07zl8w-66a9` **9/9 通过**（RollBall 7 + `RuntimePreviewTests` 2），T1 done / G0 passed。
+- 外部 RedRunner 验证副本更新 0.7.22，对真实 `Assets/Scenes/Play.unity` 复验：`job-my0813z4-1e6e` 等待 5 帧（480×270、9877 字节、388 对象、Console 0）、`job-my081h1h-6a22` 等待 60 帧并显式 `Main Camera`（480×270、9829 字节、284 对象、Console 0）均 exit=0，`docs/validation/v0722-play-f5.png` 与 `v0722-play-f60.png` 画面不同，`Play.unity` 哈希不变，T12 done。
+- 单元测试 **67/67 通过**、`npm run check` 通过；14 份仓库内桥（2 模板 + 12 探针）与 `package.json` 同步 `0.7.22`；文档同步；未打 release 包。
+- 边界与取舍：批处理模式不模拟键鼠/UI 点击、联网或音频输出，不录制视频，不替代真人试玩；Play Mode 退出日志仍含 Unity 自身内存/UDS 噪声，工具只用 Job 状态、exit code、响应与场景快照判断；无相机临时自动相机、`background_color` 与 `wait_frames=0` 分支仅由 Node 单测覆盖，未单独做真实 Unity 截图验证（探针与 RedRunner 场景均有 Main Camera）；RedRunner 的 `Time.time` 为 0 属其自身时间设置，`runtime_time_seconds` 按差值采样。
 
 ## V0.7.23 UI 画布与布局构建
 

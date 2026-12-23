@@ -2397,7 +2397,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.21/)
+  assert.match(skill.content, /版本低于 0\.7\.22/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2544,7 +2544,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.21/)
+  assert.match(skill.content, /版本低于 0\.7\.22/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2714,7 +2714,7 @@ test('buildRequestPayload validates mesh attribute and vertex replacement action
     for (const fragment of ['SetMeshAttributes(', 'SetMeshVertices(', 'ValidateSubmeshSpecs(', 'MaxMeshVertices', 'mesh.Clear(false)', 'mesh_normals', 'mesh_tangents', 'mesh_uvs', 'mesh_colors', 'dropped_attributes', 'RequireFinite(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /BridgeVersion = "0\.7\.21"/)
+    assert.match(bridge, /BridgeVersion = "0\.7\.22"/)
   }
 
   const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
@@ -2978,7 +2978,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.match(skill.content, /capture_preview/)
   assert.match(skill.content, /camera_position/)
   assert.match(skill.content, /transparent_background/)
-  assert.match(skill.content, /版本低于 0\.7\.21/)
+  assert.match(skill.content, /版本低于 0\.7\.22/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2988,7 +2988,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
     for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'ParsePreviewSettings(', 'ApplyExplicitPreviewCamera(', 'ApplySceneCameraOverrides(', 'ComputePreviewOrthoSize(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'preview_transparent', 'transparent_background', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /public const string BridgeVersion = "0\.7\.21"/)
+    assert.match(bridge, /public const string BridgeVersion = "0\.7\.22"/)
   }
 
   const wsCmd = tempDir()
@@ -3182,7 +3182,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
   assert.match(schema.asset_path.description, /copy_mesh_to_asset/)
   assert.match(schema.mesh_path.description, /sync_mesh_references/)
   assert.match(schema.save.description, /sync_mesh_references/)
-  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0\\.7\\.21']) {
+  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 0.7.22']) {
     assert.ok(skill.content.includes(fragment.replace(/\\/g, '')) || new RegExp(fragment).test(skill.content), `skill missing ${fragment}`)
   }
 
@@ -3191,7 +3191,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
     for (const action of ['copy_mesh_to_asset', 'sync_mesh_references']) {
       assert.match(bridge, new RegExp(`case "${action}"`))
     }
-    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.21"']) {
+    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "0.7.22"']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
   }
@@ -3365,7 +3365,7 @@ test('prefab asset actions validate payloads, formatting, schema and bridge impl
   assert.equal(schema.steps.items.additionalProperties, false)
   assert.deepEqual(schema.steps.items.properties.primitive.enum, ['empty', 'cube', 'sphere', 'capsule', 'cylinder', 'plane', 'quad'])
   assert.equal(schema.steps.items.properties.properties.items.properties.type.enum.includes('object'), true)
-  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 0.7.21']) {
+  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 0.7.22']) {
     assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
   }
   assert.match(skill.content, /不落盘|不保存/)
@@ -3373,7 +3373,7 @@ test('prefab asset actions validate payloads, formatting, schema and bridge impl
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
     for (const action of ['get_prefab', 'edit_prefab']) assert.match(bridge, new RegExp(`case "${action}"`))
-    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "0.7.21"']) {
+    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "0.7.22"']) {
       assert.ok(bridge.includes(fragment), `${template} bridge is missing ${fragment}`)
     }
   }
@@ -4274,7 +4274,7 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
   assert.equal(schema.curves.items.properties.keys.maxItems, 256)
   assert.deepEqual(schema.curves.items.properties.keys.items.required, ['time', 'value'])
   assert.deepEqual(schema.curves.items.properties.keys.items.properties.interpolation.enum, ANIMATION_INTERPOLATIONS)
-  for (const fragment of ['get_animation_clip', 'set_animation_clip', 'animation_object_path', '版本低于 0.7.21']) {
+  for (const fragment of ['get_animation_clip', 'set_animation_clip', 'animation_object_path', '版本低于 0.7.22']) {
     assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
   }
 
@@ -4285,7 +4285,7 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
     'AnimationPoseBackup', 'LoadPreviewAnimationClip(', 'ResolveAssetAnimationTarget(', 'FindRelativeTransform(', 'NormalizeAnimationBindingPath(',
     'MapAnimationPropertyName(', 'AnimationKeyInterpolation(', 'ClampForever', 'preview_animation_applied', 'has_animation_time',
     'animation_clip_created', 'request.curves', 'm_LocalRotation.', 'exceeds clip length', 'animation target object not found',
-    'animation_object_path', 'animation_clip_path', 'BridgeVersion = "0.7.21"',
+    'animation_object_path', 'animation_clip_path', 'BridgeVersion = "0.7.22"',
   ]) {
     assert.ok(templateBridge.includes(fragment), `unity-slice bridge is missing ${fragment}`)
   }
@@ -4298,7 +4298,7 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
     const probeBridge = path.join(root, 'examples', 'probes', entry.name, 'UnityProject', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
     if (fs.existsSync(probeBridge)) bridgePaths.push(probeBridge)
   }
-  assert.equal(bridgePaths.length, 13, 'expected 2 template bridges + 11 probe bridges')
+  assert.equal(bridgePaths.length, 14, 'expected 2 template bridges + 12 probe bridges')
   for (const bridgePath of bridgePaths) {
     assert.ok(fs.existsSync(bridgePath), `${bridgePath} missing`)
     const hash = createHash('sha256').update(fs.readFileSync(bridgePath)).digest('hex')
@@ -4338,6 +4338,194 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
   assert.ok(editModeCheck, 'EditMode check missing from animation-clip probe evidence')
   assert.equal(editModeCheck.tests.passed, 9)
   assert.equal(editModeCheck.tests.total, 9)
+  const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')
+})
+
+test('capture_runtime_preview validates inputs, formats runtime snapshots and keeps runtime-preview probe in sync', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const ws = tempDir()
+  const scenePath = 'Assets/Scenes/Main.unity'
+
+  const defaults = buildRequestPayload('capture_runtime_preview', { scene_path: scenePath }, { workspace: ws })
+  assert.equal(defaults.action, 'capture_runtime_preview')
+  assert.equal(defaults.scene_path, scenePath)
+  assert.equal(defaults.width, 960)
+  assert.equal(defaults.height, 540)
+  assert.equal(defaults.wait_frames, 30)
+  assert.equal('camera_path' in defaults, false)
+  assert.ok(defaults.output_path.startsWith(path.join(path.resolve(ws), '.game-harness', 'previews')))
+  assert.match(path.basename(defaults.output_path), /^runtime-.*\.png$/)
+
+  const explicit = buildRequestPayload('capture_runtime_preview', {
+    scene_path: scenePath,
+    output_path: 'Previews/run.png',
+    width: 480,
+    height: 270,
+    wait_frames: 0,
+    camera_path: ' Rig/Cam ',
+    background_color: [0.1, 0.2, 0.3, 1],
+  }, { workspace: ws })
+  assert.equal(explicit.output_path, path.resolve(ws, 'Previews/run.png'))
+  assert.equal(explicit.width, 480)
+  assert.equal(explicit.height, 270)
+  assert.equal(explicit.wait_frames, 0)
+  assert.equal(explicit.camera_path, 'Rig/Cam')
+  assert.deepEqual(explicit.background_color, [0.1, 0.2, 0.3, 1])
+  const blankCamera = buildRequestPayload('capture_runtime_preview', { scene_path: scenePath, camera_path: '  ' }, { workspace: ws })
+  assert.equal('camera_path' in blankCamera, false)
+
+  for (const [args, pattern] of [
+    [{}, /scene_path/],
+    [{ scene_path: 'Assets/Scenes/Main.txt' }, /scene_path/],
+    [{ scene_path: 'Assets/../Main.unity' }, /scene_path/],
+    [{ scene_path: scenePath, asset_path: 'Assets/Scenes/Main.unity' }, /asset_path/],
+    [{ scene_path: scenePath, object_path: 'Main Camera' }, /不接受 object_path/],
+    [{ scene_path: scenePath, camera_position: [0, 2, -5] }, /camera_position/],
+    [{ scene_path: scenePath, light_direction: [0, -1, 0] }, /light_direction/],
+    [{ scene_path: scenePath, transparent_background: true }, /transparent_background/],
+    [{ scene_path: scenePath, animation_clip_path: 'Assets/A.anim' }, /animation_clip_path/],
+    [{ scene_path: scenePath, wait_frames: -1 }, /wait_frames/],
+    [{ scene_path: scenePath, wait_frames: 601 }, /wait_frames/],
+    [{ scene_path: scenePath, wait_frames: 1.5 }, /wait_frames/],
+    [{ scene_path: scenePath, wait_frames: '30' }, /wait_frames/],
+    [{ scene_path: scenePath, width: 63 }, /width/],
+    [{ scene_path: scenePath, height: 2049 }, /height/],
+    [{ scene_path: scenePath, width: 480.5 }, /width/],
+    [{ scene_path: scenePath, output_path: '../escape.png' }, /workspace 内/],
+    [{ scene_path: scenePath, output_path: 'Previews/run.jpg' }, /\.png/],
+    [{ scene_path: scenePath, camera_path: 5 }, /路径字符串/],
+    [{ scene_path: scenePath, camera_path: 'Rig//Cam' }, /camera_path/],
+    [{ scene_path: scenePath, camera_path: '/Rig/Cam' }, /camera_path/],
+    [{ scene_path: scenePath, background_color: [0.1, 0.2] }, /background_color/],
+    [{ scene_path: scenePath, background_color: [0, 0, 1.2] }, /background_color/],
+  ]) {
+    assert.throws(
+      () => buildRequestPayload('capture_runtime_preview', args, { workspace: ws }),
+      err => err.code === 'INVALID_INPUT' && pattern.test(err.message),
+      JSON.stringify(args),
+    )
+  }
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, wait_frames: 10 }, { workspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /wait_frames 只能用于 capture_runtime_preview/.test(err.message))
+  assert.throws(() => buildRequestPayload('capture_preview', { scene_path: scenePath, camera_path: 'Main Camera' }, { workspace: ws }),
+    err => err.code === 'INVALID_INPUT' && /camera_path 只能用于 capture_runtime_preview/.test(err.message))
+
+  const formatted = formatEditorResult({
+    job: { id: 'job-test-runtime', exit_code: 0 },
+    response: {
+      action: 'capture_runtime_preview',
+      message: '已生成运行态预览截图：scene · 480×270（57822 字节）。',
+      preview_kind: 'runtime',
+      preview_width: 480,
+      preview_height: 270,
+      preview_bytes: 57822,
+      preview_path: '/tmp/runtime.png',
+      scene_path: 'Assets/RuntimeLab/RuntimeLab.unity',
+      runtime_scene_path: 'Assets/RuntimeLab/RuntimeLab.unity',
+      runtime_frames: 3,
+      runtime_time_seconds: 0.025,
+      runtime_realtime_seconds: 0.252,
+      runtime_object_count: 18,
+      runtime_console_error_count: 1,
+      runtime_console_errors: ['[Error] RuntimeErrorProbe expected error'],
+      runtime_camera_path: 'Main Camera',
+      runtime_camera_created: false,
+    },
+  })
+  assert.match(formatted, /编辑器动作完成：capture_runtime_preview · job job-test-runtime \(exit=0\)/)
+  assert.match(formatted, /运行态预览：Play Mode 第 3 帧 \/ 游戏时间 0\.025 秒 \/ 真实耗时 0\.252 秒 · 480×270 · 57822 字节/)
+  assert.match(formatted, /相机：Main Camera/)
+  assert.match(formatted, /场景对象数量：18/)
+  assert.match(formatted, /运行态 Console 错误：1/)
+  assert.match(formatted, /- \[Error\] RuntimeErrorProbe expected error/)
+  assert.match(formatted, /预览文件：\/tmp\/runtime\.png/)
+
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  const schema = editorTool.parameters.properties
+  assert.ok(schema.action.enum.includes('capture_runtime_preview'))
+  assert.match(editorTool.description, /capture_runtime_preview/)
+  assert.match(editorTool.description, /runtime_console_error_count/)
+  assert.match(skill.content, /capture_runtime_preview/)
+  assert.match(skill.content, /版本低于 0\.7\.22/)
+  assert.equal(schema.wait_frames.type, 'integer')
+  assert.equal(schema.wait_frames.minimum, 0)
+  assert.equal(schema.wait_frames.maximum, 600)
+  assert.equal(schema.camera_path.type, 'string')
+
+  const cmdWs = tempDir()
+  initDemo(cmdWs)
+  const fakeEditor = path.join(cmdWs, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(cmdWs, { editor_path: fakeEditor })
+  fs.mkdirSync(path.join(cmdWs, 'UnityProject'), { recursive: true })
+  const cmdProject = readProject(cmdWs)
+  const cmd = buildEditorBridgeCommand(cmdProject, cmdWs, {
+    requestPath: path.join(cmdWs, 'req.json'),
+    responsePath: path.join(cmdWs, 'resp.json'),
+    action: 'capture_runtime_preview',
+    graphics: true,
+    keepAlive: true,
+    statePath: path.join(cmdWs, 'runtime-state.json'),
+  })
+  assert.equal(cmd.args.includes('-quit'), false, 'runtime preview must keep the Unity process alive without -quit')
+  assert.equal(cmd.args.includes('-nographics'), false, 'runtime preview must launch with graphics enabled')
+  assert.equal(cmd.env.GAME_HARNESS_BRIDGE_KEEP_ALIVE, '1')
+  assert.equal(cmd.env.GAME_HARNESS_BRIDGE_STATE, path.join(cmdWs, 'runtime-state.json'))
+  const quitCmd = buildEditorBridgeCommand(cmdProject, cmdWs, {
+    requestPath: path.join(cmdWs, 'req.json'), responsePath: path.join(cmdWs, 'resp.json'), action: 'get_hierarchy',
+  })
+  assert.ok(quitCmd.args.includes('-quit'))
+  assert.equal(quitCmd.env.GAME_HARNESS_BRIDGE_KEEP_ALIVE, undefined)
+
+  const templatePath = path.join(root, 'templates', 'unity-slice', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
+  const templateBridge = fs.readFileSync(templatePath, 'utf8')
+  for (const fragment of [
+    '[InitializeOnLoad]', 'BridgeVersion = "0.7.22"', 'RuntimePreviewState', 'TryLoadRuntimeState(', 'HookRuntimePreview(',
+    'OnRuntimePreviewLog(', 'StartRuntimePreview(', 'FailRuntimePreview(', 'RuntimePreviewUpdate(', 'CaptureRuntimePreviewNow(',
+    'EditorApplication.EnterPlaymode()', 'EditorApplication.Exit(0)', 'EditorApplication.Exit(1)', 'GAME_HARNESS_BRIDGE_KEEP_ALIVE',
+    'GAME_HARNESS_BRIDGE_STATE', 'UnityEditor.Search.SearchDatabase', 'runtime_console_error_count', 'runtime_console_errors',
+    'runtime_object_count', 'runtime_realtime_seconds', 'runtime_camera_created', 'request.wait_frames', 'runtimeRequest = request', 'public string camera_path;',
+    'PreviewSettings', 'case "capture_runtime_preview":', 'capture_runtime_preview is handled asynchronously by Run',
+  ]) {
+    assert.ok(templateBridge.includes(fragment), `unity-slice bridge is missing ${fragment}`)
+  }
+
+  const probeRoot = path.join(root, 'examples', 'probes', 'runtime-preview')
+  const probeTest = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'RuntimeLab', 'Tests', 'Editor', 'RuntimePreviewTests.cs'), 'utf8')
+  for (const fragment of ['RuntimeLabSceneHasMoverAndCamera', 'MoverPositionAdvancesDeterministicallyWithFrameCount', 'RuntimeMarker must only exist in Play Mode', 'EditorSceneManager.OpenScene']) {
+    assert.ok(probeTest.includes(fragment), `runtime-preview probe test is missing ${fragment}`)
+  }
+  const runtimeDir = path.join(probeRoot, 'UnityProject', 'Assets', 'RuntimeLab')
+  for (const file of ['RuntimeLab.unity', 'ErrorLab.unity', 'Accent.mat', 'Floor.mat', 'Runtime/Mover.cs', 'Runtime/RuntimeErrorProbe.cs', 'Runtime/RuntimeLab.Runtime.asmdef']) {
+    assert.ok(fs.existsSync(path.join(runtimeDir, file)), `${file} missing`)
+  }
+  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(runtimeDir, 'RuntimeLab.unity'))).digest('hex').toUpperCase(), 'FF2D5C3A47A7B1EC44C1FF499304EEDE114F8D2060BE38A5AAE13524C53068EC')
+  for (const [file, bytes, colorType, width, height] of [
+    ['Previews/runtime-f3.png', 57822, 2, 480, 270],
+    ['Previews/runtime-f35.png', 56355, 2, 480, 270],
+    ['Previews/error-runtime.png', 26670, 2, 320, 180],
+  ]) {
+    const filePath = path.join(probeRoot, file)
+    const buffer = fs.readFileSync(filePath)
+    assert.equal(buffer.length, bytes, `${file} size changed`)
+    assert.deepEqual(imageDimensions(filePath), { width, height, format: 'png' })
+    assert.equal(buffer[25], colorType, `${file} PNG color type`)
+  }
+  assert.notDeepEqual(fs.readFileSync(path.join(probeRoot, 'Previews/runtime-f3.png')), fs.readFileSync(path.join(probeRoot, 'Previews/runtime-f35.png')))
+  assert.equal(fs.existsSync(path.join(probeRoot, 'Previews/neg-camera.png')), false, 'failed runtime preview must not leave a PNG')
+
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  assert.equal(probeTasks.tasks[0].id, 'T1')
+  assert.equal(probeTasks.tasks[0].status, 'done')
+  const latestEvidence = probeTasks.tasks[0].evidence.at(-1)
+  const editModeCheck = latestEvidence.verified.checks.find(check => check.tests && check.tests.platform === 'EditMode')
+  assert.ok(editModeCheck, 'EditMode check missing from runtime-preview probe evidence')
+  assert.equal(editModeCheck.tests.passed, 9)
+  assert.equal(editModeCheck.tests.total, 9)
+  const runtimeCheckIds = latestEvidence.verified.checks.map(check => check.job_id)
+  for (const id of ['job-my07zykg-a7d3', 'job-my0807ch-64ba', 'job-my080fqv-403b']) assert.ok(runtimeCheckIds.includes(id), `missing runtime job ${id}`)
   const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
   assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
   assert.equal(probeProject.gates.find(gate => gate.id === 'G1').status, 'pending')

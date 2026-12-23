@@ -93,6 +93,8 @@ namespace GameHarness.Bridge
         public bool loop;
         public int frame_rate;
         public BridgeAnimationCurveSpec[] curves;
+        public int wait_frames;
+        public string camera_path;
     }
 
     [Serializable]
@@ -360,6 +362,15 @@ namespace GameHarness.Bridge
         public string preview_animation_object_path;
         public float preview_animation_time;
         public float preview_animation_length;
+        public string runtime_scene_path;
+        public int runtime_frames;
+        public float runtime_time_seconds;
+        public float runtime_realtime_seconds;
+        public int runtime_object_count;
+        public int runtime_console_error_count;
+        public string[] runtime_console_errors;
+        public string runtime_camera_path;
+        public bool runtime_camera_created;
 
         public BridgeResponse()
         {
@@ -414,6 +425,9 @@ namespace GameHarness.Bridge
             animation_curves = new BridgeAnimationCurveInfo[0];
             preview_animation_clip_path = "";
             preview_animation_object_path = "";
+            runtime_scene_path = "";
+            runtime_console_errors = new string[0];
+            runtime_camera_path = "";
         }
     }
 
@@ -421,9 +435,10 @@ namespace GameHarness.Bridge
     /// Controlled batchmode bridge: one action per Unity process, JSON request in and
     /// JSON response out. Enabled only through `game_unity_editor` (env paths).
     /// </summary>
+    [InitializeOnLoad]
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.21";
+        public const string BridgeVersion = "0.7.22";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
@@ -445,6 +460,32 @@ namespace GameHarness.Bridge
         private const int MaxAnimationBindings = 64;
         private const int MaxAnimationFrameRate = 240;
         private const float MaxAnimationTime = 3600f;
+        private const int MaxRuntimeWaitFrames = 600;
+        private const int MaxRuntimeConsoleErrorSamples = 20;
+        private const int MaxRuntimeConsoleLogBytes = 256 * 1024;
+        private const int RuntimePreviewTimeoutSeconds = 90;
+        private const string RuntimeStateEnv = "GAME_HARNESS_BRIDGE_STATE";
+        private const string RuntimeKeepAliveEnv = "GAME_HARNESS_BRIDGE_KEEP_ALIVE";
+        private static RuntimePreviewState runtimeState;
+        private static string runtimeStatePath = "";
+        private static BridgeRequest runtimeRequest;
+        private static BridgeResponse runtimeResponse;
+        private static readonly object runtimeLogLock = new object();
+
+        [Serializable]
+        public class RuntimePreviewState
+        {
+            public bool active;
+            public string request_path;
+            public string response_path;
+            public string state_path;
+            public string error_log_path;
+            public string stage;
+            public int start_frame;
+            public float start_time;
+            public float start_realtime;
+            public long started_utc_ticks;
+        }
 
         private sealed class PreviewSettings
         {
@@ -474,11 +515,319 @@ namespace GameHarness.Bridge
             }
         }
 
+        static HarnessBridge()
+        {
+            if (Environment.GetEnvironmentVariable(RuntimeKeepAliveEnv) != "1") return;
+            try { TryLoadRuntimeState(); } catch { }
+        }
+
+        private static void TryLoadRuntimeState()
+        {
+            string statePath = (Environment.GetEnvironmentVariable(RuntimeStateEnv) ?? "").Trim();
+            if (statePath.Length == 0 || !File.Exists(statePath)) return;
+            RuntimePreviewState state = JsonUtility.FromJson<RuntimePreviewState>(File.ReadAllText(statePath, Encoding.UTF8));
+            if (state == null || !state.active) return;
+            if (string.IsNullOrEmpty(state.request_path) || !File.Exists(state.request_path)) return;
+            runtimeState = state;
+            runtimeStatePath = statePath;
+            runtimeRequest = JsonUtility.FromJson<BridgeRequest>(File.ReadAllText(state.request_path, Encoding.UTF8));
+            runtimeResponse = new BridgeResponse();
+            runtimeResponse.action = "capture_runtime_preview";
+            HookRuntimePreview();
+        }
+
+        private static void HookRuntimePreview()
+        {
+            EditorApplication.update -= RuntimePreviewUpdate;
+            EditorApplication.update += RuntimePreviewUpdate;
+            Application.logMessageReceived -= OnRuntimePreviewLog;
+            Application.logMessageReceived += OnRuntimePreviewLog;
+        }
+
+        private static void SaveRuntimeState()
+        {
+            if (runtimeState == null || string.IsNullOrEmpty(runtimeStatePath)) return;
+            string dir = Path.GetDirectoryName(runtimeStatePath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllText(runtimeStatePath, JsonUtility.ToJson(runtimeState, true), new UTF8Encoding(false));
+        }
+
+        private static void OnRuntimePreviewLog(string condition, string stackTrace, LogType type)
+        {
+            if (runtimeState == null || runtimeState.stage == "done") return;
+            if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
+            string trace = stackTrace ?? "";
+            if (trace.Contains("UnityEditor.Search.SearchDatabase") || trace.Contains("UnityEditor.Search.SearchInit")) return;
+            string line = "[" + type + "] " + (condition ?? "").Replace("\r", " ").Replace("\n", " ");
+            if (line.Length > 500) line = line.Substring(0, 500);
+            lock (runtimeLogLock)
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(runtimeState.error_log_path)) return;
+                    if (File.Exists(runtimeState.error_log_path) && new FileInfo(runtimeState.error_log_path).Length > MaxRuntimeConsoleLogBytes) return;
+                    File.AppendAllText(runtimeState.error_log_path, line + "\n", new UTF8Encoding(false));
+                }
+                catch { }
+            }
+        }
+
+        private static string[] ReadRuntimeConsoleErrors(out int count)
+        {
+            count = 0;
+            var samples = new List<string>();
+            string errorPath = runtimeState != null ? runtimeState.error_log_path : "";
+            if (string.IsNullOrEmpty(errorPath) || !File.Exists(errorPath)) return samples.ToArray();
+            string[] lines;
+            try { lines = File.ReadAllLines(errorPath, Encoding.UTF8); }
+            catch { return samples.ToArray(); }
+            foreach (string raw in lines)
+            {
+                string line = (raw ?? "").Trim();
+                if (line.Length == 0) continue;
+                count++;
+                if (samples.Count < MaxRuntimeConsoleErrorSamples)
+                    samples.Add(line.Length > 300 ? line.Substring(0, 300) : line);
+            }
+            return samples.ToArray();
+        }
+
+        private static void CleanupRuntimeStateFiles()
+        {
+            if (runtimeState == null) return;
+            try { if (!string.IsNullOrEmpty(runtimeStatePath) && File.Exists(runtimeStatePath)) File.Delete(runtimeStatePath); } catch { }
+            try { if (!string.IsNullOrEmpty(runtimeState.error_log_path) && File.Exists(runtimeState.error_log_path)) File.Delete(runtimeState.error_log_path); } catch { }
+            runtimeState.active = false;
+        }
+
+        private static void StartRuntimePreview(BridgeRequest request, string requestPath, string responsePath)
+        {
+            string sceneRaw = (request.scene_path ?? "").Trim();
+            if (sceneRaw.Length == 0) throw new Exception("scene_path is required for capture_runtime_preview");
+            string scenePath = NormalizeAssetPath(sceneRaw);
+            if (!scenePath.StartsWith("Assets/", StringComparison.Ordinal) || !scenePath.EndsWith(".unity", StringComparison.OrdinalIgnoreCase) || scenePath.Split('/').Contains(".."))
+                throw new Exception("scene_path must be an Assets/ .unity path without ..: " + sceneRaw);
+            if (!File.Exists(Path.Combine(ProjectRoot(), scenePath)))
+                throw new Exception("scene not found: " + scenePath);
+            string outputRaw = (request.output_path ?? "").Trim();
+            if (string.IsNullOrEmpty(outputRaw)) throw new Exception("output_path is required");
+            if (!outputRaw.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("output_path must end with .png");
+            string outputPath = Path.GetFullPath(outputRaw.Replace('/', Path.DirectorySeparatorChar));
+            int width = request.width > 0 ? request.width : 960;
+            int height = request.height > 0 ? request.height : 540;
+            ValidatePreviewSize(width, height);
+            if (request.wait_frames < 0 || request.wait_frames > MaxRuntimeWaitFrames)
+                throw new Exception("wait_frames must be between 0 and " + MaxRuntimeWaitFrames);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new Exception("editor is already in or entering Play Mode");
+            string dir = Path.GetDirectoryName(outputPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            string statePath = (Environment.GetEnvironmentVariable(RuntimeStateEnv) ?? "").Trim();
+            if (statePath.Length == 0) statePath = responsePath + ".runtime-state.json";
+            string errorPath = statePath + ".errors.log";
+            try { if (File.Exists(errorPath)) File.Delete(errorPath); } catch { }
+            runtimeStatePath = statePath;
+            runtimeState = new RuntimePreviewState
+            {
+                active = true,
+                request_path = requestPath,
+                response_path = responsePath,
+                state_path = statePath,
+                error_log_path = errorPath,
+                stage = "waiting_play",
+                started_utc_ticks = DateTime.UtcNow.Ticks,
+            };
+            runtimeRequest = request;
+            runtimeResponse = new BridgeResponse();
+            runtimeResponse.action = "capture_runtime_preview";
+            SaveRuntimeState();
+            HookRuntimePreview();
+            EditorApplication.EnterPlaymode();
+        }
+
+        private static void FailRuntimePreview(string message)
+        {
+            if (runtimeState != null)
+            {
+                runtimeState.stage = "done";
+                try { SaveRuntimeState(); } catch { }
+            }
+            Application.logMessageReceived -= OnRuntimePreviewLog;
+            EditorApplication.update -= RuntimePreviewUpdate;
+            if (runtimeResponse == null)
+            {
+                runtimeResponse = new BridgeResponse();
+                runtimeResponse.action = "capture_runtime_preview";
+            }
+            runtimeResponse.ok = false;
+            runtimeResponse.error = string.IsNullOrEmpty(message) ? "runtime preview failed" : message;
+            try
+            {
+                if (runtimeState != null && !string.IsNullOrEmpty(runtimeState.response_path))
+                    WriteResponse(runtimeState.response_path, runtimeResponse);
+            }
+            catch { }
+            CleanupRuntimeStateFiles();
+            Debug.LogError("[GameHarnessBridge] runtime preview failed: " + message);
+            EditorApplication.Exit(1);
+        }
+
+        private static void RuntimePreviewUpdate()
+        {
+            if (runtimeState == null || runtimeRequest == null || !runtimeState.active) return;
+            try
+            {
+                if (runtimeState.stage != "done" && DateTime.UtcNow.Ticks - runtimeState.started_utc_ticks > TimeSpan.FromSeconds(RuntimePreviewTimeoutSeconds).Ticks)
+                {
+                    FailRuntimePreview("timed out waiting for Play Mode runtime preview");
+                    return;
+                }
+                if (runtimeState.stage == "waiting_play")
+                {
+                    if (EditorApplication.isPlaying && !EditorApplication.isCompiling && !EditorApplication.isUpdating)
+                    {
+                        runtimeState.stage = "waiting_frames";
+                        runtimeState.start_frame = Time.frameCount;
+                        runtimeState.start_time = Time.time;
+                        runtimeState.start_realtime = Time.realtimeSinceStartup;
+                        SaveRuntimeState();
+                    }
+                    return;
+                }
+                if (runtimeState.stage == "waiting_frames")
+                {
+                    if (!EditorApplication.isPlaying)
+                    {
+                        FailRuntimePreview("Play Mode exited before runtime capture");
+                        return;
+                    }
+                    int elapsed = Time.frameCount - runtimeState.start_frame;
+                    if (elapsed < 0)
+                    {
+                        runtimeState.start_frame = Time.frameCount;
+                        SaveRuntimeState();
+                        return;
+                    }
+                    if (elapsed < runtimeRequest.wait_frames) return;
+                    CaptureRuntimePreviewNow(elapsed);
+                }
+            }
+            catch (Exception ex)
+            {
+                FailRuntimePreview(ex.Message);
+            }
+        }
+
+        private static void CaptureRuntimePreviewNow(int elapsedFrames)
+        {
+            runtimeState.stage = "done";
+            SaveRuntimeState();
+            Application.logMessageReceived -= OnRuntimePreviewLog;
+            EditorApplication.update -= RuntimePreviewUpdate;
+            Scene scene = SceneManager.GetActiveScene();
+            string outputPath = Path.GetFullPath((runtimeRequest.output_path ?? "").Replace('/', Path.DirectorySeparatorChar));
+            int width = runtimeRequest.width > 0 ? runtimeRequest.width : 960;
+            int height = runtimeRequest.height > 0 ? runtimeRequest.height : 540;
+            Color background = ParsePreviewBackground(runtimeRequest);
+            Camera cam = null;
+            string cameraPath = "";
+            bool cameraCreated = false;
+            try
+            {
+                string requestedCameraPath = NormalizeObjectPath(runtimeRequest.camera_path ?? "");
+                if (!string.IsNullOrEmpty(requestedCameraPath))
+                {
+                    GameObject cameraObject = FindByPath(scene, requestedCameraPath);
+                    if (cameraObject == null) throw new Exception("camera object not found: " + requestedCameraPath);
+                    cam = cameraObject.GetComponent<Camera>();
+                    if (cam == null) throw new Exception("object has no Camera component: " + requestedCameraPath);
+                    cameraPath = PathOf(cam.transform);
+                }
+                else
+                {
+                    cam = Camera.main;
+                    if (cam == null)
+                    {
+                        Camera[] cameras = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
+                        foreach (Camera candidate in cameras)
+                        {
+                            if (candidate != null && candidate.scene == scene && candidate.cameraType == CameraType.Game && candidate.enabled && candidate.gameObject.activeInHierarchy)
+                            {
+                                cam = candidate;
+                                break;
+                            }
+                        }
+                    }
+                    if (cam == null)
+                    {
+                        Bounds bounds;
+                        if (!TryGetRendererBounds(scene, out bounds))
+                            throw new Exception("scene has no enabled Camera and no Renderer to frame: " + (scene.path ?? ""));
+                        var cameraGo = new GameObject("GameHarnessRuntimePreviewCamera");
+                        SceneManager.MoveGameObjectToScene(cameraGo, scene);
+                        cam = cameraGo.AddComponent<Camera>();
+                        cam.clearFlags = CameraClearFlags.SolidColor;
+                        cam.backgroundColor = background;
+                        cam.nearClipPlane = 0.1f;
+                        cam.farClipPlane = 1000f;
+                        FramePreviewCamera(cam, bounds, width, height, new Vector3(0.65f, 0.45f, -1f), new PreviewSettings());
+                        cameraCreated = true;
+                    }
+                    if (cam != null) cameraPath = PathOf(cam.transform);
+                }
+                byte[] png = RenderCameraToPng(cam, width, height, null, false);
+                File.WriteAllBytes(outputPath, png);
+                int errorCount;
+                string[] errors = ReadRuntimeConsoleErrors(out errorCount);
+                int objectCount = 0;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                    objectCount += root.GetComponentsInChildren<Transform>(true).Length;
+                runtimeResponse.ok = true;
+                runtimeResponse.preview_kind = "runtime";
+                runtimeResponse.preview_asset_type = "scene";
+                runtimeResponse.preview_width = width;
+                runtimeResponse.preview_height = height;
+                runtimeResponse.preview_bytes = png.Length;
+                runtimeResponse.preview_transparent = false;
+                runtimeResponse.scene_path = scene.path ?? "";
+                runtimeResponse.runtime_scene_path = scene.path ?? "";
+                runtimeResponse.runtime_frames = elapsedFrames;
+                runtimeResponse.runtime_time_seconds = Mathf.Max(0f, Time.time - runtimeState.start_time);
+                runtimeResponse.runtime_realtime_seconds = Mathf.Max(0f, Time.realtimeSinceStartup - runtimeState.start_realtime);
+                runtimeResponse.runtime_object_count = objectCount;
+                runtimeResponse.runtime_console_error_count = errorCount;
+                runtimeResponse.runtime_console_errors = errors;
+                runtimeResponse.runtime_camera_path = cameraPath;
+                runtimeResponse.runtime_camera_created = cameraCreated;
+                runtimeResponse.message = "已生成运行态预览截图：scene · " + width + "×" + height + "（" + png.Length + " 字节）。场景：" + runtimeResponse.scene_path
+                    + " · Play Mode 第 " + elapsedFrames + " 帧 · 场景对象 " + objectCount + " · Console 错误 " + errorCount;
+                WriteResponse(runtimeState.response_path, runtimeResponse);
+            }
+            catch (Exception ex)
+            {
+                FailRuntimePreview(ex.Message);
+                return;
+            }
+            finally
+            {
+                if (cameraCreated && cam != null)
+                {
+                    try { UnityEngine.Object.Destroy(cam.gameObject); } catch { }
+                }
+            }
+            CleanupRuntimeStateFiles();
+            EditorApplication.Exit(0);
+        }
+
         public static void Run()
         {
             string requestPath = Environment.GetEnvironmentVariable("GAME_HARNESS_BRIDGE_REQUEST") ?? "";
             string responsePath = Environment.GetEnvironmentVariable("GAME_HARNESS_BRIDGE_RESPONSE") ?? "";
             var response = new BridgeResponse();
+            bool keepAlive = Environment.GetEnvironmentVariable(RuntimeKeepAliveEnv) == "1";
+            bool asyncRuntime = false;
             try
             {
                 if (string.IsNullOrEmpty(requestPath) || string.IsNullOrEmpty(responsePath))
@@ -489,6 +838,12 @@ namespace GameHarness.Bridge
                 if (request == null || string.IsNullOrEmpty(request.action))
                     throw new Exception("bridge request action is empty");
                 response.action = request.action;
+                if (request.action == "capture_runtime_preview")
+                {
+                    asyncRuntime = true;
+                    StartRuntimePreview(request, requestPath, responsePath);
+                    return;
+                }
                 Execute(request, response);
                 response.ok = true;
                 WriteResponse(responsePath, response);
@@ -500,6 +855,12 @@ namespace GameHarness.Bridge
                 response.error = ex.Message;
                 try { WriteResponse(responsePath, response); } catch { }
                 Debug.LogError("[GameHarnessBridge] failed: " + ex);
+                if (asyncRuntime || keepAlive)
+                {
+                    CleanupRuntimeStateFiles();
+                    EditorApplication.Exit(1);
+                    return;
+                }
                 throw;
             }
         }
@@ -543,6 +904,7 @@ namespace GameHarness.Bridge
                 case "get_animation_clip": GetAnimationClip(request, response); break;
                 case "set_animation_clip": SetAnimationClip(request, response); break;
                 case "capture_preview": CapturePreview(request, response); break;
+                case "capture_runtime_preview": throw new Exception("capture_runtime_preview is handled asynchronously by Run");
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
                 case "get_renderer_materials": GetRendererMaterials(request, response); break;
