@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.12 更新）
+# Game Harness 项目方案（V0.7.13 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,11 +23,16 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
+- **V0.7.13 已验证部分（2026-12-23 · 材质属性读写）**：
+  - `game_unity_editor` 新增 `get_material` / `set_material`（编辑器桥 20 动作）：按 `material_path` 读取 shader、keywords 与属性（`float / range / int / color / vector / texture`，贴图带 scale/offset；`get_material` 最多 256 项并标截断）；`set_material` 按 `properties` 写入并/或替换 `keywords`（`[]` 清空，省略不改），单次最多 64 项属性、先整批校验后保存一次，失败不落盘。
+  - 真实 Unity 暴露并修正 API 细节：ShaderLab 旧式 `Int` 实际以 float 存储、`ShaderUtil` 报 `Float`；真正整数须声明 `Integer`，桥用 `Material.GetInteger/SetInteger` 读写（`GetInt/SetInt` 读不到 `Integer` 槽位）。
+  - 新探针 `examples/probes/material-edit`（RollBall 同源自建）：全类型写入 `job-mxzj11iv-d7d8`、只改关键字 `job-mxzj19ig-2b53`、读回 `job-mxzj1guq-c33b`；贴图/关键字设置与清空 `job-mxzj21hv-9b29` / `job-mxzj291v-80fd` / `job-mxzj2geg-2796`；四类负向拒绝（类型错、未知属性、缺失贴图、重复属性）全部失败且材质不变（`job-mxzj2ubp-e8a9` / `job-mxzj32bs-bb36` / `job-mxzj39v3-8623` / `job-mxzj3h7p-714d`，复核 `job-mxzj3ori-d9c8`）。EditMode 首轮 `job-mxzj404m-ad61` 8/9（测试误用 `GetInt`），改用 `GetInteger` 后 `job-mxzj4fyj-b5c0` **9/9 通过**并回填 T1 done / G0 passed；G1–G5 pending。
+  - 全量 **59/59** 单测通过（新增材质参数/关键字/输出格式校验、探针源码与账本守护、模板同步守护）；`npm run check` 通过；模板与全部探针桥（9 份）、`package.json` 同步 `0.7.13`；未打 release 包。
 - **V0.7.12 已验证部分（2026-12-23 · PlayMode 运行时测试预设）**：
   - 新增 `unity_playmode_tests` 预设（`-batchmode -nographics -runTests -testPlatform PlayMode`），测试 XML 按 job 隔离为 `test-results/playmode-<jobId>.xml`；`parseNUnitXml` 读取 `<property name="platform">`，诊断与 `verifyEvidence` 在 XML 声明平台与预设不符时拒判（`EVIDENCE_TESTS_PLATFORM_MISMATCH` / 诊断未通过）。
   - 任务验收文本点名 `EditMode` 时必须提供 `unity_editmode_tests`，点名 `PlayMode` 时必须提供 `unity_playmode_tests`，两个平台都点名则两项都要有，只写“测试”则任一平台通过即可；均要求本任务 XML 全部通过（`EVIDENCE_TESTS_REQUIRED`）。
   - RollBall 模板补 `Assets/RollBall/Tests/PlayMode/` 测试夹具（2 项运行时测试），新探针 `examples/probes/playmode-tests` 真实 Unity 验证：首轮失败 `job-mxzieizl-14c0`（1/2，球速度被 `FixedUpdate` 覆盖）被正确诊断；修正夹具后 PlayMode `job-mxzifflm-f505` 2/2、`job-mxzigb7h-945f` 2/2 回填 T1，同工程 EditMode `job-mxzigjgq-d3ba` 7/7 回填 T2；用 EditMode job 给验收含 PlayMode 的 T1 标 done 被 `EVIDENCE_TESTS_REQUIRED` 拒绝；G0 passed。
-  - 全量 **58/58** 单测通过（新增 PlayMode 命令/XML 快照/平台诊断/验收平台校验），`npm run check` 通过；模板与 7 份探针桥及 `package.json` 同步 `0.7.12`；未打 release 包。
+  - 全量 **58/58** 单测通过（新增 PlayMode 命令/XML 快照/平台诊断/验收平台校验），`npm run check` 通过；当时模板与 7 份探针桥及 `package.json` 同步 `0.7.12`；未打 release 包。
 - **V0.7.11 已验证部分（2026-12-23 · 外部验证 E 与真实 MCP 客户端）**：
   - 陌生开源 Unity 6 游戏工程 `BayatGames/RedRunner`（MIT，master `0d96182b…`，声明 6000.2.6f2）在仓库外副本由 6000.7.1f1 打开（包 43→50、Test Framework 1.6.0→1.9.0）：`inspect`、`reference-study`（120 类 / 17 类设计信号）、`unity_compile`（`job-mxzh5qqb-2c28`）、自建 EditMode 夹具 **2/2**（`job-mxzh6lx8-2b5d`，真实 `OpenScene` 二进制 `Play.unity`）、Windows 构建（`job-mxzh7a6n-77b8`，`set_build_scenes` 显式设为 `Play.unity`，只打包 1 个场景）全部通过。
   - **18 个编辑器桥动作**在 RedRunner 验证副本逐项通过（T4，18 个 job 全 exit=0）；任务 T1–T5 全 `done`、G0 `passed`（`job-mxzheavw-ae37`）、G1–G5 `pending`；负向实测旧 job `EVIDENCE_JOB_STALE`、跨任务复用 `EVIDENCE_JOB_REUSED` 均被拒。
@@ -40,7 +45,7 @@
   - 桥与场景：`HarnessBridge.cs` 加 `BridgeVersion = "0.7.10"`，Node 侧按 `MIN_BRIDGE_VERSION` 拒绝缺失/过旧桥；`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建显式启用且存在的场景，缺失/空直接失败并输出场景清单，诊断校验清单数量；两份模板与 8 个 BuildGame 副本、7 份桥文件同步。
   - Sculta / APK：原生 sculta 必须 `--version` 报告 `0.4.7`（PATH 不兼容回退 npx，显式不兼容报错）；`script_path` 限 workspace 内 realpath 且 `.sculta` 后缀；同名输出默认拒绝覆盖（`SCULTA_TARGET_EXISTS`），`overwrite: true` 先备份 `.bak-<时间戳>` 并移除本次未生成的旧 PNG/GLB；APK 中央目录/条目数设上限，条目改为 64 KB 分块流式解压并硬截断输出（`uncompSize=0` zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），`libunity.so` 版本检测流式扫描不保留双份大内存。
   - 同步与文档：新增模板桥/构建脚本/示例副本/package 版本同步守护测试；`listJobs` 过滤遗留 `*.spec.json`；README 去掉状态表与历史小节双重记账；`npm run check` 纳入 `lib/ledger.mjs`；`npm test` 55/55 通过（含宿主 Windows 真实环境运行）；V0.7.9 的 4 个旧探针桥已同步为 0.7.10（旧桥拒绝由单测桩覆盖）。
-- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收），`npm run check` 通过。
+- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写），`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -265,6 +270,14 @@
 - [x] 工具描述/CLI 帮助同步；RollBall 模板与 `examples/probes/playmode-tests` 同步 PlayMode 测试夹具；新增单测（58/58）覆盖命令、XML 快照、平台误配、任务验收拒判
 - [x] 真实 Unity 6000.7.1f1 探针：失败/通过/同工程 EditMode 共存/平台错配拒判/签名证据回填 T1+T2/G0 均验证；文档更新；桥与包版本 0.7.12（未打 release 包）
 - [ ] 后续：测试过滤/覆盖率；外部工程 PlayMode 复验；渲染画面/输入验证仍不在 PlayMode 批处理范围内
+
+### V0.7.13 — 材质属性读写（已完成）
+
+- [x] `lib/unity.mjs` / `lib/tools.mjs`：`game_unity_editor` 新增 `get_material` / `set_material`（20 动作）；材质属性 `float / range / int / color / vector / texture`，贴图支持 `scale` / `offset`，支持 `keywords` 替换（`[]` 清空）；参数预校验（最多 64 项属性/关键字、重复键/非法路径/非法标识符拒绝）
+- [x] `HarnessBridge.cs`：基于 `ShaderUtil` 枚举 shader 属性，读取/写入材质并输出 `shader / keywords / material_properties`；`Integer` 属性用 `GetInteger/SetInteger`；整批预校验后保存一次，类型不符、未知属性、缺失贴图、重复属性拒绝且不落盘；`get_material` 上限 256 项并标 `properties_truncated`
+- [x] 新探针 `examples/probes/material-edit`：原创最小 shader（Color/Range/Float/Vector/Integer/2D/Toggle 关键字）、自生成 4×4 棋盘贴图、两份材质与 `MaterialEditTests`；真实 Unity 跑通全部正/负路径与清空路径，EditMode **9/9 通过**（首轮 8/9 为测试误用 `GetInt`），T1 done / G0 passed
+- [x] 单元测试 59/59 通过（含材质参数校验、输出格式、探针源码与账本守护、模板/9 份探针桥同步守卫）；`npm run check` 通过；文档同步；桥与包版本 `0.7.13`（未打 release 包）
+- [ ] 后续：材质数组/纹理数组、预制体内嵌材质覆写、网格字段直接编辑、跨调用事务回滚、测试过滤/覆盖率、外部工程复验材质新动作
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

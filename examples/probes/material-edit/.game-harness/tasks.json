@@ -1,0 +1,67 @@
+{
+  "next_task": 2,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "验证材质属性读写（get_material / set_material）",
+      "description": "在独立 material-edit 探针里用真实 Unity 验证材质属性读取、写入、贴图与关键字，以及负向拒绝不落盘。",
+      "acceptance": "EditMode 测试覆盖并通过材质属性读写（MaterialEditTests 断言最终材质与清空结果，XML 平台为 EditMode）",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzj4fyj-b5c0 passed；EditMode 9/9 通过",
+          "at": "2026-12-23T02:44:39.767Z",
+          "verified": {
+            "text": "job-mxzj4fyj-b5c0 passed；EditMode 9/9 通过",
+            "job_ids": [
+              "job-mxzj4fyj-b5c0"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzj4fyj-b5c0",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T02:44:23.374Z",
+                "finished_at": "2026-12-23T02:44:33.885Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\material-edit\\.game-harness\\jobs\\job-mxzj4fyj-b5c0.log",
+                "tests": {
+                  "total": 9,
+                  "passed": 9,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\material-edit\\.game-harness\\test-results\\editmode-job-mxzj4fyj-b5c0.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "9/9 通过"
+                },
+                {
+                  "passed": 9,
+                  "total": 9,
+                  "raw": "EditMode 9/9"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T02:44:39.770Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T02:40:22.575Z",
+      "updated_at": "2026-12-23T02:44:39.770Z"
+    }
+  ]
+}

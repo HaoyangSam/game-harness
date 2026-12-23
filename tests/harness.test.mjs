@@ -21,7 +21,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
@@ -2231,12 +2231,172 @@ test('buildRequestPayload validates component actions, properties and batch pref
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'), err => err.code === 'BRIDGE_OUTDATED' && /BridgeVersion/.test(err.message))
   fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.9"; switch (request.action) { case "get_component": break; }', 'utf8')
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /0\.7\.9/.test(err.message))
-  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.12"; switch (request.action) { case "get_hierarchy": break; }', 'utf8')
+  const currentBridgeVersion = MIN_BRIDGE_VERSION
+  fs.writeFileSync(stubPath, `public const string BridgeVersion = "${currentBridgeVersion}"; switch (request.action) { case "get_hierarchy": break; }`, 'utf8')
   assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_hierarchy'))
   assert.throws(() => assertBridgeActionSupport(bridgeStub, 'get_component'), err => err.code === 'BRIDGE_OUTDATED' && /get_component/.test(err.message))
-  fs.writeFileSync(stubPath, 'public const string BridgeVersion = "0.7.12"; case "get_component":', 'utf8')
+  fs.writeFileSync(stubPath, `public const string BridgeVersion = "${currentBridgeVersion}"; case "get_component":`, 'utf8')
   assert.doesNotThrow(() => assertBridgeActionSupport(bridgeStub, 'get_component'))
   fs.rmSync(temp, { recursive: true, force: true })
+})
+
+test('buildRequestPayload validates material actions, properties, keywords and output formatting', () => {
+  const base = { material_path: 'Assets/Game/MaterialLab/Accent.mat' }
+  const get = buildRequestPayload('get_material', base)
+  assert.equal(get.action, 'get_material')
+  assert.equal(get.material_path, base.material_path)
+  assert.equal('save' in get, false)
+  assert.equal('properties' in get, false)
+  assert.equal('keywords' in get, false)
+
+  const set = buildRequestPayload('set_material', {
+    ...base,
+    properties: [
+      { name: '_Color', type: 'color', value: [0.85, 0.33, 0.18, 1] },
+      { name: '_Glossiness', type: 'range', value: 0.4 },
+      { name: '_Metallic', type: 'float', value: 0.25 },
+      { name: '_Mode', type: 'int', value: 2 },
+      { name: '_Outline', type: 'vector', value: [1, 2, 3, 4] },
+      { name: '_MainTex', type: 'texture', value: 'Assets/Game/MaterialLab/Grid.png', scale: [2, 3], offset: [0.1, 0.2] },
+      { name: '_Detail', type: 'texture', value: null },
+    ],
+    keywords: ['_EMISSION', '_EMISSION', '_ALPHATEST_ON'],
+  })
+  assert.equal(set.action, 'set_material')
+  assert.equal('save' in set, false)
+  assert.deepEqual(set.properties, [
+    { name: '_Color', type: 'color', vector_value: [0.85, 0.33, 0.18, 1] },
+    { name: '_Glossiness', type: 'range', float_value: 0.4 },
+    { name: '_Metallic', type: 'float', float_value: 0.25 },
+    { name: '_Mode', type: 'int', int_value: 2 },
+    { name: '_Outline', type: 'vector', vector_value: [1, 2, 3, 4] },
+    { name: '_MainTex', type: 'texture', string_value: 'Assets/Game/MaterialLab/Grid.png', scale: [2, 3], offset: [0.1, 0.2] },
+    { name: '_Detail', type: 'texture', string_value: '' },
+  ])
+  assert.deepEqual(set.keywords, ['_EMISSION', '_ALPHATEST_ON'])
+
+  const keywordsOnly = buildRequestPayload('set_material', { ...base, keywords: [] })
+  assert.deepEqual(keywordsOnly.keywords, [])
+  assert.equal('properties' in keywordsOnly, false)
+  const propsOnly = buildRequestPayload('set_material', { ...base, properties: [{ name: '_Metallic', type: 'float', value: 0.5 }] })
+  assert.equal('keywords' in propsOnly, false)
+  const colorThree = buildRequestPayload('set_material', { ...base, properties: [{ name: '_Color', type: 'color', value: [0.1, 0.2, 0.3] }] })
+  assert.deepEqual(colorThree.properties[0].vector_value, [0.1, 0.2, 0.3])
+
+  assert.throws(() => buildRequestPayload('get_material', {}), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_material', { material_path: 'Assets/Game/MaterialLab/Accent.png' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_material', { ...base, properties: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_material', { ...base, keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_material', { ...base, component_type: 'Renderer' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_material', { ...base, component_index: 0 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', {}), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { material_path: 'Assets/A.png', keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', base), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, properties: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, properties: 'x' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, properties: [] , keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, keywords: 'x' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, component_type: 'Renderer', keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, component_index: 0, keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, keywords: Array.from({ length: 65 }, (_, i) => `_K${i}`) }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, properties: Array.from({ length: 65 }, (_, i) => ({ name: `_P${i}`, type: 'float', value: 0 })) }), err => err.code === 'INVALID_INPUT')
+  for (const keyword of ['', 'bad keyword', '1BAD', 'A'.repeat(129)]) {
+    assert.throws(() => buildRequestPayload('set_material', { ...base, keywords: [keyword] }), err => err.code === 'INVALID_INPUT')
+  }
+  assert.throws(() => buildRequestPayload('set_material', { ...base, keywords: [123] }), err => err.code === 'INVALID_INPUT')
+
+  const badProp = (property) => () => buildRequestPayload('set_material', {
+    ...base,
+    properties: [{ name: '_Metallic', type: 'float', value: 0.5, ...property }],
+  })
+  assert.throws(badProp({ name: '' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'bool' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ extra: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ component_type: 'Renderer' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_material', { ...base, properties: [{ name: '_Metallic', type: 'float' }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ value: '0.5' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'range', value: null }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'int', value: 1.5 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'color', value: [1, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'color', value: [1, 1, 1, 1, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'vector', value: [1, 2, 3] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'texture', value: 3 }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'texture', value: 'Grid.png' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'texture', value: 'Assets/../secret.png' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'texture', value: 'Assets/A.png', scale: [1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ type: 'texture', value: 'Assets/A.png', offset: [1, 2, 3] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ scale: [1, 2] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(badProp({ offset: [1, 2] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_component', { scene_path: 'Assets/A.unity', object_path: 'A', component_type: 'Rigidbody', keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_object', { scene_path: 'Assets/A.unity', object_path: 'A', new_name: 'B', keywords: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('create_material', { material_path: 'Assets/A.mat', properties: [] }), err => err.code === 'INVALID_INPUT')
+
+  const formatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-material', exit_code: 0 },
+    response: {
+      action: 'get_material',
+      asset_path: base.material_path,
+      shader: 'Standard',
+      keywords: ['_EMISSION'],
+      count: 4,
+      properties_truncated: false,
+      material_properties: [
+        { name: '_Color', type: 'color', value: '0.85,0.33,0.18,1', editable: true, scale: [], offset: [] },
+        { name: '_Glossiness', type: 'range', value: '0.4', editable: true, scale: [], offset: [] },
+        { name: '_MainTex', type: 'texture', value: 'Assets/Game/MaterialLab/Grid.png', editable: true, scale: [2, 3], offset: [0.1, 0.2] },
+        { name: '_Detail', type: 'texture', value: '', editable: true, scale: [1, 1], offset: [0, 0] },
+      ],
+    },
+  })
+  assert.match(formatted, /编辑器动作完成：get_material · job job-test-material/)
+  assert.match(formatted, /Shader：Standard/)
+  assert.match(formatted, /Keywords：_EMISSION/)
+  assert.match(formatted, /材质属性数量：4/)
+  assert.match(formatted, /- _Color = 0\.85,0\.33,0\.18,1 · color/)
+  assert.match(formatted, /- _Glossiness = 0\.4 · range/)
+  assert.match(formatted, /- _MainTex = Assets\/Game\/MaterialLab\/Grid\.png · texture · scale=2,3 offset=0\.1,0\.2/)
+  assert.match(formatted, /- _Detail = （空） · texture · scale=1,1 offset=0,0/)
+  assert.match(formatted, /资源：Assets\/Game\/MaterialLab\/Accent\.mat/)
+
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    for (const action of ['get_material', 'set_material']) {
+      assert.ok(editorTool.parameters.properties.action.enum.includes(action))
+      assert.match(bridge, new RegExp(`case "${action}"`))
+    }
+    for (const fragment of ['GetMaterial(', 'SetMaterial(', 'PlanMaterialProperty(', 'BridgeMaterialPropertyInfo', 'MaxMaterialProperties', 'material.SetInteger(', 'material.GetInteger(', 'material.shaderKeywords = keywords']) {
+      assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
+    }
+  }
+  const probeRoot = path.join(root, 'examples', 'probes', 'material-edit')
+  const probeShader = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'MaterialLab', 'ProbeSurface.shader'), 'utf8')
+  assert.match(probeShader, /_SampleCount \("Sample Count", Integer\) = 3/)
+  assert.match(probeShader, /_TintVector \("Tint Vector", Vector\)/)
+  assert.match(probeShader, /\[Toggle\(_CUSTOM_EMISSION\)\]/)
+  const probeTest = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'MaterialLab', 'Tests', 'Editor', 'MaterialEditTests.cs'), 'utf8')
+  assert.match(probeTest, /GetInteger\("_SampleCount"\)/)
+  assert.match(probeTest, /GetTextureScale\("_MainTex"\)/)
+  assert.match(probeTest, /Assert\.IsNull\(material\.GetTexture\("_MainTex"\), ".*"\)/)
+  const probeProject = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'project.json'), 'utf8'))
+  assert.equal(probeProject.gates.find(gate => gate.id === 'G0').status, 'passed')
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  assert.equal(probeTasks.tasks[0].id, 'T1')
+  assert.equal(probeTasks.tasks[0].status, 'done')
+  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.platform, 'EditMode')
+  assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.passed, 9)
+  for (const type of MATERIAL_PROPERTY_TYPES) {
+    assert.ok(editorTool.parameters.properties.properties.items.properties.type.enum.includes(type))
+  }
+  assert.equal(editorTool.parameters.properties.keywords.type, 'array')
+  assert.equal(editorTool.parameters.properties.keywords.maxItems, 64)
+  assert.equal(typeof editorTool.parameters.properties.properties.items.properties.scale, 'object')
+  assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
+  assert.match(skill.content, /get_material/)
+  assert.match(skill.content, /set_material/)
+  assert.match(skill.content, /版本低于 0\.7\.13/)
 })
 
 test('grid-content schema and validator accept the shipped template content and reject cross-field errors', () => {

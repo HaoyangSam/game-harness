@@ -50,6 +50,7 @@ namespace GameHarness.Bridge
         public int component_index;
         public bool has_component_index;
         public BridgePropertySpec[] properties;
+        public string[] keywords;
     }
 
     [Serializable]
@@ -63,6 +64,8 @@ namespace GameHarness.Bridge
         public string string_value;
         public string component_type;
         public float[] vector_value;
+        public float[] scale;
+        public float[] offset;
     }
 
     [Serializable]
@@ -73,6 +76,17 @@ namespace GameHarness.Bridge
         public string value;
         public string component_type;
         public bool editable;
+    }
+
+    [Serializable]
+    public class BridgeMaterialPropertyInfo
+    {
+        public string name;
+        public string type;
+        public string value;
+        public bool editable;
+        public float[] scale;
+        public float[] offset;
     }
 
     [Serializable]
@@ -138,6 +152,9 @@ namespace GameHarness.Bridge
         public int component_count;
         public BridgePropertyInfo[] properties;
         public bool properties_truncated;
+        public string shader;
+        public string[] keywords;
+        public BridgeMaterialPropertyInfo[] material_properties;
 
         public BridgeResponse()
         {
@@ -160,6 +177,9 @@ namespace GameHarness.Bridge
             component_type = "";
             component_full_type = "";
             properties = new BridgePropertyInfo[0];
+            shader = "";
+            keywords = new string[0];
+            material_properties = new BridgeMaterialPropertyInfo[0];
         }
     }
 
@@ -169,8 +189,9 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.12";
+        public const string BridgeVersion = "0.7.13";
         private const int MaxAssets = 200;
+        private const int MaxMaterialProperties = 256;
 
         public static void Run()
         {
@@ -227,6 +248,8 @@ namespace GameHarness.Bridge
                 case "set_component": SetComponent(request, response); break;
                 case "remove_component": RemoveComponent(request, response); break;
                 case "create_material": CreateMaterial(request, response); break;
+                case "get_material": GetMaterial(request, response); break;
+                case "set_material": SetMaterial(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
                 case "assign_material": AssignMaterial(request, response); break;
                 case "set_build_scenes": SetBuildScenes(request, response); break;
@@ -1135,6 +1158,268 @@ namespace GameHarness.Bridge
             AssetDatabase.Refresh();
             response.asset_path = materialPath;
             response.message = "已创建/更新材质。";
+        }
+
+        private class MaterialPropertyPlan
+        {
+            public int index;
+            public string name;
+            public ShaderUtil.ShaderPropertyType type;
+            public Texture texture;
+        }
+
+        private static Material LoadMaterialAsset(BridgeRequest request)
+        {
+            string raw = (request.material_path ?? "").Trim();
+            if (string.IsNullOrEmpty(raw)) throw new Exception("material_path is required");
+            string materialPath = NormalizeAssetPath(raw);
+            if (!materialPath.EndsWith(".mat", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("material_path must end with .mat");
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            if (material == null) throw new Exception("material not found: " + materialPath);
+            if (material.shader == null) throw new Exception("material has no shader: " + materialPath);
+            return material;
+        }
+
+        private static string MaterialPropertyTypeLabel(ShaderUtil.ShaderPropertyType type)
+        {
+            switch (type)
+            {
+                case ShaderUtil.ShaderPropertyType.Color: return "color";
+                case ShaderUtil.ShaderPropertyType.Vector: return "vector";
+                case ShaderUtil.ShaderPropertyType.Float: return "float";
+                case ShaderUtil.ShaderPropertyType.Range: return "range";
+                case ShaderUtil.ShaderPropertyType.Int: return "int";
+                case ShaderUtil.ShaderPropertyType.TexEnv: return "texture";
+                default: return "unsupported";
+            }
+        }
+
+        private static int FindMaterialPropertyIndex(Shader shader, string name)
+        {
+            int count = ShaderUtil.GetPropertyCount(shader);
+            for (int i = 0; i < count; i++)
+            {
+                if (string.Equals(ShaderUtil.GetPropertyName(shader, i), name, StringComparison.Ordinal)) return i;
+            }
+            return -1;
+        }
+
+        private static string AvailableMaterialPropertyNames(Shader shader, int limit)
+        {
+            int count = ShaderUtil.GetPropertyCount(shader);
+            var names = new List<string>();
+            for (int i = 0; i < count && names.Count < limit; i++)
+                names.Add(ShaderUtil.GetPropertyName(shader, i));
+            if (count > names.Count) names.Add("...");
+            return string.Join(", ", names.ToArray());
+        }
+
+        private static void FillMaterialResponse(Material material, string materialPath, BridgeResponse response)
+        {
+            Shader shader = material.shader;
+            response.asset_path = materialPath;
+            response.shader = shader == null ? "" : shader.name;
+            response.keywords = material.shaderKeywords ?? new string[0];
+            int count = shader == null ? 0 : ShaderUtil.GetPropertyCount(shader);
+            int limit = Math.Min(count, MaxMaterialProperties);
+            var list = new List<BridgeMaterialPropertyInfo>();
+            for (int i = 0; i < limit; i++)
+            {
+                string name = ShaderUtil.GetPropertyName(shader, i);
+                ShaderUtil.ShaderPropertyType type = ShaderUtil.GetPropertyType(shader, i);
+                var info = new BridgeMaterialPropertyInfo
+                {
+                    name = name,
+                    type = MaterialPropertyTypeLabel(type),
+                    value = "",
+                    editable = true,
+                    scale = new float[0],
+                    offset = new float[0],
+                };
+                switch (type)
+                {
+                    case ShaderUtil.ShaderPropertyType.Color:
+                    {
+                        Color color = material.GetColor(name);
+                        info.value = FormatNumbers(color.r, color.g, color.b, color.a);
+                        break;
+                    }
+                    case ShaderUtil.ShaderPropertyType.Vector:
+                    {
+                        Vector4 vector = material.GetVector(name);
+                        info.value = FormatNumbers(vector.x, vector.y, vector.z, vector.w);
+                        break;
+                    }
+                    case ShaderUtil.ShaderPropertyType.Float:
+                    case ShaderUtil.ShaderPropertyType.Range:
+                        info.value = material.GetFloat(name).ToString("G9", CultureInfo.InvariantCulture);
+                        break;
+                    case ShaderUtil.ShaderPropertyType.Int:
+                        info.value = material.GetInteger(name).ToString(CultureInfo.InvariantCulture);
+                        break;
+                    case ShaderUtil.ShaderPropertyType.TexEnv:
+                    {
+                        Texture texture = material.GetTexture(name);
+                        info.value = texture == null ? "" : (AssetDatabase.GetAssetPath(texture) ?? "");
+                        Vector2 scale = material.GetTextureScale(name);
+                        Vector2 offset = material.GetTextureOffset(name);
+                        info.scale = new float[] { scale.x, scale.y };
+                        info.offset = new float[] { offset.x, offset.y };
+                        break;
+                    }
+                    default:
+                        info.type = "unsupported";
+                        info.editable = false;
+                        info.value = "<" + type + ">";
+                        break;
+                }
+                list.Add(info);
+            }
+            response.material_properties = list.ToArray();
+            response.count = count;
+            response.properties_truncated = count > limit;
+        }
+
+        private static void GetMaterial(BridgeRequest request, BridgeResponse response)
+        {
+            Material material = LoadMaterialAsset(request);
+            FillMaterialResponse(material, NormalizeAssetPath(request.material_path), response);
+            response.message = "已读取材质属性。";
+        }
+
+        private static MaterialPropertyPlan PlanMaterialProperty(Shader shader, BridgePropertySpec spec, int index)
+        {
+            if (spec == null) throw new Exception("properties[" + index + "] must not be null");
+            string name = (spec.name ?? "").Trim();
+            if (string.IsNullOrEmpty(name)) throw new Exception("properties[" + index + "].name is required");
+            int propertyIndex = FindMaterialPropertyIndex(shader, name);
+            if (propertyIndex < 0)
+            {
+                throw new Exception("properties[" + index + "] material property not found: " + name + " (available: " + AvailableMaterialPropertyNames(shader, 24) + ")");
+            }
+            ShaderUtil.ShaderPropertyType actual = ShaderUtil.GetPropertyType(shader, propertyIndex);
+            string actualLabel = MaterialPropertyTypeLabel(actual);
+            string requested = (spec.type ?? "").Trim().ToLowerInvariant();
+            bool compatible = (actual == ShaderUtil.ShaderPropertyType.Float || actual == ShaderUtil.ShaderPropertyType.Range)
+                ? (requested == "float" || requested == "range")
+                : string.Equals(requested, actualLabel, StringComparison.Ordinal);
+            if (!compatible)
+                throw new Exception("properties[" + index + "].type is " + (string.IsNullOrEmpty(requested) ? "(empty)" : requested) + ", but material property " + name + " is " + actualLabel);
+            var plan = new MaterialPropertyPlan { index = index, name = name, type = actual, texture = null };
+            switch (actual)
+            {
+                case ShaderUtil.ShaderPropertyType.Color:
+                    if (spec.vector_value == null || (spec.vector_value.Length != 3 && spec.vector_value.Length != 4))
+                        throw new Exception("properties[" + index + "] color property " + name + " needs 3 or 4 numbers");
+                    break;
+                case ShaderUtil.ShaderPropertyType.Vector:
+                    if (spec.vector_value == null || spec.vector_value.Length != 4)
+                        throw new Exception("properties[" + index + "] vector property " + name + " needs 4 numbers");
+                    break;
+                case ShaderUtil.ShaderPropertyType.Float:
+                case ShaderUtil.ShaderPropertyType.Range:
+                case ShaderUtil.ShaderPropertyType.Int:
+                    break;
+                case ShaderUtil.ShaderPropertyType.TexEnv:
+                    if (spec.scale != null && spec.scale.Length != 2)
+                        throw new Exception("properties[" + index + "].scale needs 2 numbers");
+                    if (spec.offset != null && spec.offset.Length != 2)
+                        throw new Exception("properties[" + index + "].offset needs 2 numbers");
+                    string rawTexture = (spec.string_value ?? "").Trim();
+                    if (rawTexture.Length > 0)
+                    {
+                        string texturePath = NormalizeAssetPath(rawTexture);
+                        plan.texture = AssetDatabase.LoadAssetAtPath<Texture>(texturePath);
+                        if (plan.texture == null)
+                            throw new Exception("properties[" + index + "] texture not found: " + rawTexture);
+                    }
+                    break;
+                default:
+                    throw new Exception("properties[" + index + "] material property type is unsupported: " + actual);
+            }
+            return plan;
+        }
+
+        private static void SetMaterial(BridgeRequest request, BridgeResponse response)
+        {
+            Material material = LoadMaterialAsset(request);
+            Shader shader = material.shader;
+            bool hasProperties = request.properties != null;
+            bool hasKeywords = request.keywords != null;
+            if (!hasProperties && !hasKeywords)
+                throw new Exception("set_material requires properties or keywords");
+            if (hasProperties && request.properties.Length == 0)
+                throw new Exception("properties must not be empty; omit it when only changing keywords");
+            if (hasProperties && request.properties.Length > 64)
+                throw new Exception("properties supports at most 64 entries");
+
+            var plans = new List<MaterialPropertyPlan>();
+            if (hasProperties)
+            {
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < request.properties.Length; i++)
+                {
+                    MaterialPropertyPlan plan = PlanMaterialProperty(shader, request.properties[i], i);
+                    if (!seen.Add(plan.name))
+                        throw new Exception("properties contains duplicate material property: " + plan.name);
+                    plans.Add(plan);
+                }
+            }
+
+            string[] keywords = null;
+            if (hasKeywords)
+            {
+                if (request.keywords.Length > 64)
+                    throw new Exception("keywords supports at most 64 entries");
+                var seenKeywords = new HashSet<string>(StringComparer.Ordinal);
+                var keywordList = new List<string>();
+                foreach (string rawKeyword in request.keywords)
+                {
+                    string keyword = (rawKeyword ?? "").Trim();
+                    if (string.IsNullOrEmpty(keyword))
+                        throw new Exception("keywords must not contain empty values");
+                    if (keyword.IndexOfAny(new char[] { ' ', '\t', '\r', '\n' }) >= 0)
+                        throw new Exception("keyword contains whitespace: " + keyword);
+                    if (seenKeywords.Add(keyword)) keywordList.Add(keyword);
+                }
+                keywords = keywordList.ToArray();
+            }
+
+            for (int i = 0; i < plans.Count; i++)
+            {
+                MaterialPropertyPlan plan = plans[i];
+                BridgePropertySpec spec = request.properties[plan.index];
+                switch (plan.type)
+                {
+                    case ShaderUtil.ShaderPropertyType.Color:
+                        material.SetColor(plan.name, ToColor(spec.vector_value, Color.white));
+                        break;
+                    case ShaderUtil.ShaderPropertyType.Vector:
+                        material.SetVector(plan.name, new Vector4(spec.vector_value[0], spec.vector_value[1], spec.vector_value[2], spec.vector_value[3]));
+                        break;
+                    case ShaderUtil.ShaderPropertyType.Float:
+                    case ShaderUtil.ShaderPropertyType.Range:
+                        material.SetFloat(plan.name, spec.float_value);
+                        break;
+                    case ShaderUtil.ShaderPropertyType.Int:
+                        material.SetInteger(plan.name, spec.int_value);
+                        break;
+                    case ShaderUtil.ShaderPropertyType.TexEnv:
+                        material.SetTexture(plan.name, plan.texture);
+                        if (spec.scale != null && spec.scale.Length == 2)
+                            material.SetTextureScale(plan.name, new Vector2(spec.scale[0], spec.scale[1]));
+                        if (spec.offset != null && spec.offset.Length == 2)
+                            material.SetTextureOffset(plan.name, new Vector2(spec.offset[0], spec.offset[1]));
+                        break;
+                }
+            }
+            if (keywords != null) material.shaderKeywords = keywords;
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            FillMaterialResponse(material, NormalizeAssetPath(request.material_path), response);
+            response.message = "已更新材质属性。";
         }
 
         private static void CreatePrefab(BridgeRequest request, BridgeResponse response)

@@ -10,17 +10,18 @@
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
-## 当前状态：V0.7.12 PlayMode 运行时测试预设（2026-12-23）
+## 当前状态：V0.7.13 材质属性读写（2026-12-23）
 
 环境：Windows 10 IoT 企业版 LTSC 21H2 · Unity Hub 4.0.3 · **Unity 6000.7.1f1** · Node 22.23.2 · i5-10400 / 16GB / GT 730 2GB。
 
 | 项目 | 状态 |
 | --- | --- |
-| 单元测试与检查 | **58/58 通过**（`npm test`）；`npm run check` 通过（含新增 `lib/ledger.mjs`） |
+| 单元测试与检查 | **59/59 通过**（`npm test`）；`npm run check` 通过（含 `lib/ledger.mjs`） |
 | 软件版 CLI | 已完成：`doctor / init / mode / status / scaffold / inspect / editor / diagnose / art-inspect / sculta / content-validate / context-export / reference-study / rea-analyze / tool / preset / wait / cancel / jobs / mcp / tools` |
 | MCP stdio 服务器 | 已完成：`initialize / tools/list / tools/call` + `resources/list|read`（工作流 skill）+ `prompts/list|get`（`game-harness-workflow`） |
 | DSH 插件 | 已完成；注册 **27** 个 `game_*` 工具（与软件版共用 `lib/tools.mjs`） |
-| V0.7.12 PlayMode 测试预设 | 新增 `unity_playmode_tests`（`-batchmode -nographics -runTests -testPlatform PlayMode`），测试 XML 按 job 隔离为 `test-results/playmode-<jobId>.xml`；NUnit 解析读取 XML `platform` 属性，证据回查与诊断会拒绝平台不匹配（`EVIDENCE_TESTS_PLATFORM_MISMATCH` / 诊断未通过）。任务验收文本提到 `EditMode` 必须提供 `unity_editmode_tests`、提到 `PlayMode` 必须提供 `unity_playmode_tests`，两者都提到则两项都要有，只写“测试”则任一平台通过即可（均要求本任务 XML 全通过）。RollBall 模板补 PlayMode 测试样例；新探针 `examples/probes/playmode-tests` 真实验证：首轮失败 job `job-mxzieizl-14c0` 被正确诊断 1/2 失败，修正夹具后 PlayMode `job-mxzifflm-f505` **2/2 通过**、`job-mxzigb7h-945f` 回填 T1，同工程 EditMode `job-mxzigjgq-d3ba` **7/7** 回填 T2；用 EditMode job 给验收含 PlayMode 的 T1 标 done 被 `EVIDENCE_TESTS_REQUIRED` 拒绝；G0 passed，T1/T2 done；模板与探针桥/package 同步 `0.7.12` |
+| V0.7.13 材质属性读写 | `game_unity_editor` 新增 `get_material` / `set_material`（动作数 20）：按 `material_path` 读取 shader、keywords 与属性（`float / range / int / color / vector / texture`，贴图另带 scale/offset）；`set_material` 按 `properties` 写入并/或替换 `keywords`（`[]` 清空），整批先校验后保存一次，失败不落盘。真实 Unity 细节：ShaderLab `Integer` 对应 `int` 且必须用 `Material.GetInteger/SetInteger`（旧 `Int` 是 float 存储，按 `float` 读写）。新探针 `examples/probes/material-edit` 真实跑通：全类型写入 `job-mxzj11iv-d7d8`、只改关键字 `job-mxzj19ig-2b53`、贴图与关键字清空 `job-mxzj291v-80fd`、四类负向拒绝均失败且不落盘（`job-mxzj2ubp-e8a9` / `job-mxzj32bs-bb36` / `job-mxzj39v3-8623` / `job-mxzj3h7p-714d`）；EditMode 首轮 `job-mxzj404m-ad61` 因测试误用 `GetInt` 8/9，改用 `GetInteger` 后 `job-mxzj4fyj-b5c0` **9/9 通过**并回填 T1 done / G0 passed；全部模板与探针桥、`package.json` 同步 `0.7.13` |
+| V0.7.12 PlayMode 测试预设 | 新增 `unity_playmode_tests`（`-batchmode -nographics -runTests -testPlatform PlayMode`），测试 XML 按 job 隔离为 `test-results/playmode-<jobId>.xml`；NUnit 解析读取 XML `platform` 属性，证据回查与诊断会拒绝平台不匹配（`EVIDENCE_TESTS_PLATFORM_MISMATCH` / 诊断未通过）。任务验收文本提到 `EditMode` 必须提供 `unity_editmode_tests`、提到 `PlayMode` 必须提供 `unity_playmode_tests`，两者都提到则两项都要有，只写“测试”则任一平台通过即可（均要求本任务 XML 全通过）。RollBall 模板补 PlayMode 测试样例；新探针 `examples/probes/playmode-tests` 真实验证：首轮失败 job `job-mxzieizl-14c0` 被正确诊断 1/2 失败，修正夹具后 PlayMode `job-mxzifflm-f505` **2/2 通过**、`job-mxzigb7h-945f` 回填 T1，同工程 EditMode `job-mxzigjgq-d3ba` **7/7** 回填 T2；用 EditMode job 给验收含 PlayMode 的 T1 标 done 被 `EVIDENCE_TESTS_REQUIRED` 拒绝；G0 passed，T1/T2 done（该版本当时同步 `0.7.12`） |
 | V0.7.11 外部验证与二进制 inspect 边界 | RedRunner（MIT，Unity 6，master `0d96182b…`）仓库外验证：`inspect`、`reference-study`（120 类/17 类设计信号）、`unity_compile`（`job-mxzh5qqb-2c28`）、自建 EditMode 夹具 **2/2**（`job-mxzh6lx8-2b5d`，真实打开二进制 `Play.unity`）、Windows 构建（`job-mxzh7a6n-77b8`，仅打包 `Assets/Scenes/Play.unity`）、**18 个编辑器桥动作全部通过**（T4）；签名账本 T1–T5 全 done、G0 passed，旧 job 被 `EVIDENCE_JOB_STALE` 拒绝、跨任务复用被 `EVIDENCE_JOB_REUSED` 拒绝，G1–G5 保持 pending。修复 `inspect` 对二进制序列化场景/预制体/Build Settings 误报“0 对象/0 场景”：显式标记 `binary_serialized`、计入数量并发出提醒，提示用 `get_hierarchy` / `project_info` 读取；新增单测（56/56）。真实 **Claude Code 2.1.337** 以临时 `--mcp-config` 调用 `game_project_get` / `game_unity_inspect` 成功，非法 job id 返回 `INVALID_ID`；模板与探针桥同步为 `0.7.11` |
 | V0.7.10 证据链与任务监管 | `lib/ledger.mjs` 为 job 记录写 HMAC-SHA256 签名（密钥默认 `~/.game-harness/ledger.key`，可用 `GAME_HARNESS_LEDGER_KEY_FILE` 覆盖），runner 记录日志 `log_sha256` 与测试 XML `xml_sha256`；`verifyEvidence` 回查签名、状态/退出码、日志/XML 摘要、任务时效（晚于任务工作基线或阶段门上次更新）与跨任务复用，校验 evidence 数字声明；任务 `done` 重验全部已存证据，验收含测试字样时强制 `unity_editmode_tests` 且 XML 全通过。**这是防误改/防直接手写，不是 OS 权限隔离；能读密钥者可重签。** 启动锁只覆盖 harness 自己发起的引擎预设/桥任务，`game_custom_run` 直接调 Unity 不经过锁；`listJobs` 跳过遗留 `*.spec.json` |
 | V0.7.10 内容、桥与构建 | `grid-content.json` 校验升级为 token 级严格检查（拒绝重复键与 `20.0`/`3e0` 等数字 token），与 C# `GridContent.Parse` 对齐；`GridGameApp` 写 `grid-content-loaded|fallback` 日志与 smoke `content/contentSource`，诊断把回退判不通过；`HarnessBridge.cs` 增加 `BridgeVersion = "0.7.10"` 显式版本比对，`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建 enabled 且磁盘存在的场景（缺失/空直接失败并输出场景清单，诊断校验数量），不再全量发现或建占位场景 |
@@ -45,7 +46,7 @@
 | 工具 | 作用 | 实现边界 |
 | --- | --- | --- |
 | `game_unity_inspect` | 只读扫描 Unity 版本、包/Test Framework、场景/预制体/材质/脚本、asmdef 引用、构建场景与桥/构建脚本状态；静态诊断结构、缺失脚本、未解析 GUID、构建配置与 JSON 解析问题；二进制序列化场景/预制体/Build Settings 显式标未解析、不伪造空结构 | 直接读 `ProjectSettings`、`manifest.json`、`packages-lock.json`（Test Framework 回退）、`Assets` 与 `.meta` 索引，不启动 Unity、不改工程；二进制资源只做字节级识别与计数，需要层级/构建场景用编辑器桥 `get_hierarchy` / `project_info`；超限时提示截断 |
-| `game_unity_editor` | 受控编辑器桥（**18 动作**）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`add_objects`、`set_object`、`delete_object`、`instantiate_prefab`、`get_component`、`add_component`、`set_component`、`remove_component`、`create_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，经 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；桥文件只补缺失不覆盖，调用前按 `BridgeVersion >= 0.7.12` 与动作存在性检查，不满足报 `BRIDGE_OUTDATED`。`add_objects` 1–200 项，`primitive`/`mesh_path`/`prefab_path` 三选一互斥，按数组顺序解析父对象，整批预校验、失败不保存、成功保存一次；`set_object` 改名称/局部变换/父级/激活；`instantiate_prefab` 保留链接；组件动作基于 `SerializedObject` 顶层简单字段，禁止增删 `Transform`/`RectTransform` |
+| `game_unity_editor` | 受控编辑器桥（**20 动作**）：`project_info`、`list_assets`、`get_hierarchy`、`create_scene`、`add_object`、`add_objects`、`set_object`、`delete_object`、`instantiate_prefab`、`get_component`、`add_component`、`set_component`、`remove_component`、`create_material`、`get_material`、`set_material`、`create_prefab`、`assign_material`、`set_build_scenes`、`create_procedural_mesh` | 每次动作启动一次 Unity 批处理，经 `GAME_HARNESS_BRIDGE_REQUEST/RESPONSE` 传 JSON；桥文件只补缺失不覆盖，调用前按 `BridgeVersion >= 0.7.13` 与动作存在性检查，不满足报 `BRIDGE_OUTDATED`。`add_objects` 1–200 项，`primitive`/`mesh_path`/`prefab_path` 三选一互斥，按数组顺序解析父对象，整批预校验、失败不保存、成功保存一次；`set_object` 改名称/局部变换/父级/激活；`instantiate_prefab` 保留链接；组件动作基于 `SerializedObject` 顶层简单字段，禁止增删 `Transform`/`RectTransform`；材质动作基于 `ShaderUtil` 属性表，`get_material` 最多返回 256 项并带 `properties_truncated`，`set_material` 单次最多 64 项、整批校验后保存一次（`.mat` 资产，不动 shader，不含数组/纹理数组/实例覆写） |
 | `game_unity_diagnose` | 解析 job 日志与本任务隔离的 `test-results/editmode-<jobId>.xml` 或 `playmode-<jobId>.xml`：编译错误文件/行号/错误码、失败测试、测试统计与平台、构建失败与成功标记、打包场景清单、内容加载/回退信号 | 不读共享 `editmode.xml`、不用 mtime 兜底；`ok` 需 job passed、exit=0、日志非空、无编译/通用错误、测试 XML 全通过且 `platform` 与预设匹配（构建还需 `[GameHarness] Windows build scenes (N)` 与数量一致），内容回退判不通过 |
 | `game_art_inspect` | 统计模型/程序化网格/贴图/材质/音频/动画，读取 PNG/JPEG 尺寸与部分 `.meta`，检查 `ArtIncoming/` 队列与素材台账，给出美术路线（含可选 Sculta） | 只读；`.blend` 仅提醒导出 FBX/GLB |
 | `game_sculta_status` | 检查可选 Sculta：原生二进制（`SCULTA_BIN`/`sculta_bin`/PATH）须 `--version` 报告 `0.4.7`，PATH 不兼容回退 npx，显式不兼容报错；npx 固定 `sculta-3d@0.4.7`；列出内置 recipe | 不自动安装、不捆绑、不复制 GPL-3.0-or-later 源码或二进制 |
@@ -55,7 +56,7 @@
 说明与边界：
 
 - 目前是“窄而硬”的原语，不是通用 Unity C# 执行沙盒：桥支持固定动作集合，复杂逻辑仍走 `game_custom_run` 或直接写 C#/Editor 脚本；强模型上限不被限制。
-- 批处理每次新进程，`add_object / add_objects / set_object / delete_object / instantiate_prefab / get_component / add_component / set_component / remove_component / assign_material / create_prefab / get_hierarchy` 等应显式传 `scene_path`；一次布置多件道具/关卡模块用 `add_objects`，调整已有对象用 `set_object`，复制已有预制体用 `instantiate_prefab`；组件字段先用 `get_component` 查准字段名与类型再用 `add_component / set_component` 写入。
+- 批处理每次新进程，`add_object / add_objects / set_object / delete_object / instantiate_prefab / get_component / add_component / set_component / remove_component / assign_material / create_prefab / get_hierarchy` 等应显式传 `scene_path`；一次布置多件道具/关卡模块用 `add_objects`，调整已有对象用 `set_object`，复制已有预制体用 `instantiate_prefab`；组件字段先用 `get_component` 查准字段名与类型再用 `add_component / set_component` 写入；材质先用 `get_material` 查 shader、属性名与类型，再用 `set_material` 写入（ShaderLab 旧式 `Int` 按 `float` 读写；真正的 `Integer` 按 `int` 读写；`texture` 的 value 为 `Assets/` 贴图路径、空串或 null，可附 `scale`/`offset`；`keywords` 是替换语义）。
 - 桥文件自举只补缺失：旧工作区不会自动升级，调用前 `assertBridgeActionSupport` 会按 `BridgeVersion` 拒绝旧桥；请从 `templates/rollball-3d/Assets/GameHarness/Editor/HarnessBridge.cs` 或 `templates/unity-slice/...` 更新（两份模板与全部探针桥哈希一致）。
 - 构建脚本自举：`unity_build_windows` 缺少 `BuildWindows` 时自动补装通用 `Assets/GameHarness/Editor/BuildGame.cs`，已有同名类但缺方法抛 `BUILD_HELPER_CONFLICT`。`BuildGame.cs` **只构建 `EditorBuildSettings` 中 enabled 且磁盘存在的场景**；没有任何启用场景或启用场景文件缺失直接失败并提示先 `set_build_scenes`，不再自动发现 `Assets` 全量场景或建占位场景；诊断要求日志 `[GameHarness] Windows build scenes (N)` 数量与列表一致。默认输出 `Builds/Windows/GameHarness.exe`（`GAME_HARNESS_BUILD_DIR` 可覆盖目录）。
 - 证据纪律：`game_task_update` / `game_gate_set` 的 `evidence` 必须包含真实 `job_id`；工具回查签名、状态/退出码、日志与 XML 摘要、XML 平台、时间顺序、跨任务复用与数字声明；验收文本提到 `EditMode` 时必须提供通过的 `unity_editmode_tests` 证据，提到 `PlayMode` 时必须提供通过的 `unity_playmode_tests` 证据，两者都提到则两项都要有，只写“测试”时任一测试预设通过即可。HMAC 密钥默认 `~/.game-harness/ledger.key`（`GAME_HARNESS_LEDGER_KEY_FILE` 可覆盖），属于防误改/防手写而非 OS 隔离；旧版无签名 job 不被接受。
@@ -112,7 +113,7 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | `mode <guided\|free>` | 仅用户：切换项目模式并刷新 `AGENTS.md`；工具不提供代理改模式入口 |
 | `scaffold [--template grid\|rollball]` | 套用已验证的 Unity 模板（含 `HarnessBridge.cs` 与 `BuildGame.cs`，不覆盖已有文件） |
 | `inspect` | 只读检查 Unity 工程结构并做静态诊断 |
-| `editor <action> --json '<args>'` | 调用受控 Unity Editor 桥（18 动作：列资源/读层级/场景对象与组件/材质/预制体/程序化网格） |
+| `editor <action> --json '<args>'` | 调用受控 Unity Editor 桥（20 动作：列资源/读层级/场景对象与组件/材质创建与属性读写/预制体/程序化网格） |
 | `diagnose [jobId]` | 解析本任务隔离日志、EditMode/PlayMode XML（含平台校验）、内容信号与打包场景为结构化诊断；缺 XML 或平台不符标未验证/未通过 |
 | `content-validate [--file <path>]` | token 级校验 `grid-content.json`（重复键/小数与指数数字均拒绝），失败退出 1 |
 | `context-export [--stdout]` | 生成可选项目上下文快照 `.game-harness/context/project-context.json/.md` |
@@ -184,7 +185,7 @@ npx -y @deepseek-ai/dsh web
 | `game_engine_status` | 探测 Unity Hub / Unity Editor（当前不支持 Unreal） |
 | `game_unity_scaffold` | 套用已验证 Unity 模板：`grid` 或 `rollball`（含编辑器桥与构建脚本，不覆盖已有文件） |
 | `game_unity_inspect` | 只读检查 Unity 版本、包、场景/预制体/材质/脚本、asmdef 与构建场景，并给出静态诊断；二进制资源标未解析不报 0 对象 |
-| `game_unity_editor` | 受控 Editor 桥（18 动作）：场景/对象/批量对象/对象编辑与预制体实例化/组件增删与字段读写/材质/预制体/程序化网格/构建场景 |
+| `game_unity_editor` | 受控 Editor 桥（20 动作）：场景/对象/批量对象/对象编辑与预制体实例化/组件增删与字段读写/材质创建与属性读写/预制体/程序化网格/构建场景 |
 | `game_unity_diagnose` | 解析 job 日志、本任务隔离的 EditMode/PlayMode XML（含 platform 校验）、内容加载信号与打包场景清单；缺 XML、平台不符或 `tests === null` 判未验证/失败 |
 | `game_art_inspect` | 美术资产与导入队列检查：模型/程序化网格/贴图尺寸/音频/材质/台账/路线建议 |
 | `game_content_validate` | 严格校验 `grid-content.json`（字段/范围/引用/楼层覆盖/容量/升级池），拒绝重复键和小数/指数数字 token |
@@ -205,7 +206,7 @@ npx -y @deepseek-ai/dsh web
 
 ```powershell
 Set-Location "C:\Users\admin\Documents\game-harness"
-npm test                 # 58 个单元测试
+npm test                 # 59 个单元测试
 npm run check            # 语法检查（含 lib/ledger.mjs）
 node examples/probes/reference-js-analysis/acceptance-cases.mjs  # REA 行为规格 11 条验收用例
 node scripts/doctor.mjs  # 探测 Unity
@@ -237,8 +238,8 @@ game-harness/
 │  ├─ rea.mjs                ← REA 6.0.0 调用 + 证据摘要 + 授权/路径边界
 │  ├─ content.mjs            ← grid-content.json 严格 token 校验与 schema 约束
 │  └─ context.mjs            ← 可选项目上下文快照（.game-harness/context/）
-├─ templates/unity-slice/    ← GridRun 2D 模板（含 MetaProgress、HarnessBridge 0.7.12、BuildGame、grid-content）
-├─ templates/rollball-3d/    ← RollBall 3D 物理模板（含 HarnessBridge 0.7.12、BuildGame、EditMode + PlayMode 测试）
+├─ templates/unity-slice/    ← GridRun 2D 模板（含 MetaProgress、HarnessBridge 0.7.13、BuildGame、grid-content）
+├─ templates/rollball-3d/    ← RollBall 3D 物理模板（含 HarnessBridge 0.7.13、BuildGame、EditMode + PlayMode 测试）
 ├─ templates/sculta-props/   ← 8 个 MIT Sculta 道具模板脚本 + recipes.json + README
 ├─ examples/first-slice/     ← GridRun 示例项目 + 真实签名账本（G0/G1/G2/G4 passed，G3 2/5） + 设计文档/试玩记录
 ├─ examples/probes/roll-ball/           ← RollBall 3D 物理基础探针
@@ -247,8 +248,9 @@ game-harness/
 ├─ examples/probes/art-pipeline/        ← 美术管线探针（6 程序化网格 + Showcase 场景）
 ├─ examples/probes/sculta-props/        ← Sculta 道具模板与批量搭建探针（8 recipe + 竞技场构建/冒烟）
 ├─ examples/probes/scene-edit/          ← 场景对象编辑探针（set_object/delete_object/instantiate_prefab）
-├─ examples/probes/component-edit/      ← 组件字段与批量预制体探针（18 动作、EditMode 8/8 + 构建/冒烟）
+├─ examples/probes/component-edit/      ← 组件字段与批量预制体探针（EditMode 8/8 + 构建/冒烟）
 ├─ examples/probes/playmode-tests/      ← PlayMode 测试预设探针（EditMode 7/7 + PlayMode 2/2 + 平台证据拒判）
+├─ examples/probes/material-edit/       ← 材质属性读写探针（get_material/set_material、EditMode 9/9、T1 done/G0 passed）
 ├─ examples/probes/reference-unity-study/ ← REA 参考拆解报告与证据（自建 RollBall 构建/源码）
 ├─ examples/probes/reference-js/        ← 自建授权 JS 参考样本
 ├─ examples/probes/reference-js-analysis/ ← REA 摘要 → 行为规格 → 11 条验收用例
@@ -259,7 +261,7 @@ game-harness/
 ├─ docs/ENGINE_SETUP.md      ← LTSC 安装记录与 Unity 指引
 ├─ docs/MCP_SETUP.md         ← MCP 接入示例
 ├─ docs/WORKFLOW.md          ← guided/free 工作流、证据与任务纪律
-└─ tests/harness.test.mjs    ← 58 个单元测试（含模板同步守护、PlayMode 平台校验与二进制 inspect 边界）
+└─ tests/harness.test.mjs    ← 59 个单元测试（含模板同步守护、材质动作校验、PlayMode 平台校验与二进制 inspect 边界）
 ```
 
 ## 许可与边界

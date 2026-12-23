@@ -1,4 +1,4 @@
-# AI 开发工作流（V0.7.12）
+# AI 开发工作流（V0.7.13）
 
 ## 先看项目模式
 
@@ -22,12 +22,12 @@
 
 ```text
 game_unity_inspect                         ← 看版本/包/场景/预制体/材质/asmdef/构建场景 + 静态诊断（缺失脚本/未解析 GUID/结构/构建配置）
-game_unity_editor(action=...)              ← 列资源、读层级、建场景/对象/材质/预制体、赋材质、设构建场景
+game_unity_editor(action=...)              ← 列资源、读层级、建场景/对象/材质/预制体、赋材质、读写材质与组件属性、设构建场景
 game_preset_run(unity_compile|unity_editmode_tests|unity_playmode_tests|unity_build_windows)
 → game_unity_diagnose(job_id)              ← 文件/行号/错误码、失败测试、统计与测试平台
 ```
 
-批处理每次启动新 Unity 进程：`add_object` / `add_objects` / `set_object` / `delete_object` / `instantiate_prefab` / `get_component` / `add_component` / `set_component` / `remove_component` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。一次布置多件道具/关卡模块用 `add_objects`（1–200 项，父对象放在数组靠前，整批预校验、失败不保存、成功只保存一次；每项可用 `primitive` / `mesh_path` / `prefab_path` 之一，`prefab_path` 批量实例化已有 `.prefab` 并保留链接），别为每个对象各启动一次 Unity；调整已有对象用 `set_object`（只改传入的 `new_name`/`parent`/`position`/`rotation`/`scale`/`active`，空 `parent` 移到场景根），删除用 `delete_object`，复制已有预制体用 `instantiate_prefab`（保留预制体链接，缺失预制体或重复路径会拒绝）。配置组件时先用 `get_component` 按 `object_path` + `component_type`（重名组件加 `component_index`）查看准确字段名/类型/是否可编辑，再用 `add_component` / `set_component` 的 `properties` 写入（支持 float / int / bool / string / enum / vector2 / vector3 / vector4 / color / object；object 支持场景对象路径与 `Assets/` 资产路径；任一字段失败整批不保存），用 `remove_component` 移除组件，禁止增删 `Transform`/`RectTransform`。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。旧工作区自带旧版 `HarnessBridge.cs` 不会被自动覆盖，调用新动作会在启动 Unity 前收到 `BRIDGE_OUTDATED`，先从 `templates/rollball-3d/Assets/GameHarness/Editor/HarnessBridge.cs` 更新（两份模板哈希一致）。
+批处理每次启动新 Unity 进程：`add_object` / `add_objects` / `set_object` / `delete_object` / `instantiate_prefab` / `get_component` / `add_component` / `set_component` / `remove_component` / `assign_material` / `create_prefab` / `get_hierarchy` 等请显式传 `scene_path`。一次布置多件道具/关卡模块用 `add_objects`（1–200 项，父对象放在数组靠前，整批预校验、失败不保存、成功只保存一次；每项可用 `primitive` / `mesh_path` / `prefab_path` 之一，`prefab_path` 批量实例化已有 `.prefab` 并保留链接），别为每个对象各启动一次 Unity；调整已有对象用 `set_object`（只改传入的 `new_name`/`parent`/`position`/`rotation`/`scale`/`active`，空 `parent` 移到场景根），删除用 `delete_object`，复制已有预制体用 `instantiate_prefab`（保留预制体链接，缺失预制体或重复路径会拒绝）。配置组件时先用 `get_component` 按 `object_path` + `component_type`（重名组件加 `component_index`）查看准确字段名/类型/是否可编辑，再用 `add_component` / `set_component` 的 `properties` 写入（支持 float / int / bool / string / enum / vector2 / vector3 / vector4 / color / object；object 支持场景对象路径与 `Assets/` 资产路径；任一字段失败整批不保存），用 `remove_component` 移除组件，禁止增删 `Transform`/`RectTransform`。材质先用 `get_material` 按 `material_path` 读取 shader、keywords 与属性（type 为 float / range / int / color / vector / texture，texture 的 value 为贴图 `Assets/` 路径并带 scale/offset），再用 `set_material` 按同形状 `properties` 写入（float 与 range 互通；color 接受 3 或 4 个 0–1 数字；vector 为 4 个数字；texture 的 value 为 `Assets/` 贴图路径、空串或 null 清除，可附 2 数字的 scale/offset），也可传 `keywords` 替换关键字（`[]` 清空，省略不改）；整批先校验后保存一次，失败不落盘。注意 ShaderLab 旧式 `Int` 属性实际按 float 存储，读取会返回 `float`，须按 `float` 编辑；真正整数须在 shader 中声明 `Integer`，读取返回 `int` 并由桥用 `GetInteger/SetInteger` 读写。固定动作覆盖不了的操作再用 `game_custom_run` 或直接写 Editor 脚本；工具层不限制强模型。旧工作区自带旧版 `HarnessBridge.cs` 不会被自动覆盖，调用新动作会在启动 Unity 前收到 `BRIDGE_OUTDATED`，先从 `templates/rollball-3d/Assets/GameHarness/Editor/HarnessBridge.cs` 更新（模板与探针桥哈希一致）。
 
 `game_unity_inspect` 对 Unity 二进制序列化资源（非 `%YAML`，如 RedRunner 的场景/预制体/Build Settings）只做字节级识别并显式标记 `binary_serialized`/未解析，不会把它们当空 YAML 报“0 对象/0 场景”；需要场景层级时调用 `game_unity_editor get_hierarchy`，需要构建场景时调用 `project_info`。
 
