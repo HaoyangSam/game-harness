@@ -68,9 +68,57 @@
             },
             "verified_at": "2026-12-23T03:01:50.654Z"
           }
+        },
+        {
+          "note": "job-mxzw94w9-961c passed；EditMode 11/11 通过，覆盖 V0.7.17 网格属性与顶点编辑动作",
+          "at": "2026-12-23T08:52:12.551Z",
+          "verified": {
+            "text": "job-mxzw94w9-961c passed；EditMode 11/11 通过，覆盖 V0.7.17 网格属性与顶点编辑动作",
+            "job_ids": [
+              "job-mxzw94w9-961c"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzw94w9-961c",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T08:51:57.324Z",
+                "finished_at": "2026-12-23T08:52:07.289Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-edit\\.game-harness\\jobs\\job-mxzw94w9-961c.log",
+                "tests": {
+                  "total": 11,
+                  "passed": 11,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-edit\\.game-harness\\test-results\\editmode-job-mxzw94w9-961c.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 11,
+                  "total": 11,
+                  "raw": "11/11 通过"
+                },
+                {
+                  "passed": 11,
+                  "total": 11,
+                  "raw": "EditMode 11/11"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T08:52:12.551Z"
+          }
         }
       ],
-      "updated_at": "2026-12-23T03:01:50.654Z"
+      "updated_at": "2026-12-23T08:52:12.551Z"
     },
     {
       "id": "G1",
@@ -109,5 +157,5 @@
     }
   ],
   "created_at": "2026-12-23T02:57:29.862Z",
-  "updated_at": "2026-12-23T03:01:50.654Z"
+  "updated_at": "2026-12-23T08:52:12.551Z"
 }

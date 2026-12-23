@@ -58,6 +58,12 @@ namespace GameHarness.Bridge
         public bool recalculate_normals;
         public bool recalculate_tangents;
         public bool include_geometry;
+        public float[] normals;
+        public float[] tangents;
+        public float[] uvs;
+        public float[] colors;
+        public string[] clear_attributes;
+        public float[] vertices;
         public BridgeSubmeshSpec[] submeshes;
         public string asset_path;
         public string output_path;
@@ -196,6 +202,11 @@ namespace GameHarness.Bridge
         public bool geometry_truncated;
         public float[] mesh_vertices;
         public int[] mesh_triangles;
+        public float[] mesh_normals;
+        public float[] mesh_tangents;
+        public float[] mesh_uvs;
+        public float[] mesh_colors;
+        public string[] dropped_attributes;
         public BridgeMeshSubmeshInfo[] mesh_submeshes;
         public string preview_path;
         public string preview_kind;
@@ -233,6 +244,11 @@ namespace GameHarness.Bridge
             mesh_attributes = new string[0];
             mesh_vertices = new float[0];
             mesh_triangles = new int[0];
+            mesh_normals = new float[0];
+            mesh_tangents = new float[0];
+            mesh_uvs = new float[0];
+            mesh_colors = new float[0];
+            dropped_attributes = new string[0];
             mesh_submeshes = new BridgeMeshSubmeshInfo[0];
             preview_path = "";
             preview_kind = "";
@@ -246,13 +262,14 @@ namespace GameHarness.Bridge
     /// </summary>
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "0.7.16";
+        public const string BridgeVersion = "0.7.17";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
         private const int MaxMeshGeometryTriangles = 128;
         private const int MaxMeshTopologySubmeshes = 16;
         private const int MaxMeshTopologyIndices = 131072;
+        private const int MaxMeshVertices = 65536;
         private const int MinPreviewSize = 64;
         private const int MaxPreviewSize = 2048;
 
@@ -315,6 +332,8 @@ namespace GameHarness.Bridge
                 case "set_material": SetMaterial(request, response); break;
                 case "get_mesh": GetMesh(request, response); break;
                 case "set_mesh": SetMesh(request, response); break;
+                case "set_mesh_attributes": SetMeshAttributes(request, response); break;
+                case "set_mesh_vertices": SetMeshVertices(request, response); break;
                 case "set_mesh_topology": SetMeshTopology(request, response); break;
                 case "capture_preview": CapturePreview(request, response); break;
                 case "create_prefab": CreatePrefab(request, response); break;
@@ -1574,6 +1593,59 @@ namespace GameHarness.Bridge
             response.mesh_vertices = flatVertices.ToArray();
             bool truncated = vertices.Length > vertexLimit;
 
+            if (mesh.HasVertexAttribute(VertexAttribute.Normal))
+            {
+                Vector3[] normals = mesh.normals;
+                if (normals != null && normals.Length == vertices.Length)
+                {
+                    var flat = new List<float>(vertexLimit * 3);
+                    for (int i = 0; i < vertexLimit; i++)
+                    {
+                        flat.Add(normals[i].x); flat.Add(normals[i].y); flat.Add(normals[i].z);
+                    }
+                    response.mesh_normals = flat.ToArray();
+                }
+            }
+            if (mesh.HasVertexAttribute(VertexAttribute.Tangent))
+            {
+                Vector4[] tangents = mesh.tangents;
+                if (tangents != null && tangents.Length == vertices.Length)
+                {
+                    var flat = new List<float>(vertexLimit * 4);
+                    for (int i = 0; i < vertexLimit; i++)
+                    {
+                        flat.Add(tangents[i].x); flat.Add(tangents[i].y); flat.Add(tangents[i].z); flat.Add(tangents[i].w);
+                    }
+                    response.mesh_tangents = flat.ToArray();
+                }
+            }
+            if (mesh.HasVertexAttribute(VertexAttribute.TexCoord0))
+            {
+                Vector2[] attrs = mesh.uv;
+                if (attrs != null && attrs.Length == vertices.Length)
+                {
+                    var flat = new List<float>(vertexLimit * 2);
+                    for (int i = 0; i < vertexLimit; i++)
+                    {
+                        flat.Add(attrs[i].x); flat.Add(attrs[i].y);
+                    }
+                    response.mesh_uvs = flat.ToArray();
+                }
+            }
+            if (mesh.HasVertexAttribute(VertexAttribute.Color))
+            {
+                Color[] attrs = mesh.colors;
+                if (attrs != null && attrs.Length == vertices.Length)
+                {
+                    var flat = new List<float>(vertexLimit * 4);
+                    for (int i = 0; i < vertexLimit; i++)
+                    {
+                        flat.Add(attrs[i].r); flat.Add(attrs[i].g); flat.Add(attrs[i].b); flat.Add(attrs[i].a);
+                    }
+                    response.mesh_colors = flat.ToArray();
+                }
+            }
+
             var flatTriangles = new List<int>(Math.Min(totalTriangles, MaxMeshGeometryTriangles) * 3);
             int trianglesTaken = 0;
             for (int i = 0; i < mesh.subMeshCount; i++)
@@ -1751,6 +1823,300 @@ namespace GameHarness.Bridge
             if (recalcNormals) operations.Add("recalculate_normals");
             if (recalcTangents) operations.Add("recalculate_tangents");
             response.message = "已更新网格：" + string.Join(", ", operations.ToArray()) + "。";
+        }
+
+        private static void RequireFinite(float value, string where)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+                throw new Exception(where + " must be a finite number");
+        }
+
+        private static void SetMeshAttributes(BridgeRequest request, BridgeResponse response)
+        {
+            Mesh mesh = LoadMeshAsset(request);
+            string meshPath = NormalizeAssetPath(request.mesh_path);
+            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (request.include_geometry) throw new Exception("set_mesh_attributes does not accept include_geometry; use get_mesh");
+            if (request.translate != null && request.translate.Length > 0) throw new Exception("set_mesh_attributes does not accept translate; use set_mesh");
+            if (request.scale != null && request.scale.Length > 0) throw new Exception("set_mesh_attributes does not accept scale; use set_mesh");
+            if (request.flip_winding) throw new Exception("set_mesh_attributes does not accept flip_winding; use set_mesh");
+            if (request.recalculate_normals || request.recalculate_tangents)
+                throw new Exception("set_mesh_attributes does not accept recalculate_*; use set_mesh or set_mesh_topology");
+            if (request.vertices != null) throw new Exception("set_mesh_attributes does not accept vertices; use set_mesh_vertices");
+            if (request.submeshes != null) throw new Exception("set_mesh_attributes does not accept submeshes; use set_mesh_topology or set_mesh_vertices");
+            int vertexCount = mesh.vertexCount;
+            if (vertexCount <= 0) throw new Exception("mesh has no vertices: " + meshPath);
+
+            bool hasNormals = request.normals != null;
+            bool hasTangents = request.tangents != null;
+            bool hasUvs = request.uvs != null;
+            bool hasColors = request.colors != null;
+            int clearCount = request.clear_attributes == null ? 0 : request.clear_attributes.Length;
+            if (!hasNormals && !hasTangents && !hasUvs && !hasColors && clearCount == 0)
+                throw new Exception("set_mesh_attributes requires at least one of normals / tangents / uvs / colors / clear_attributes");
+
+            Vector3[] newNormals = null;
+            if (hasNormals)
+            {
+                if (request.normals.Length != vertexCount * 3)
+                    throw new Exception("normals length must equal 3×vertex count (" + (vertexCount * 3) + "), got " + request.normals.Length);
+                newNormals = new Vector3[vertexCount];
+                for (int i = 0; i < vertexCount; i++)
+                {
+                    float x = request.normals[i * 3];
+                    float y = request.normals[i * 3 + 1];
+                    float z = request.normals[i * 3 + 2];
+                    RequireFinite(x, "normals[" + i + "]");
+                    RequireFinite(y, "normals[" + i + "]");
+                    RequireFinite(z, "normals[" + i + "]");
+                    float mag = (float)Math.Sqrt(x * x + y * y + z * z);
+                    if (mag < 1e-4f || Math.Abs(mag - 1f) > 1e-3f)
+                        throw new Exception("normals[" + i + "] must be unit length (magnitude " + mag.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture) + ")");
+                    newNormals[i] = new Vector3(x / mag, y / mag, z / mag);
+                }
+            }
+
+            Vector4[] newTangents = null;
+            if (hasTangents)
+            {
+                if (request.tangents.Length != vertexCount * 4)
+                    throw new Exception("tangents length must equal 4×vertex count (" + (vertexCount * 4) + "), got " + request.tangents.Length);
+                newTangents = new Vector4[vertexCount];
+                for (int i = 0; i < vertexCount; i++)
+                {
+                    float x = request.tangents[i * 4];
+                    float y = request.tangents[i * 4 + 1];
+                    float z = request.tangents[i * 4 + 2];
+                    float w = request.tangents[i * 4 + 3];
+                    RequireFinite(x, "tangents[" + i + "]");
+                    RequireFinite(y, "tangents[" + i + "]");
+                    RequireFinite(z, "tangents[" + i + "]");
+                    RequireFinite(w, "tangents[" + i + "].w");
+                    float mag = (float)Math.Sqrt(x * x + y * y + z * z);
+                    if (mag < 1e-4f || Math.Abs(mag - 1f) > 1e-3f)
+                        throw new Exception("tangents[" + i + "] xyz must be unit length (magnitude " + mag.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture) + ")");
+                    if (Math.Abs(Math.Abs(w) - 1f) > 1e-3f)
+                        throw new Exception("tangents[" + i + "].w must be 1 or -1");
+                    newTangents[i] = new Vector4(x / mag, y / mag, z / mag, w > 0f ? 1f : -1f);
+                }
+            }
+
+            Vector2[] newUvs = null;
+            if (hasUvs)
+            {
+                if (request.uvs.Length != vertexCount * 2)
+                    throw new Exception("uvs length must equal 2×vertex count (" + (vertexCount * 2) + "), got " + request.uvs.Length);
+                newUvs = new Vector2[vertexCount];
+                for (int i = 0; i < vertexCount; i++)
+                {
+                    float u = request.uvs[i * 2];
+                    float v = request.uvs[i * 2 + 1];
+                    RequireFinite(u, "uvs[" + i + "]");
+                    RequireFinite(v, "uvs[" + i + "]");
+                    newUvs[i] = new Vector2(u, v);
+                }
+            }
+
+            Color[] newColors = null;
+            if (hasColors)
+            {
+                bool rgba = request.colors.Length == vertexCount * 4;
+                bool rgb = request.colors.Length == vertexCount * 3;
+                if (!rgba && !rgb)
+                    throw new Exception("colors length must equal 3×vertex count (" + (vertexCount * 3) + ") or 4×vertex count (" + (vertexCount * 4) + "), got " + request.colors.Length);
+                newColors = new Color[vertexCount];
+                for (int i = 0; i < vertexCount; i++)
+                {
+                    int stride = rgba ? 4 : 3;
+                    float r = request.colors[i * stride];
+                    float g = request.colors[i * stride + 1];
+                    float b = request.colors[i * stride + 2];
+                    float a = rgba ? request.colors[i * stride + 3] : 1f;
+                    RequireFinite(r, "colors[" + i + "]");
+                    RequireFinite(g, "colors[" + i + "]");
+                    RequireFinite(b, "colors[" + i + "]");
+                    RequireFinite(a, "colors[" + i + "]");
+                    if (r < 0f || r > 1f || g < 0f || g > 1f || b < 0f || b > 1f || a < 0f || a > 1f)
+                        throw new Exception("colors[" + i + "] components must be between 0 and 1");
+                    newColors[i] = new Color(r, g, b, a);
+                }
+            }
+
+            var clear = new List<string>();
+            if (request.clear_attributes != null)
+            {
+                var seen = new HashSet<string>();
+                for (int i = 0; i < request.clear_attributes.Length; i++)
+                {
+                    string raw = (request.clear_attributes[i] ?? "").Trim().ToLowerInvariant();
+                    string label;
+                    if (raw == "normal") label = "normal";
+                    else if (raw == "tangent") label = "tangent";
+                    else if (raw == "uv0") label = "uv0";
+                    else if (raw == "color") label = "color";
+                    else throw new Exception("clear_attributes[" + i + "] must be normal / tangent / uv0 / color");
+                    if (!seen.Add(label)) throw new Exception("clear_attributes contains duplicate: " + label);
+                    if ((label == "normal" && hasNormals) || (label == "tangent" && hasTangents) ||
+                        (label == "uv0" && hasUvs) || (label == "color" && hasColors))
+                        throw new Exception("cannot clear and set the same mesh attribute: " + label);
+                    clear.Add(label);
+                }
+            }
+
+            if (clear.Contains("normal")) mesh.SetNormals(new List<Vector3>());
+            if (clear.Contains("tangent")) mesh.SetTangents(new List<Vector4>());
+            if (clear.Contains("uv0")) mesh.SetUVs(0, new List<Vector2>());
+            if (clear.Contains("color")) mesh.SetColors(new List<Color>());
+            if (newNormals != null) mesh.SetNormals(new List<Vector3>(newNormals));
+            if (newTangents != null) mesh.SetTangents(new List<Vector4>(newTangents));
+            if (newUvs != null) mesh.SetUVs(0, new List<Vector2>(newUvs));
+            if (newColors != null) mesh.SetColors(new List<Color>(newColors));
+            EditorUtility.SetDirty(mesh);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            FillMeshResponse(mesh, meshPath, false, response);
+
+            var operations = new List<string>();
+            if (hasNormals) operations.Add("normals");
+            if (hasTangents) operations.Add("tangents");
+            if (hasUvs) operations.Add("uvs");
+            if (hasColors) operations.Add("colors");
+            var parts = new List<string>();
+            if (operations.Count > 0) parts.Add("写入 " + string.Join(" / ", operations.ToArray()));
+            if (clear.Count > 0) parts.Add("清除 " + string.Join(" / ", clear.ToArray()));
+            response.message = "已更新网格属性：" + string.Join("；", parts.ToArray()) + "。";
+        }
+
+        private static void ValidateSubmeshSpecs(BridgeSubmeshSpec[] specs, int vertexCount, out MeshTopology[] topologies, out int[][] indicesList, out string[] labels, out bool allTriangles)
+        {
+            if (specs == null || specs.Length == 0)
+                throw new Exception("submeshes must be a non-empty array");
+            if (specs.Length > MaxMeshTopologySubmeshes)
+                throw new Exception("submeshes supports at most " + MaxMeshTopologySubmeshes + " entries");
+            topologies = new MeshTopology[specs.Length];
+            indicesList = new int[specs.Length][];
+            labels = new string[specs.Length];
+            int totalIndices = 0;
+            allTriangles = true;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                BridgeSubmeshSpec spec = specs[i];
+                if (spec == null) throw new Exception("submeshes[" + i + "] is null");
+                MeshTopology? parsed = ParseMeshTopologyLabel(spec.topology);
+                if (!parsed.HasValue)
+                    throw new Exception("submeshes[" + i + "].topology must be triangles / quads / lines / line_strip / points");
+                MeshTopology topology = parsed.Value;
+                if (spec.indices == null || spec.indices.Length == 0)
+                    throw new Exception("submeshes[" + i + "].indices must be a non-empty array");
+                if (spec.indices.Length > MaxMeshTopologyIndices)
+                    throw new Exception("submeshes[" + i + "].indices exceeds " + MaxMeshTopologyIndices + " entries");
+                totalIndices += spec.indices.Length;
+                if (totalIndices > MaxMeshTopologyIndices)
+                    throw new Exception("total submesh indices exceeds " + MaxMeshTopologyIndices + " entries");
+                int count = spec.indices.Length;
+                if (topology == MeshTopology.Triangles && count % 3 != 0)
+                    throw new Exception("submeshes[" + i + "].indices must be divisible by 3 for triangles");
+                if (topology == MeshTopology.Quads && count % 4 != 0)
+                    throw new Exception("submeshes[" + i + "].indices must be divisible by 4 for quads");
+                if (topology == MeshTopology.Lines && count % 2 != 0)
+                    throw new Exception("submeshes[" + i + "].indices must be divisible by 2 for lines");
+                if (topology == MeshTopology.LineStrip && count < 2)
+                    throw new Exception("submeshes[" + i + "].indices needs at least 2 indices for line_strip");
+                for (int j = 0; j < count; j++)
+                {
+                    int index = spec.indices[j];
+                    if (index < 0 || index >= vertexCount)
+                        throw new Exception("submeshes[" + i + "].indices[" + j + "] out of range: " + index + " (vertex count " + vertexCount + ")");
+                }
+                topologies[i] = topology;
+                indicesList[i] = (int[])spec.indices.Clone();
+                labels[i] = MeshTopologyLabel(topology);
+                if (topology != MeshTopology.Triangles) allTriangles = false;
+            }
+        }
+
+        private static void SetMeshVertices(BridgeRequest request, BridgeResponse response)
+        {
+            Mesh mesh = LoadMeshAsset(request);
+            string meshPath = NormalizeAssetPath(request.mesh_path);
+            if (!mesh.isReadable) throw new Exception("mesh is not readable: " + meshPath);
+            if (request.include_geometry) throw new Exception("set_mesh_vertices does not accept include_geometry; use get_mesh");
+            if (request.translate != null && request.translate.Length > 0) throw new Exception("set_mesh_vertices does not accept translate; use set_mesh");
+            if (request.scale != null && request.scale.Length > 0) throw new Exception("set_mesh_vertices does not accept scale; use set_mesh");
+            if (request.flip_winding) throw new Exception("set_mesh_vertices does not accept flip_winding; use set_mesh");
+            if (request.recalculate_normals || request.recalculate_tangents)
+                throw new Exception("set_mesh_vertices does not accept recalculate_*; use set_mesh after replacing vertices");
+            if (request.normals != null || request.tangents != null || request.uvs != null || request.colors != null || request.clear_attributes != null)
+                throw new Exception("set_mesh_vertices does not accept vertex attributes; use set_mesh_attributes");
+
+            if (request.vertices == null || request.vertices.Length == 0)
+                throw new Exception("vertices must be a non-empty flat array of xyz triples");
+            if (request.vertices.Length % 3 != 0)
+                throw new Exception("vertices length must be divisible by 3");
+            int newCount = request.vertices.Length / 3;
+            if (newCount > MaxMeshVertices)
+                throw new Exception("vertices supports at most " + MaxMeshVertices + " vertices (got " + newCount + ")");
+            var newVertices = new Vector3[newCount];
+            for (int i = 0; i < newCount; i++)
+            {
+                float x = request.vertices[i * 3];
+                float y = request.vertices[i * 3 + 1];
+                float z = request.vertices[i * 3 + 2];
+                RequireFinite(x, "vertices[" + i + "]");
+                RequireFinite(y, "vertices[" + i + "]");
+                RequireFinite(z, "vertices[" + i + "]");
+                newVertices[i] = new Vector3(x, y, z);
+            }
+
+            int oldCount = mesh.vertexCount;
+            bool countChanged = newCount != oldCount;
+            bool hasSubmeshes = request.submeshes != null;
+            if (hasSubmeshes && request.submeshes.Length == 0)
+                throw new Exception("submeshes must be a non-empty array when provided");
+            if (countChanged && !hasSubmeshes)
+                throw new Exception("changing vertex count (" + oldCount + " -> " + newCount + ") requires submeshes so indices are rebuilt against the new vertex list");
+            MeshTopology[] topologies = null;
+            int[][] indicesList = null;
+            string[] labels = null;
+            bool allTriangles = false;
+            if (hasSubmeshes)
+                ValidateSubmeshSpecs(request.submeshes, newCount, out topologies, out indicesList, out labels, out allTriangles);
+
+            string[] oldAttributes = MeshAttributeLabels(mesh);
+            if (countChanged)
+            {
+                mesh.Clear(false);
+                mesh.SetVertices(new List<Vector3>(newVertices));
+            }
+            else
+            {
+                mesh.SetVertices(new List<Vector3>(newVertices));
+            }
+            if (hasSubmeshes)
+            {
+                mesh.subMeshCount = indicesList.Length;
+                for (int i = 0; i < indicesList.Length; i++)
+                    mesh.SetIndices(indicesList[i], topologies[i], i, false, 0);
+            }
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            FillMeshResponse(mesh, meshPath, false, response);
+            response.dropped_attributes = countChanged ? oldAttributes : new string[0];
+
+            string summary = "已替换网格顶点：" + oldCount + " -> " + newCount;
+            if (countChanged && oldAttributes.Length > 0)
+                summary += "（顶点数量变化，已丢弃旧属性：" + string.Join(", ", oldAttributes) + "）";
+            if (hasSubmeshes)
+            {
+                summary += "，子网格 " + indicesList.Length + " 个（" + string.Join(", ", labels) + "）";
+            }
+            else
+            {
+                summary += "，保留原有子网格与属性";
+            }
+            response.message = summary + "。";
         }
 
         private static MeshTopology? ParseMeshTopologyLabel(string raw)

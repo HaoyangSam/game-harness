@@ -1,5 +1,5 @@
 {
-  "next_task": 2,
+  "next_task": 3,
   "tasks": [
     {
       "id": "T1",
@@ -62,6 +62,68 @@
       "notes": [],
       "created_at": "2026-12-23T02:57:49.904Z",
       "updated_at": "2026-12-23T03:01:42.461Z"
+    },
+    {
+      "id": "T2",
+      "title": "验证网格属性与顶点编辑（set_mesh_attributes / set_mesh_vertices）",
+      "description": "在 mesh-edit 探针用真实 Unity 验证法线/切线/UV/顶点色整组读写与清除、顶点增删与索引重排、属性丢弃及负向拒绝。",
+      "acceptance": "EditMode 测试覆盖并通过网格属性与顶点编辑（MeshEditTests 断言 AttrMesh 属性值与 VertMesh 顶点/索引变化，XML 平台为 EditMode）",
+      "area": "code",
+      "priority": "P0",
+      "status": "done",
+      "evidence": [
+        {
+          "text": "job-mxzw94w9-961c passed；EditMode 11/11 通过，覆盖 AttrMesh 属性写入/清除与 VertMesh 顶点增删/索引重排断言",
+          "at": "2026-12-23T08:52:12.378Z",
+          "verified": {
+            "text": "job-mxzw94w9-961c passed；EditMode 11/11 通过，覆盖 AttrMesh 属性写入/清除与 VertMesh 顶点增删/索引重排断言",
+            "job_ids": [
+              "job-mxzw94w9-961c"
+            ],
+            "checks": [
+              {
+                "job_id": "job-mxzw94w9-961c",
+                "preset": "unity_editmode_tests",
+                "status": "passed",
+                "exit_code": 0,
+                "started_at": "2026-12-23T08:51:57.324Z",
+                "finished_at": "2026-12-23T08:52:07.289Z",
+                "log_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-edit\\.game-harness\\jobs\\job-mxzw94w9-961c.log",
+                "tests": {
+                  "total": 11,
+                  "passed": 11,
+                  "failed": 0,
+                  "skipped": 0,
+                  "inconclusive": 0,
+                  "result": "Passed",
+                  "platform": "EditMode",
+                  "xml_path": "C:\\Users\\admin\\Documents\\game-harness\\examples\\probes\\mesh-edit\\.game-harness\\test-results\\editmode-job-mxzw94w9-961c.xml"
+                }
+              }
+            ],
+            "claims": {
+              "ratioClaims": [
+                {
+                  "passed": 11,
+                  "total": 11,
+                  "raw": "11/11 通过"
+                },
+                {
+                  "passed": 11,
+                  "total": 11,
+                  "raw": "EditMode 11/11"
+                }
+              ],
+              "namedClaims": [],
+              "exitClaims": []
+            },
+            "verified_at": "2026-12-23T08:52:12.381Z"
+          }
+        }
+      ],
+      "notes": [],
+      "created_at": "2026-12-23T08:51:52.923Z",
+      "updated_at": "2026-12-23T08:52:12.381Z"
     }
   ]
 }

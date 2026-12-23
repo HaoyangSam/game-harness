@@ -1,4 +1,4 @@
-# Game Harness 项目方案（V0.7.16 更新）
+# Game Harness 项目方案（V0.7.17 更新）
 
 > 目标：让个人开发者与不同模型用工具化方式操作 Unity 并完成**可验证**的游戏开发循环。示例游戏只是测试工具能力的夹具，主线是可复用的 Unity 工具层：工程检查、受控编辑器操作、结构化诊断、构建/测试执行与证据账本。对强 AI 不设能力上限：工具是可选的执行器与账本。
 
@@ -23,6 +23,11 @@
 ## 3. 当前已验收（2026-12-23 更新）
 
 - 环境：LTSC 21H2 · Unity Hub 4.0.3 · Unity 6000.7.1f1 · Node 22.23.2 · GT 730 2GB。
+- **V0.7.17 已验证部分（2026-12-23 · 网格属性与顶点编辑）**：
+  - `game_unity_editor` 新增 `set_mesh_attributes` / `set_mesh_vertices`（编辑器桥 27 动作）：`set_mesh_attributes` 整组写入或清除 `normals / tangents / uvs / colors`（平铺数组、长度匹配顶点数，法线/切线方向单位化并校验，`clear_attributes` 支持 `normal / tangent / uv0 / color` 且不能与同属性写入同用，整批校验后一次保存）；`set_mesh_vertices` 替换顶点（1–65536，平铺 xyz）并可同时按新顶点数重建 `submeshes`（最多 16 项、索引越界 Node 侧直接拒绝），顶点数变化时必须传 `submeshes` 且桥用 `mesh.Clear(false)` 丢弃旧顶点布局并返回 `dropped_attributes`，顶点数不变且省略 `submeshes` 时保留子网格与属性；`get_mesh include_geometry` 新增前 128 个顶点的 `mesh_normals / mesh_tangents / mesh_uvs / mesh_colors` 采样。
+  - 自建探针 `examples/probes/mesh-edit` 新增 `AttrMesh.asset` / `VertMesh.asset` 与 `MeshEditTests` 两项：真实 Unity 跑通 UV/RGB 与 RGBA 顶点色/切线/法线写入、切线清除、长度不符拒绝不落盘、顶点 18→19 增删、顶点数不变移动、索引重排与删三角形，EditMode `job-mxzw94w9-961c` **11/11 通过**（RollBall 7 + 网格编辑 4），T2 done / G0 passed。
+  - 外部 RedRunner 验证副本更新桥至 `0.7.17`，用 `Assets/Validation/V0717AttrMesh.asset` / `V0717VertMesh.asset` 复验 `set_mesh_attributes`（`job-mxzwavpp-62ff`、`job-mxzwb92m-4ceb`）、`get_mesh include_geometry` 回读（`job-mxzwbiii-3c22`）与 `set_mesh_vertices`（`job-mxzwbve6-8351`、`job-mxzwc9j7-e738`、`job-mxzwcihn-9dd5`）全部 exit=0，T7 done；未改业务源码/上游场景。
+  - 全量 **63/63** 单测通过（新增属性与顶点动作 payload/负向输入/格式化/工具 schema/桥实现断言与探针 T2 账本守护）；`npm run check` 通过；模板与全部 11 份桥、`package.json` 同步 `0.7.17`；未打 release 包。
 - **V0.7.16 已验证部分（2026-12-23 · 渲染器材质槽读写与预览边界补齐）**：
   - `game_unity_editor` 新增 `get_renderer_materials`，扩展 `assign_material` 支持整组 `material_paths`（编辑器桥 25 动作）：读取/返回 `material_paths`（空串为空槽）、`material_count` 与 `mesh_submesh_count`；多槽要求非空数组最多 16 项且数量严格等于网格子网格数、整组写入 `renderer.sharedMaterials`；单槽 `material_path` 保留写入 `sharedMaterial` 的旧语义，两者互斥；桥侧数量不符/缺材质拒绝且不保存。
   - 自建探针 `examples/probes/mesh-topology-preview` 补齐：`SlotScene.unity`（`SlotCube` 两子网格 + `PreviewMat` / `PreviewMatB`，`Previews/material-slots.png`）、`PreviewTexture.png` 资产预览（`Previews/texture.png`）、无相机 `PreviewNoCamera.unity` 自动相机/方向光预览（`Previews/scene-nocamera.png`）；`PreviewTests` 增至 6 项，断言材质槽持久化、无相机场景不保存相机与新增 PNG。真实 Unity EditMode `job-mxzruo2p-6610` **15/15 通过**（RollBall 7 + 拓扑 2 + 预览 6），T1 done / G0 passed。
@@ -61,7 +66,7 @@
   - 桥与场景：`HarnessBridge.cs` 加 `BridgeVersion = "0.7.10"`，Node 侧按 `MIN_BRIDGE_VERSION` 拒绝缺失/过旧桥；`add_objects` 的 `primitive` 与 `mesh_path` 两侧互斥；`BuildGame.cs` 只构建显式启用且存在的场景，缺失/空直接失败并输出场景清单，诊断校验清单数量；两份模板与 8 个 BuildGame 副本、7 份桥文件同步。
   - Sculta / APK：原生 sculta 必须 `--version` 报告 `0.4.7`（PATH 不兼容回退 npx，显式不兼容报错）；`script_path` 限 workspace 内 realpath 且 `.sculta` 后缀；同名输出默认拒绝覆盖（`SCULTA_TARGET_EXISTS`），`overwrite: true` 先备份 `.bak-<时间戳>` 并移除本次未生成的旧 PNG/GLB；APK 中央目录/条目数设上限，条目改为 64 KB 分块流式解压并硬截断输出（`uncompSize=0` zip-bomb 触发 `APK_ENTRY_TOO_LARGE`），`libunity.so` 版本检测流式扫描不保留双份大内存。
   - 同步与文档：新增模板桥/构建脚本/示例副本/package 版本同步守护测试；`listJobs` 过滤遗留 `*.spec.json`；README 去掉状态表与历史小节双重记账；`npm run check` 纳入 `lib/ledger.mjs`；`npm test` 55/55 通过（含宿主 Windows 真实环境运行）；V0.7.9 的 4 个旧探针桥已同步为 0.7.10（旧桥拒绝由单测桩覆盖）。
-- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写）；V0.7.14 为 60/60（新增网格资产读取与几何编辑）；V0.7.15 为 61/61（新增网格拓扑编辑与预览截图）；V0.7.16 为 62/62（新增渲染器材质槽读写与预览边界补齐），`npm run check` 通过。
+- 单元测试在 V0.7.9 为 51/51；V0.7.10 为 55/55；V0.7.11 为 56/56（新增二进制序列化 inspect 边界）；V0.7.12 为 58/58（新增 PlayMode 预设与平台验收）；V0.7.13 为 59/59（新增材质属性读写）；V0.7.14 为 60/60（新增网格资产读取与几何编辑）；V0.7.15 为 61/61（新增网格拓扑编辑与预览截图）；V0.7.16 为 62/62（新增渲染器材质槽读写与预览边界补齐）；V0.7.17 为 63/63（新增网格属性与顶点编辑），`npm run check` 通过。
 - DSH 插件在临时 0.3.0-rc.4 profile 中启动 Web 无加载错误。
 - 真实 Unity 工程 `examples/first-slice/UnityProject`：V0.2 已验收 `unity_compile` / `unity_editmode_tests` 6/6 / `unity_build_windows` / 新目录从零脚手架 6/6 / CLI `game_custom_run` 与 `jobs` / MCP stdio 握手、`tools/list`、`tools/call`。
 - **V0.3 已验证部分**：
@@ -318,6 +323,15 @@
 - [x] 探针 `mesh-topology-preview`：新增 `SlotScene` 双材质槽、`PreviewMatB`、`PreviewTexture.png`、`PreviewNoCamera.unity`、`Previews/material-slots.png` / `texture.png` / `scene-nocamera.png`，`PreviewTests` 增材质槽持久化与无相机场景断言；EditMode **15/15 通过**（`job-mxzruo2p-6610`），T1 done / G0 passed
 - [x] 外部 RedRunner 副本更新 0.7.16 并复验 V0.7.13–V0.7.16 动作，T6 done（8 个核心 job 全 exit=0，预览 PNG 在 `docs/validation/v0716-*.png`）
 - [x] 单元测试 62/62 通过（含材质槽动作与探针守护）；`npm run check` 通过；11 份桥同步 `0.7.16`；文档同步；未打 release 包
+
+### V0.7.17 — 网格属性与顶点编辑（已完成）
+
+- [x] `lib/unity.mjs` / `lib/tools.mjs`：`game_unity_editor` 新增 `set_mesh_attributes` / `set_mesh_vertices`（27 动作）；平铺数组校验（长度/倍数/float32/单位向量/切线 w=±1/颜色 0–1）、`clear_attributes` 枚举/去重/互斥、`vertices` 1–65536 顶点与新顶点数索引越界检查、非网格动作拒绝新字段；输出新增 `法线/切线/UV0/顶点色采样` 与 `已丢弃旧顶点属性`；`MIN_BRIDGE_VERSION` 与 `package.json` 至 `0.7.17`
+- [x] `HarnessBridge.cs`：`BridgeVersion = "0.7.17"`；`SetMeshAttributes` 整批校验并归一化法线/切线后写入或清除属性（空列表清除），失败不落盘；`SetMeshVertices` 支持顶点替换与可选 `submeshes` 重建，顶点数变化用 `mesh.Clear(false)` 丢弃旧布局并在 `dropped_attributes` 返回，顶点数不变保留原属性/子网格；`GetMesh` `include_geometry` 返回前 128 顶点的法线/切线/UV/顶点色采样；11 份桥同步
+- [x] 探针 `mesh-edit`：新增 `AttrMesh` / `VertMesh` 与 `MeshEditTests` 2 项（属性值与属性丢弃/顶点/索引断言），真实 EditMode **11/11 通过**（`job-mxzw94w9-961c`），T2 done / G0 passed
+- [x] 外部 RedRunner 副本更新 0.7.17，复验 `set_mesh_attributes / set_mesh_vertices / get_mesh include_geometry`，T7 done（6 个核心 job 全 exit=0）
+- [x] 单元测试 63/63 通过（含属性/顶点动作与探针守护）；`npm run check` 通过；11 份桥同步 `0.7.17`；文档同步；未打 release 包
+- [ ] 后续：预览更丰富灯光/相机/背景参数、非可读网格处理、跨调用事务回滚、网格渲染与碰撞体联动验证
 
 ### V0.4 — 多模板、REA 证据闭环与软件化（进行中）
 

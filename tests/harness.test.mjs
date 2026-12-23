@@ -21,7 +21,7 @@ import {
   addPlaytest,
 } from '../lib/harness.mjs'
 import { detectEngines, buildPresetCommand, buildEditorBridgeCommand, formatEngineStatus } from '../lib/engines.mjs'
-import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, MESH_TOPOLOGIES, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
+import { inspectUnityProject, formatInspection, ensureUnityBridge, ensureUnityBuildScript, buildRequestPayload, formatEditorResult, PROCEDURAL_MESH_SHAPES, MATERIAL_PROPERTY_TYPES, MESH_TOPOLOGIES, MESH_ATTRIBUTE_NAMES, assertBridgeActionSupport, MIN_BRIDGE_VERSION } from '../lib/unity.mjs'
 import { parseUnityLog, parseNUnitXml, diagnoseUnityJob, formatDiagnosis } from '../lib/unity-diagnostics.mjs'
 import { detectReferenceKind, scanUnitySource, studyReference } from '../lib/reference.mjs'
 import { parseAndroidManifest } from '../lib/apk.mjs'
@@ -2396,7 +2396,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.7\.16/)
+  assert.match(skill.content, /版本低于 0\.7\.17/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -2543,7 +2543,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.7\.16/)
+  assert.match(skill.content, /版本低于 0\.7\.17/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -2569,6 +2569,165 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.platform, 'EditMode')
   assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.passed, 9)
   assert.equal(probeTasks.tasks[0].evidence[0].verified.checks[0].tests.total, 9)
+})
+
+test('buildRequestPayload validates mesh attribute and vertex replacement actions', () => {
+  const root = path.resolve(path.dirname(CLI_PATH), '..')
+  const meshPath = 'Assets/Game/MeshLab/AttrMesh.asset'
+
+  assert.deepEqual(MESH_ATTRIBUTE_NAMES, ['normal', 'tangent', 'uv0', 'color'])
+
+  const attributes = buildRequestPayload('set_mesh_attributes', {
+    mesh_path: meshPath,
+    normals: [0, 1, 0, 0, 0, 1],
+    tangents: [1, 0, 0, 1, 0, 0, 1, -1],
+    uvs: [0, 0, 1, 1],
+    colors: [1, 0.5, 0.25, 0.2, 0.4, 0.6],
+  })
+  assert.equal(attributes.action, 'set_mesh_attributes')
+  assert.equal(attributes.mesh_path, meshPath)
+  assert.deepEqual(attributes.normals, [0, 1, 0, 0, 0, 1])
+  assert.deepEqual(attributes.tangents, [1, 0, 0, 1, 0, 0, 1, -1])
+  assert.deepEqual(attributes.uvs, [0, 0, 1, 1])
+  assert.deepEqual(attributes.colors, [1, 0.5, 0.25, 0.2, 0.4, 0.6])
+  assert.equal('clear_attributes' in attributes, false)
+
+  const rgba = buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, colors: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8] })
+  assert.equal(rgba.colors.length, 8)
+  const cleared = buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, clear_attributes: [' Normal ', 'COLOR'] })
+  assert.deepEqual(cleared.clear_attributes, ['normal', 'color'])
+
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath }), err => err.code === 'INVALID_INPUT' && /至少需要/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, normals: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, normals: [0, 1, 0, 1] }), err => err.code === 'INVALID_INPUT' && /3 的倍数/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, normals: [0, 2, 0] }), err => err.code === 'INVALID_INPUT' && /单位向量/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, normals: [0, NaN, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, tangents: [1, 0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, tangents: [2, 0, 0, 1] }), err => err.code === 'INVALID_INPUT' && /xyz 必须是单位向量/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, tangents: [1, 0, 0, 0] }), err => err.code === 'INVALID_INPUT' && /w 必须是 1 或 -1/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, uvs: [0, 0, 1] }), err => err.code === 'INVALID_INPUT' && /2 的倍数/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, colors: [1, 1, 1, 1, 1] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, colors: [1.2, 0, 0] }), err => err.code === 'INVALID_INPUT' && /0–1/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, clear_attributes: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, clear_attributes: ['normal', 'normal'] }), err => err.code === 'INVALID_INPUT' && /重复项/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, clear_attributes: ['uv1'] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, normals: [0, 1, 0], clear_attributes: ['normal'] }), err => err.code === 'INVALID_INPUT' && /不能同时清除并写入/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, uvs: [0, 0], translate: [1, 0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, uvs: [0, 0], submeshes: [{ topology: 'points', indices: [0] }] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, uvs: [0, 0], vertices: [0, 0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: meshPath, uvs: [0, 0], include_geometry: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_attributes', { mesh_path: 'Assets/Game/Mesh.obj', uvs: [0, 0] }), err => err.code === 'INVALID_INPUT')
+
+  const vertices = buildRequestPayload('set_mesh_vertices', {
+    mesh_path: meshPath,
+    vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+    submeshes: [{ topology: 'triangles', indices: [0, 1, 2, 0, 2, 3] }],
+  })
+  assert.equal(vertices.action, 'set_mesh_vertices')
+  assert.deepEqual(vertices.vertices, [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1])
+  assert.deepEqual(vertices.submeshes, [{ topology: 'triangles', indices: [0, 1, 2, 0, 2, 3] }])
+  const sameCount = buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0] })
+  assert.equal('submeshes' in sameCount, false)
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath }), err => err.code === 'INVALID_INPUT' && /需要 vertices/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0] }), err => err.code === 'INVALID_INPUT' && /3 的倍数/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, Infinity, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: new Array(65536 * 3 + 3).fill(0) }), err => err.code === 'INVALID_INPUT' && /最多 196608 项/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0], submeshes: [] }), err => err.code === 'INVALID_INPUT' && /非空 submeshes/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0], submeshes: [{ topology: 'triangles', indices: [0, 1, 3] }] }), err => err.code === 'INVALID_INPUT' && /越界索引 3（新顶点数 3）/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0], submeshes: [{ topology: 'triangles', indices: [0, 1, 2, 0] }] }), err => err.code === 'INVALID_INPUT' && /能被 3 整除/.test(err.message))
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0, 0], translate: [1, 0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0, 0], normals: [0, 1, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0, 0], include_geometry: true }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_vertices', { mesh_path: meshPath, vertices: [0, 0, 0], component_type: 'MeshRenderer' }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh', { mesh_path: meshPath, translate: [1, 0, 0], normals: [0, 1, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('get_mesh', { mesh_path: meshPath, vertices: [0, 0, 0] }), err => err.code === 'INVALID_INPUT')
+  assert.throws(() => buildRequestPayload('set_mesh_topology', { mesh_path: meshPath, submeshes: [{ topology: 'points', indices: [0] }], vertices: [0, 0, 0] }), err => err.code === 'INVALID_INPUT')
+
+  const attrFormatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-attrs', exit_code: 0 },
+    response: {
+      action: 'set_mesh_attributes',
+      message: '已更新网格属性：写入 normals / uvs。',
+      asset_path: meshPath,
+      vertex_count: 2,
+      triangle_count: 0,
+      bounds_size: [1, 1, 1],
+      bounds_center: [0, 0, 0],
+      mesh_attributes: ['normal', 'uv0', 'color'],
+      submesh_count: 1,
+      mesh_normals: [0, 1, 0, 0, 0, 1],
+      mesh_tangents: [1, 0, 0, 1, 0, 0, 1, -1],
+      mesh_uvs: [0, 0, 1, 1],
+      mesh_colors: [1, 0.5, 0.25, 1, 0.2, 0.4, 0.6, 0.8],
+    },
+  })
+  assert.match(attrFormatted, /编辑器动作完成：set_mesh_attributes · job job-test-attrs \(exit=0\)/)
+  assert.match(attrFormatted, /网格属性：normal, uv0, color/)
+  assert.match(attrFormatted, /法线采样（2）：0,1,0 \| 0,0,1/)
+  assert.match(attrFormatted, /切线采样（2）：1,0,0,1 \| 0,0,1,-1/)
+  assert.match(attrFormatted, /UV0 采样（2）：0,0 \| 1,1/)
+  assert.match(attrFormatted, /顶点色采样（2）：1,0.5,0.25,1 \| 0.2,0.4,0.6,0.8/)
+
+  const vertFormatted = formatEditorResult({
+    pending: false,
+    job: { id: 'job-test-verts', exit_code: 0 },
+    response: {
+      action: 'set_mesh_vertices',
+      message: '已替换网格顶点：18 -> 19（顶点数量变化，已丢弃旧属性：normal, uv0），子网格 1 个（triangles）。',
+      asset_path: meshPath,
+      vertex_count: 19,
+      triangle_count: 8,
+      bounds_size: [2, 2.5, 1],
+      bounds_center: [0, 1.25, 0],
+      mesh_attributes: [],
+      submesh_count: 1,
+      dropped_attributes: ['normal', 'uv0'],
+    },
+  })
+  assert.match(vertFormatted, /编辑器动作完成：set_mesh_vertices · job job-test-verts \(exit=0\)/)
+  assert.match(vertFormatted, /网格：19 顶点 \/ 8 三角形/)
+  assert.match(vertFormatted, /已丢弃旧顶点属性：normal, uv0/)
+
+  const editorTool = tools.find(t => t.name === 'game_unity_editor')
+  const schema = editorTool.parameters.properties
+  for (const action of ['set_mesh_attributes', 'set_mesh_vertices']) {
+    assert.ok(editorTool.parameters.properties.action.enum.includes(action), action)
+  }
+  for (const field of ['normals', 'tangents', 'uvs', 'colors', 'vertices']) {
+    assert.equal(schema[field].type, 'array', field)
+    assert.equal(schema[field].items.type, 'number', field)
+  }
+  assert.equal(schema.clear_attributes.type, 'array')
+  assert.deepEqual(schema.clear_attributes.items.enum, MESH_ATTRIBUTE_NAMES)
+  assert.match(skill.content, /set_mesh_attributes/)
+  assert.match(skill.content, /set_mesh_vertices/)
+  assert.match(skill.content, /dropped_attributes/)
+
+  for (const template of ['rollball-3d', 'unity-slice']) {
+    const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
+    for (const action of ['set_mesh_attributes', 'set_mesh_vertices']) {
+      assert.match(bridge, new RegExp(`case "${action}"`))
+    }
+    for (const fragment of ['SetMeshAttributes(', 'SetMeshVertices(', 'ValidateSubmeshSpecs(', 'MaxMeshVertices', 'mesh.Clear(false)', 'mesh_normals', 'mesh_tangents', 'mesh_uvs', 'mesh_colors', 'dropped_attributes', 'RequireFinite(']) {
+      assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
+    }
+    assert.match(bridge, /BridgeVersion = "0\.7\.17"/)
+  }
+
+  const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
+  const probeTest = fs.readFileSync(path.join(probeRoot, 'UnityProject', 'Assets', 'Game', 'MeshLab', 'Tests', 'Editor', 'MeshEditTests.cs'), 'utf8')
+  for (const fragment of ['AttributeEditedMeshHasNormalsUvsAndColorsWithoutTangents', 'VertexEditedMeshAddsVertexDropsAttributesAndRebuildsIndices', 'AttrMeshPath', 'VertMeshPath', 'tangent cleared', 'normals dropped on vertex count change', 'reordered triangle b']) {
+    assert.ok(probeTest.includes(fragment), `mesh-edit probe test is missing ${fragment}`)
+  }
+  const probeTasks = JSON.parse(fs.readFileSync(path.join(probeRoot, '.game-harness', 'tasks.json'), 'utf8'))
+  const t2 = probeTasks.tasks.find(task => task.id === 'T2')
+  assert.ok(t2, 'T2 missing')
+  assert.equal(t2.status, 'done')
+  assert.equal(t2.evidence[0].verified.checks[0].tests.platform, 'EditMode')
+  assert.equal(t2.evidence[0].verified.checks[0].tests.passed, 11)
+  assert.equal(t2.evidence[0].verified.checks[0].tests.total, 11)
 })
 
 test('buildRequestPayload validates mesh topology and preview capture actions', () => {
@@ -2742,7 +2901,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.equal(schema.background_color.maxItems, 4)
   assert.match(skill.content, /set_mesh_topology/)
   assert.match(skill.content, /capture_preview/)
-  assert.match(skill.content, /版本低于 0\.7\.16/)
+  assert.match(skill.content, /版本低于 0\.7\.17/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
