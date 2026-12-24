@@ -61,6 +61,7 @@ namespace GameHarness.SurvivorTests
 
             byte[] rawBytes = File.ReadAllBytes(contentPath);
             string contentHash = Sha256Hex(rawBytes);
+            string sourceHash = ComputeSourceHash(workspace);
             string text = new UTF8Encoding(false).GetString(rawBytes);
             SurvivorContent content = SurvivorContent.Parse(text);
 
@@ -84,7 +85,7 @@ namespace GameHarness.SurvivorTests
             bool pass = failedRules.Count == 0;
             string resultsHash = ComputeResultsHash(contentHash, content, outcomes);
             string createdAt = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-            string json = BuildJson(content, contentHash, createdAt, stats, outcomes, failedRules, pass, resultsHash);
+            string json = BuildJson(content, contentHash, sourceHash, createdAt, stats, outcomes, failedRules, pass, resultsHash);
 
             string dir = Path.Combine(workspace, ".game-harness", "sim");
             Directory.CreateDirectory(dir);
@@ -429,7 +430,7 @@ namespace GameHarness.SurvivorTests
             return Sha256Hex(Encoding.UTF8.GetBytes(sb.ToString()));
         }
 
-        private static string BuildJson(SurvivorContent content, string contentHash, string createdAt, Dictionary<string, BotStats> stats, List<RunOutcome> outcomes, List<string> failedRules, bool pass, string resultsHash)
+        private static string BuildJson(SurvivorContent content, string contentHash, string sourceHash, string createdAt, Dictionary<string, BotStats> stats, List<RunOutcome> outcomes, List<string> failedRules, bool pass, string resultsHash)
         {
             var sb = new StringBuilder();
             sb.Append("{\n");
@@ -437,6 +438,7 @@ namespace GameHarness.SurvivorTests
             sb.Append("  \"created_at\": \"").Append(Escape(createdAt)).Append("\",\n");
             sb.Append("  \"content_id\": \"").Append(Escape(content.Id)).Append("\",\n");
             sb.Append("  \"content_hash\": \"").Append(Escape(contentHash)).Append("\",\n");
+            sb.Append("  \"source_hash\": \"").Append(Escape(sourceHash)).Append("\",\n");
             sb.Append("  \"duration_seconds\": ").Append(Num(content.DurationSeconds)).Append(",\n");
             sb.Append("  \"dt\": ").Append(Dt.ToString("0.000000", CultureInfo.InvariantCulture)).Append(",\n");
             sb.Append("  \"seeds\": [");
@@ -509,6 +511,38 @@ namespace GameHarness.SurvivorTests
                 for (int i = 0; i < hash.Length; i++) sb.Append(hash[i].ToString("x2", CultureInfo.InvariantCulture));
                 return sb.ToString();
             }
+        }
+
+        /// <summary>
+        /// 规则层源码哈希（与 Node simSourceHash 逐字节一致）：
+        /// Runtime 下所有 .cs 按相对路径（/ 分隔）序数升序，逐文件拼 "&lt;相对路径&gt;\n&lt;文件字节 SHA256 小写 hex&gt;\n"（UTF-8），
+        /// 整串再做 SHA256 取小写 hex 64 位。
+        /// </summary>
+        internal static string ComputeSourceHash(string workspace)
+        {
+            string runtimeDir = Path.Combine(workspace, "UnityProject", "Assets", "Game", "Runtime");
+            if (!Directory.Exists(runtimeDir))
+            {
+                DirectoryInfo projectDir = Directory.GetParent(Application.dataPath);
+                runtimeDir = Path.Combine(Application.dataPath, "Game", "Runtime");
+            }
+            if (!Directory.Exists(runtimeDir)) return "";
+            string[] fullFiles = Directory.GetFiles(runtimeDir, "*.cs", SearchOption.AllDirectories);
+            var rels = new List<string>();
+            var byRel = new Dictionary<string, string>();
+            for (int i = 0; i < fullFiles.Length; i++)
+            {
+                string rel = fullFiles[i].Substring(runtimeDir.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Replace('\\', '/');
+                rels.Add(rel);
+                byRel[rel] = fullFiles[i];
+            }
+            rels.Sort(StringComparer.Ordinal);
+            var sb = new StringBuilder();
+            for (int i = 0; i < rels.Count; i++)
+            {
+                sb.Append(rels[i]).Append('\n').Append(Sha256Hex(File.ReadAllBytes(byRel[rels[i]]))).Append('\n');
+            }
+            return Sha256Hex(Encoding.UTF8.GetBytes(sb.ToString()));
         }
 
         private static string ResolveWorkspace()

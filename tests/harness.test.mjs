@@ -40,15 +40,19 @@ import { createSnapshot, listSnapshots, restoreSnapshot, latestSnapshot, hashTre
 import { recordPlaytest, readPlaytests, addVersion, listVersions, diffVersions, latestVersion } from '../lib/playtests.mjs'
 import { startStudio, computeStage, computeRestoreTarget, buildStudioState, serviceRebuild, selectStudioShots } from '../lib/studio.mjs'
 import { readPreviewIndex, recordPreview } from '../lib/previews.mjs'
-import { readSimResult, formatSimResult, runSimulation, evaluateSimVerdict, validateSimResult, simContentHash, simIsFresh } from '../lib/sim.mjs'
+import { readSimResult, formatSimResult, runSimulation, evaluateSimVerdict, validateSimResult, simContentHash, simSourceHash, simIsFresh } from '../lib/sim.mjs'
 import { listInbox, listPendingInbox, appendInboxEntry, markInboxDone } from '../lib/inbox.mjs'
 import { buildRoundBrief, formatRoundBrief } from '../lib/round.mjs'
+import { buildRoundPrompt } from '../lib/round-run.mjs'
+import { renderStudioPage } from '../lib/studio-page.mjs'
+import { captureTowerShot } from '../lib/previews.mjs'
+import { TOWER_SIM_CATEGORY, TOWER_SIM_BOTS, TOWER_SIM_SEEDS, TOWER_SIM_MAX_SECONDS, TOWER_SIM_RULES, evaluateTowerVerdict, validateTowerSimResult, formatTowerSimResult, runTowerSimulation } from '../lib/tower-sim.mjs'
 import { buildZip, crc32, safeGameName, exportBuild } from '../lib/export.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
 import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherState, REPO_ROOT, bootstrapNode, nodeBootstrapPlan } from '../launcher/launcher-core.mjs'
 import { validateSurvivorContent, parseSurvivorContent, validateSurvivorContentFile, stringifySurvivorContent, formatSurvivorContentValidation, formatSurvivorKnobs, SURVIVOR_KNOBS, SURVIVOR_UPGRADE_KINDS } from '../lib/survivor-content.mjs'
-import { validateTowerContent, validateTowerContentFile, parseTowerContent, pathCellsFromMap } from '../lib/tower-content.mjs'
-import { INTENT_VERBS, INTENT_VERB_NAMES, runIntent, listIntentVerbsText } from '../lib/intents.mjs'
+import { validateTowerContent, validateTowerContentFile, parseTowerContent, pathCellsFromMap, stringifyTowerContent } from '../lib/tower-content.mjs'
+import { INTENT_VERBS, INTENT_VERB_NAMES, TOWER_INTENT_VERBS, TOWER_INTENT_VERB_NAMES, runIntent, listIntentVerbsText } from '../lib/intents.mjs'
 import { runModule, loadModuleCatalog, validateModuleManifest, validateModuleParams, applyModuleEffects, undoModuleEffects, applyCodeEffects, undoCodeEffects, compareSemver, detectWorkspaceTemplate, readModuleLedger, formatModuleList, MODULES_DIR } from '../lib/modules.mjs'
 import { callTool } from '../lib/tools.mjs'
 import { apply, tools, skill } from '../index.mjs'
@@ -579,7 +583,7 @@ test('tower studio + round brief: state fields complete, stage uses tower conten
   assert.equal(brief.inbox.pending_count, 1)
   assert.equal(brief.latest_playtest.fun, 4)
   const briefText = formatRoundBrief(brief)
-  assert.match(briefText, /这个底板还没有机器人试跑/)
+  assert.match(briefText, /还没有机器人试跑结果。/)
   assert.match(briefText, /第二波太难了/)
   assert.equal(brief.stale.tests, false)
 
@@ -7151,6 +7155,7 @@ function schema2Sim(overrides = {}) {
     created_at: '2026-12-24T02:00:00Z',
     content_id: 'survivor-default',
     content_hash: overrides.content_hash || 'a'.repeat(64),
+    source_hash: overrides.source_hash || 'c'.repeat(64),
     duration_seconds: 300,
     dt: 0.016667,
     seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
@@ -7240,7 +7245,7 @@ test('sim: schema 2 reader/formatter, thresholds, fresh check and headless runne
   assert.deepEqual(oneFail.failed_rules, ['normal 胜率 0.90 不在 0.2–0.8'])
 
   // 读 / 格式 / fresh
-  const sample = schema2Sim({ content_hash: contentHash })
+  const sample = schema2Sim({ content_hash: contentHash, source_hash: simSourceHash(ws) })
   assert.deepEqual(validateSimResult(sample), sample)
   const simFile = path.join(ws, '.game-harness', 'sim', 'latest.json')
   fs.mkdirSync(path.dirname(simFile), { recursive: true })
@@ -7249,6 +7254,24 @@ test('sim: schema 2 reader/formatter, thresholds, fresh check and headless runne
   assert.equal(got.schema, 2)
   assert.equal(got.bots.normal.win_rate, 0.5)
   assert.equal(simIsFresh(got, ws), true)
+  assert.equal(simSourceHash(ws), sample.source_hash)
+  // 规则层源码改 1 个字节 → fresh=false；改回 → true
+  const runtimeCs = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Runtime', 'SurvivorRun.cs')
+  const runtimeBytes = fs.readFileSync(runtimeCs)
+  fs.writeFileSync(runtimeCs, Buffer.concat([runtimeBytes, Buffer.from(' ')]))
+  assert.equal(simIsFresh(got, ws), false)
+  fs.writeFileSync(runtimeCs, runtimeBytes)
+  assert.equal(simIsFresh(got, ws), true)
+  // 缺 source_hash 的旧结果仍可读，但 fresh 必为 false
+  const legacy = schema2Sim({ content_hash: contentHash })
+  delete legacy.source_hash
+  fs.writeFileSync(simFile, JSON.stringify(legacy))
+  const legacyGot = readSimResult(ws)
+  assert.equal(legacyGot.schema, 2)
+  assert.equal(simIsFresh(legacyGot, ws), false)
+  assert.match(formatSimResult(legacyGot, ws), /已过期（内容或代码改过了，需要重跑）/)
+  fs.writeFileSync(simFile, JSON.stringify(sample))
+  assert.equal(simIsFresh(readSimResult(ws), ws), true)
   const text = formatSimResult(got, ws)
   assert.match(text, /机器人试跑：达标 · 对应当前内容/)
   assert.match(text, /idle：胜 0\/10（0%） · 死亡中位 48\.2 秒/)
@@ -7298,7 +7321,7 @@ test('sim: schema 2 reader/formatter, thresholds, fresh check and headless runne
   const simWs = makeSurvivorWorkspace().ws
   const simHash = simContentHash(simWs)
   let ran = 0
-  const passing = schema2Sim({ content_hash: simHash })
+  const passing = schema2Sim({ content_hash: simHash, source_hash: simSourceHash(simWs) })
   const res = await runSimulation(simWs, { deps: { run: async () => { ran += 1; return { ok: true, job_id: 'job-sim', sim: passing } } } })
   assert.equal(ran, 1)
   assert.equal(res.ok, true)
@@ -7306,7 +7329,7 @@ test('sim: schema 2 reader/formatter, thresholds, fresh check and headless runne
   assert.equal(res.pass, true)
   assert.equal(res.fresh, true)
   assert.match(res.text, /机器人试跑：达标/)
-  const failing = schema2Sim({ content_hash: simHash, bots: {
+  const failing = schema2Sim({ content_hash: simHash, source_hash: simSourceHash(simWs), bots: {
     idle: { runs: 10, wins: 0, win_rate: 0, death_second_median: 50, death_second_min: 30, death_second_max: 60 },
     normal: { runs: 10, wins: 9, win_rate: 0.9, death_second_median: 300, death_second_min: 60, death_second_max: 300 },
     skilled: { runs: 10, wins: 10, win_rate: 1, death_second_median: 300, death_second_min: 300, death_second_max: 300 },
@@ -7342,7 +7365,7 @@ test('v4: inbox append/done keeps raw records, round brief aggregates inputs and
   const simHash = simContentHash(ws)
   const simFile = path.join(ws, '.game-harness', 'sim', 'latest.json')
   fs.mkdirSync(path.dirname(simFile), { recursive: true })
-  fs.writeFileSync(simFile, JSON.stringify(schema2Sim({ content_hash: simHash })))
+  fs.writeFileSync(simFile, JSON.stringify(schema2Sim({ content_hash: simHash, source_hash: simSourceHash(ws) })))
 
   // 模拟老文件：先写两条没有 id 的旧记录，验证稳定 id 与不删除原记录
   const inboxPath = path.join(ws, '.game-harness', 'studio', 'inbox.jsonl')
@@ -7473,7 +7496,7 @@ test('v4: studio shows AI instruction + pending count, reflects version/fresh/pa
     const simHash = simContentHash(ws)
     const simFile = path.join(ws, '.game-harness', 'sim', 'latest.json')
     fs.mkdirSync(path.dirname(simFile), { recursive: true })
-    fs.writeFileSync(simFile, JSON.stringify(schema2Sim({ content_hash: simHash })))
+    fs.writeFileSync(simFile, JSON.stringify(schema2Sim({ content_hash: simHash, source_hash: simSourceHash(ws) })))
     state = (await fetchJson(studio.url + 'api/state')).data
     assert.equal(state.sim.pass, true)
     assert.equal(state.sim.fresh, true)
@@ -7876,4 +7899,343 @@ test('launcher: bootstrapNode downloads, verifies sha256, refuses tampered file,
   assert.ok(cmdText.includes('bootstrap-node'))
   assert.ok(cmdText.includes('Get-FileHash'))
   assert.ok(cmdText.includes('msiexec'))
+})
+
+// ---------- 第 10 轮：塔防机器人试跑 + 塔防意图动词 ----------
+
+function makeTowerWorkspace() {
+  const ws = tempDir('gh-tower-ws-')
+  initDemo(ws)
+  scaffoldUnityProject(ws, { template: 'tower' })
+  const file = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Resources', 'tower-content.json')
+  return { ws, file }
+}
+
+function towerSimFixture(overrides = {}) {
+  const bots = overrides.bots || {
+    idle: { runs: 10, wins: 0, win_rate: 0, avg_base_hp: 0, avg_seconds: 28.2 },
+    normal: { runs: 10, wins: 0, win_rate: 0, avg_base_hp: 0, avg_seconds: 54.1 },
+    smart: { runs: 10, wins: 10, win_rate: 1, avg_base_hp: 10, avg_seconds: 39.6 },
+  }
+  const verdict = overrides.verdict || evaluateTowerVerdict(bots)
+  return {
+    schema: 1,
+    template: 'tower',
+    created_at: '2026-12-24T10:00:00Z',
+    content_hash: overrides.content_hash || 'a'.repeat(64),
+    source_hash: overrides.source_hash || 'b'.repeat(64),
+    results_hash: overrides.results_hash || 'c'.repeat(64),
+    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    max_seconds: 300,
+    bots,
+    verdict,
+  }
+}
+
+async function intentErr(ws, verb, args, expected) {
+  const report = await runIntent(ws, verb, args, { skipUnity: true })
+  assert.equal(report.ok, false, `应当失败：${verb} ${JSON.stringify(args)}\n${report.text}`)
+  const applyStep = report.steps.find(s => s.step === 'apply')
+  assert.ok(applyStep && applyStep.ok === false, '应当在 apply 步骤失败')
+  if (expected instanceof RegExp) assert.match(applyStep.detail, expected)
+  else assert.equal(applyStep.detail, expected)
+  return report
+}
+
+test('tower-sim: 门槛判定/格式/校验/fresh/注入/CLI/MCP 与 C# 模板同步', async () => {
+  assert.equal(TOWER_SIM_CATEGORY, 'TowerBotSim')
+  assert.deepEqual(TOWER_SIM_BOTS, ['idle', 'normal', 'smart'])
+  assert.deepEqual(TOWER_SIM_SEEDS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  assert.equal(TOWER_SIM_MAX_SECONDS, 300)
+  assert.equal(TOWER_SIM_RULES.idleWins, 0)
+  assert.equal(TOWER_SIM_RULES.smartWinRateMin, 0.8)
+
+  const pass = evaluateTowerVerdict(towerSimFixture().bots)
+  assert.deepEqual(pass, { pass: true, failed_rules: [] })
+  const badBots = {
+    idle: { runs: 10, wins: 1, win_rate: 0.1, avg_base_hp: 0, avg_seconds: 20 },
+    normal: { runs: 10, wins: 7, win_rate: 0.7, avg_base_hp: 2, avg_seconds: 40 },
+    smart: { runs: 10, wins: 7, win_rate: 0.7, avg_base_hp: 5, avg_seconds: 50 },
+  }
+  assert.deepEqual(evaluateTowerVerdict(badBots).failed_rules, [
+    'idle 胜率 0.10 应为 0',
+    'smart 胜率 0.70 低于 0.8',
+    'normal 胜率 0.70 不低于 smart 的 0.70',
+  ])
+
+  const sample = towerSimFixture()
+  assert.deepEqual(validateTowerSimResult(sample), sample)
+  assert.throws(() => validateTowerSimResult({ ...sample, source_hash: undefined }), err => err.code === 'SIM_RESULT_INVALID')
+  assert.throws(() => validateTowerSimResult({ ...sample, template: 'survivor' }), err => err.code === 'SIM_RESULT_INVALID')
+  assert.throws(() => validateTowerSimResult({ ...sample, verdict: { pass: true, failed_rules: [] }, bots: badBots }), err => err.code === 'SIM_RESULT_INVALID')
+
+  const { ws, file } = makeTowerWorkspace()
+  const contentHash = simContentHash(ws)
+  assert.match(contentHash, /^[0-9a-f]{64}$/)
+  assert.equal(contentHash, createHash('sha256').update(fs.readFileSync(file)).digest('hex'))
+  const sourceHash = simSourceHash(ws)
+  assert.match(sourceHash, /^[0-9a-f]{64}$/)
+  const current = towerSimFixture({ content_hash: contentHash, source_hash: sourceHash })
+  assert.deepEqual(validateTowerSimResult(current), current)
+  const text = formatTowerSimResult(current, ws)
+  assert.match(text, /^机器人试跑：达标 · 对应当前内容 · 30 局（3 个机器人 × 10 个种子 × 最长 300 秒）/)
+  assert.match(text, /idle：胜 0\/10（0%） · 平均剩血 0\.0 · 平均 28\.2 秒/)
+  assert.match(text, /normal：胜 0\/10（0%） · 平均剩血 0\.0 · 平均 54\.1 秒/)
+  assert.match(text, /smart：胜 10\/10（100%） · 平均剩血 10\.0 · 平均 39\.6 秒/)
+  assert.match(text, /门槛：全部通过（idle 必须 0 胜；smart 胜率 ≥0\.8；normal 胜率 < smart 胜率）/)
+  assert.match(text, /内容 [0-9a-f]{12}… · 结果哈希 cccccccccccc…（同一份内容重跑应一致） · 结果文件 \.game-harness\/sim\/latest\.json/)
+  const failedText = formatTowerSimResult(towerSimFixture({ bots: badBots, content_hash: contentHash, source_hash: sourceHash }), ws)
+  assert.match(failedText, /^机器人试跑：不达标 · 对应当前内容/)
+  assert.match(failedText, /没过的门槛：idle 胜率 0\.10 应为 0；smart 胜率 0\.70 低于 0\.8；normal 胜率 0\.70 不低于 smart 的 0\.70/)
+
+  // 内容/源码变化 → 过期文案统一
+  fs.appendFileSync(file, ' ')
+  assert.match(formatTowerSimResult(current, ws), /机器人试跑：达标 · 已过期（内容或代码改过了，需要重跑）/)
+  fs.writeFileSync(file, stringifyTowerContent(JSON.parse(fs.readFileSync(file, 'utf8').trim())))
+  const freshAgain = towerSimFixture({ content_hash: simContentHash(ws), source_hash: simSourceHash(ws) })
+  assert.equal(simIsFresh(freshAgain, ws), true)
+
+  // 注入 runner：pass/fresh 都要如实返回
+  let calls = 0
+  const res = await runTowerSimulation(ws, { deps: { run: async () => { calls += 1; return { ok: true, job_id: 'job-tower-sim', sim: freshAgain } } } })
+  assert.equal(calls, 1)
+  assert.equal(res.ok, true)
+  assert.equal(res.pass, true)
+  assert.equal(res.fresh, true)
+  assert.equal(res.job_id, 'job-tower-sim')
+  assert.match(res.text, /^机器人试跑：达标/)
+  const resFail = await runTowerSimulation(ws, { deps: { run: async () => ({ ok: true, job_id: 'job-tower-sim-2', sim: towerSimFixture({ bots: badBots, content_hash: simContentHash(ws), source_hash: simSourceHash(ws) }) }) } })
+  assert.equal(resFail.pass, false)
+  assert.equal(resFail.fresh, true)
+
+  // 非塔防工程：准确文案；割草 sim 在塔防工程提示改用 tower-sim
+  const survivorWs = makeSurvivorWorkspace().ws
+  await assert.rejects(() => runTowerSimulation(survivorWs), err => err.code === 'SIM_UNSUPPORTED_TEMPLATE' && err.message === '这个工程里没有 tower-content.json：塔防机器人试跑只支持塔防底板（tower）。')
+  await assert.rejects(() => runSimulation(ws), err => err.code === 'SIM_UNSUPPORTED_TEMPLATE' && /tower-sim/.test(err.message))
+
+  // 读文件分派：schema 1 塔防结果写进 latest.json 后 readSimResult/formatSimResult 自动走塔防格式
+  const simFile = path.join(ws, '.game-harness', 'sim', 'latest.json')
+  fs.mkdirSync(path.dirname(simFile), { recursive: true })
+  fs.writeFileSync(simFile, JSON.stringify(freshAgain))
+  const readBack = readSimResult(ws)
+  assert.equal(readBack.template, 'tower')
+  assert.match(formatSimResult(readBack, ws), /^机器人试跑：达标 · 对应当前内容 · 30 局/)
+
+  // round brief 透传 template / max_seconds；过期提示按底板写 tower-sim
+  const staleTower = towerSimFixture({ content_hash: simContentHash(ws), source_hash: 'd'.repeat(64) })
+  fs.writeFileSync(simFile, JSON.stringify(staleTower))
+  const brief = buildRoundBrief(ws)
+  assert.equal(brief.template, 'tower')
+  assert.equal(brief.sim.template, 'tower')
+  assert.equal(brief.sim.max_seconds, 300)
+  assert.equal(brief.sim.fresh, false)
+  assert.match(formatRoundBrief(brief), /已过期（内容或代码改过了，需要重跑 tower-sim）/)
+
+  // Studio state + 页面 renderBot 对塔防结果不崩、文案正确
+  fs.writeFileSync(simFile, JSON.stringify(freshAgain))
+  const state = buildStudioState(ws, null)
+  assert.equal(state.template, 'tower')
+  assert.equal(state.sim.pass, true)
+  assert.equal(state.sim.fresh, true)
+  assert.match(state.sim.summary, /^机器人试跑：达标/)
+  assert.equal(state.version, null)
+  assert.ok(state.stage && typeof state.stage.label === 'string')
+  const page = renderStudioPage()
+  assert.ok(page.includes('Object.keys(r.bots)'), 'renderBot 应遍历 Object.keys(bots)')
+  assert.ok(page.includes('平均剩血'), '塔防 bot 卡片应显示平均剩血')
+  assert.ok(page.includes('最长 '), '塔防 fresh 行应显示最长 300 秒')
+  assert.ok(page.includes("r.template === 'tower'"))
+  assert.ok(page.includes('这份结果是在旧内容上跑的，已经过期。'), '过期文案保持原样')
+
+  // 塔防 round prompt 必须含动词与重跑命令，且不带割草工具名/内容文件
+  const prompt = buildRoundPrompt(ws)
+  assert.match(prompt, /底板：塔防切片（tower）/)
+  assert.match(prompt, /game_add_tower/)
+  assert.match(prompt, /game_tune_wave/)
+  assert.match(prompt, /game_tower_sim/)
+  assert.match(prompt, /tower-sim --workspace/)
+  assert.match(prompt, /tower-content\.json/)
+  assert.match(prompt, /禁止修改验收门槛（idle 必须 0 胜、smart 胜率 ≥0\.8、normal 胜率 < smart 胜率），禁止改测试断言或绕过检查/)
+  assert.match(prompt, /只允许修改本工作区内的文件；禁止修改工作区之外的任何文件/)
+  assert.match(prompt, /version_add/)
+  assert.match(prompt, /inbox_done/)
+  for (const forbidden of ['game_add_enemy', 'game_add_upgrade', 'game_survivor_sim', 'survivor-content.json']) {
+    assert.equal(prompt.includes(forbidden), false, '塔防 prompt 不应出现 ' + forbidden)
+  }
+
+  // CLI：非塔防工程退出码 1；MCP 工具与说明存在
+  const cli = spawnSync(process.execPath, [CLI_PATH, 'tower-sim', '--workspace', survivorWs], { encoding: 'utf8' })
+  assert.notEqual(cli.status, 0)
+  assert.match(cli.stdout + cli.stderr, /塔防机器人试跑只支持塔防底板/)
+  assert.ok(tools.some(item => item.name === 'game_tower_sim'))
+  assert.match(tools.find(item => item.name === 'game_tune_wave').description, /塔防底板的 tune_wave 只接受 wave_index \/ enemy \/ count \/ hp_scale/)
+  assert.match(skill.content, /game_survivor_sim/)
+  assert.match(skill.content, /game_tower_sim/)
+  assert.match(skill.content, /tower-sim/)
+
+  // C# 模板与 examples 副本同步，且包含新字段/门槛
+  for (const [tplRel, exRel, needles] of [
+    ['templates/tower-slice/Assets/Game/Tests/EditMode/TowerBotSimTests.cs', 'examples/tower-slice/UnityProject/Assets/Game/Tests/EditMode/TowerBotSimTests.cs', ['Category("TowerBotSim")', 'source_hash', 'results_hash', '"idle"', '"normal"', '"smart"', '0.8', 'MaxSeconds = 300', 'latest.json']],
+    ['templates/survivor-slice/Assets/Game/Tests/EditMode/SurvivorBotSimTests.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Tests/EditMode/SurvivorBotSimTests.cs', ['source_hash', 'ComputeSourceHash', 'latest.json']],
+  ]) {
+    const tpl = fs.readFileSync(path.join(REPO_ROOT, ...tplRel.split('/')), 'utf8')
+    const ex = fs.readFileSync(path.join(REPO_ROOT, ...exRel.split('/')), 'utf8')
+    assert.equal(tpl, ex, tplRel + ' 与 examples 副本要一致')
+    for (const needle of needles) assert.ok(tpl.includes(needle), tplRel + ' 缺少：' + needle)
+  }
+
+  // captureTowerShot 没有 exe 时返回跳过原因，不抛错
+  const shot = await captureTowerShot(ws, readProject(ws), '.game-harness/previews/tower-x.png')
+  assert.equal(shot.ok, false)
+  assert.match(shot.detail, /还没打包出 GameHarness\.exe/)
+})
+
+test('tower intents: add_tower 默认值/自定义/校验/上限/重名/id/减速/越界', async () => {
+  assert.deepEqual(TOWER_INTENT_VERB_NAMES, ['tune_wave', 'add_tower'])
+  assert.equal(typeof TOWER_INTENT_VERBS.add_tower.inputSchema.properties.name, 'object')
+  assert.deepEqual(TOWER_INTENT_VERBS.add_tower.inputSchema.required, ['name'])
+
+  const { ws, file } = makeTowerWorkspace()
+  const before = fs.readFileSync(file, 'utf8')
+  const r1 = await runIntent(ws, 'add_tower', { name: '激光塔' }, { skipUnity: true })
+  assert.equal(r1.ok, true, r1.text)
+  assert.equal(r1.template, 'tower')
+  assert.equal(r1.before_seq, 1)
+  assert.match(r1.changes[0], /^新塔「激光塔」（tower-4）：伤害 14 · 射程 3 · 冷却 0\.7 秒 · 造价 60 金币$/)
+  const data1 = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(data1.towers.length, 4)
+  assert.deepEqual(data1.towers[3], { id: 'tower-4', name: '激光塔', cost: 60, damage: 14, range: 3, cooldown: 0.7, slowFactor: 1, slowSeconds: 0, color: '#f59e0b' })
+  assert.notEqual(fs.readFileSync(file, 'utf8'), before)
+  assert.ok(fs.readFileSync(file, 'utf8').endsWith('\n'))
+  assert.equal(validateTowerContentFile(file).valid, true)
+  assert.equal(r1.steps.filter(s => s.step === 'tests' && s.skipped).length, 1)
+
+  const r2 = await runIntent(ws, 'add_tower', { name: '冰霜塔', id: 'frost-2', cost: 80, damage: 10, range: 3.5, cooldown: 1.2, slow_factor: 0.6, slow_seconds: 2, color: '#abcdef' }, { skipUnity: true })
+  assert.equal(r2.ok, true, r2.text)
+  const data2 = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(data2.towers[4].id, 'frost-2')
+  assert.equal(data2.towers[4].slowFactor, 0.6)
+  assert.equal(data2.towers[4].slowSeconds, 2)
+  assert.match(r2.changes[0], /新塔「冰霜塔」（frost-2）：伤害 10 · 射程 3\.5 · 冷却 1\.2 秒 · 造价 80 金币/)
+
+  await intentErr(ws, 'add_tower', { name: '箭塔' }, /^已经有叫「箭塔」的塔了，换个名字（现有的：箭塔、炮台、冰塔/)
+  await intentErr(ws, 'add_tower', { name: '新塔', id: 'arrow' }, '塔 id 已被占用：arrow')
+  await intentErr(ws, 'add_tower', { name: '新塔', id: 'Bad ID' }, /^id 只能用小写字母、数字和短横线/)
+  await intentErr(ws, 'add_tower', { name: '慢塔', slow_factor: 0.5 }, '减速塔要同时给 slow_seconds（0.5–5）')
+  await intentErr(ws, 'add_tower', { name: '慢塔', slow_factor: 0.5, slow_seconds: 0 }, '减速塔要同时给 slow_seconds（0.5–5）')
+  await intentErr(ws, 'add_tower', { name: '慢塔', slow_factor: 0.5, slow_seconds: 0.2 }, '减速塔要同时给 slow_seconds（0.5–5）')
+  for (const badArgs of [{ name: '越界1', cost: 501 }, { name: '越界2', damage: 0 }, { name: '越界3', range: 13 }, { name: '越界4', cooldown: 0.05 }, { name: '越界5', slow_seconds: 6 }, { name: '越界6', color: 'orange' }, { name: '一二三四五六七八九' }]) {
+    const report = await runIntent(ws, 'add_tower', badArgs, { skipUnity: true })
+    assert.equal(report.ok, false, JSON.stringify(badArgs))
+    assert.equal(report.steps.find(s => s.step === 'apply').ok, false, JSON.stringify(badArgs))
+  }
+  const dataAfterBad = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(dataAfterBad.towers.length, 5, '坏参数不能写盘')
+
+  // 8 座上限
+  const { ws: ws8, file: file8 } = makeTowerWorkspace()
+  const base = JSON.parse(fs.readFileSync(file8, 'utf8'))
+  const baseTower = base.towers[0]
+  for (let i = 0; i < 5; i += 1) base.towers.push({ ...baseTower, id: `extra-${i}`, name: `额外塔${i}` })
+  assert.equal(base.towers.length, 8)
+  fs.writeFileSync(file8, stringifyTowerContent(base))
+  await intentErr(ws8, 'add_tower', { name: '第九塔' }, '塔已经到上限 8 座（tower-content.json 的 towers 最多 8 种）')
+})
+
+test('tower intents: tune_wave 正常/无变化/未知参数/敌人列表/越界', async () => {
+  const { ws, file } = makeTowerWorkspace()
+  const r1 = await runIntent(ws, 'tune_wave', { wave_index: 5, enemy: '石巨人', count: 1 }, { skipUnity: true })
+  assert.equal(r1.ok, true, r1.text)
+  assert.equal(r1.changes[0], '第 5 波（狼骑 ×5、石巨人 ×3）：石巨人数量 3 → 1')
+  const d1 = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(d1.waves[4].groups[1].count, 1)
+  assert.equal(d1.waves[4].groups[0].count, 5)
+  assert.equal(d1.waves[4].hpScale, 1.5)
+
+  const r2 = await runIntent(ws, 'tune_wave', { wave_index: 5, hp_scale: 1.3 }, { skipUnity: true })
+  assert.equal(r2.ok, true, r2.text)
+  assert.equal(r2.changes[0], '第 5 波：血量倍率 1.5 → 1.3')
+  const d2 = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(d2.waves[4].hpScale, 1.3)
+
+  const r3 = await runIntent(ws, 'tune_wave', { wave_index: 1, count: 3 }, { skipUnity: true })
+  assert.equal(r3.ok, true, r3.text)
+  assert.equal(r3.changes[0], '第 1 波（哥布林 ×5）：哥布林数量 5 → 3')
+
+  const { ws: ws2 } = makeTowerWorkspace()
+  await intentErr(ws2, 'tune_wave', { wave_index: 1 }, '至少要改一样东西：count 或 hp_scale')
+  await intentErr(ws2, 'tune_wave', { wave_index: 1, count: 2, at_second: 3 }, '塔防底板的 tune_wave 只接受 wave_index / enemy / count / hp_scale')
+  await intentErr(ws2, 'tune_wave', { wave_index: 1, count: 2, speed: 2 }, '塔防底板的 tune_wave 只接受 wave_index / enemy / count / hp_scale')
+  await intentErr(ws2, 'tune_wave', { wave_index: 1, enemy: '石巨人', count: 1 }, /^第 1 波里没有敌人「石巨人」（brute）。这一波的组：哥布林 ×5$/)
+  await intentErr(ws2, 'tune_wave', { wave_index: 1, enemy: '哥布林', count: 5 }, /^这些值现在就是这样，没有需要改的：第 1 波/)
+  await intentErr(ws2, 'tune_wave', { wave_index: 1, hp_scale: 1 }, /^这些值现在就是这样，没有需要改的：第 1 波/)
+  await intentErr(ws2, 'tune_wave', { count: 2 }, /缺少参数 wave_index/)
+  await intentErr(ws2, 'tune_wave', { wave_index: 6, count: 2 }, /wave_index/)
+  await intentErr(ws2, 'tune_wave', { wave_index: 1, count: 51 }, /count/)
+  await intentErr(ws2, 'tune_wave', { wave_index: 1, hp_scale: 20.1 }, /hp_scale/)
+  await intentErr(ws2, 'tune_wave', { wave_index: 1, count: 2, foo: 1 }, /不认识的参数/)
+})
+
+test('tower intents: 测试/打包失败自动回滚，内容逐字节还原；跨底板与动词列表；MCP 工具', async () => {
+  for (const failPreset of ['unity_editmode_tests', 'unity_build_windows']) {
+    const { ws, file } = makeTowerWorkspace()
+    const before = fs.readFileSync(file)
+    const seen = []
+    const report = await runIntent(ws, 'tune_wave', { wave_index: 5, enemy: '石巨人', count: 1 }, {
+      deps: {
+        runPreset: async (preset) => { seen.push(preset); return preset === failPreset ? { ok: false, detail: `${preset} 假失败` } : { ok: true, detail: `${preset} 假通过` } },
+        captureShot: async () => ({ ok: true, detail: '不该走到截图' }),
+      },
+    })
+    assert.equal(report.ok, false)
+    assert.equal(report.rolled_back, true)
+    assert.equal(report.steps.find(s => s.step === 'rollback').ok, true)
+    assert.deepEqual(fs.readFileSync(file), before, '回滚后内容要逐字节还原')
+    assert.equal(listSnapshots(ws).length, 2)
+    if (failPreset === 'unity_build_windows') assert.deepEqual(seen, ['unity_editmode_tests', 'unity_build_windows'])
+  }
+
+  // 注入成功路径 + 截图文件名前缀 tower- 与 mode battle
+  const { ws, file } = makeTowerWorkspace()
+  const shots = []
+  const okReport = await runIntent(ws, 'add_tower', { name: '激光塔' }, {
+    deps: {
+      runPreset: async () => ({ ok: true, detail: '假跑通过' }),
+      captureShot: async (rel) => { shots.push(rel); return { ok: false, detail: '模拟没打开窗口' } },
+    },
+  })
+  assert.equal(okReport.ok, true, okReport.text)
+  assert.match(shots[0], /^\.game-harness\/previews\/tower-add_tower-.+\.png$/)
+  assert.equal(okReport.steps.find(s => s.step === 'screenshot').skipped, true)
+  assert.deepEqual(okReport.steps.map(s => s.step), ['read', 'snapshot', 'apply', 'validate', 'tests', 'build', 'screenshot'])
+  assert.equal(validateTowerContentFile(file).valid, true)
+
+  // 跨底板
+  const surv = makeSurvivorWorkspace()
+  const survBefore = fs.readFileSync(surv.file)
+  await assert.rejects(() => runIntent(surv.ws, 'add_tower', { name: '激光塔' }, { skipUnity: true }), err => err.code === 'INVALID_INPUT' && err.message === '割草幸存者底板不能跑 add_tower；可用：tune_wave / add_enemy / add_upgrade')
+  assert.deepEqual(fs.readFileSync(surv.file), survBefore)
+  assert.equal(listSnapshots(surv.ws).length, 0)
+
+  const tower2 = makeTowerWorkspace()
+  const tBefore = fs.readFileSync(tower2.file)
+  await assert.rejects(() => runIntent(tower2.ws, 'add_enemy', { name: '新敌人' }, { skipUnity: true }), err => err.code === 'INVALID_INPUT' && err.message === '塔防底板不能跑 add_enemy；可用：tune_wave / add_tower')
+  await assert.rejects(() => runIntent(tower2.ws, 'add_upgrade', { name: '新升级', kind: 'damage_pct', value: 0.2 }, { skipUnity: true }), err => err.code === 'INVALID_INPUT' && err.message === '塔防底板不能跑 add_upgrade；可用：tune_wave / add_tower')
+  assert.deepEqual(fs.readFileSync(tower2.file), tBefore)
+  assert.equal(listSnapshots(tower2.ws).length, 0)
+
+  const listText = listIntentVerbsText()
+  assert.match(listText, /割草幸存者（survivor）/)
+  assert.match(listText, /塔防（tower）/)
+  assert.match(listText, /tune_wave — 改一波怪/)
+  assert.match(listText, /tune_wave — 改一波敌人/)
+  assert.match(listText, /add_tower — 加一座新塔/)
+
+  const addTowerTool = tools.find(item => item.name === 'game_add_tower')
+  assert.ok(addTowerTool, '工具列表要有 game_add_tower')
+  const addTowerSchema = addTowerTool.parameters || addTowerTool.inputSchema
+  assert.ok(addTowerSchema.properties.name)
+  assert.ok(addTowerSchema.properties.slow_factor)
+  assert.deepEqual(addTowerSchema.required, ['name'])
+  assert.ok(tools.some(item => item.name === 'game_tower_sim'))
 })
