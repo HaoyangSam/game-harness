@@ -11,7 +11,7 @@ import { renderStudioPage } from '../lib/studio-page.mjs'
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CLI_PATH = path.join(REPO_ROOT, 'bin', 'game-harness.mjs')
 
-const SECTION4_BANNED = /新旗舰|底板|夹具|人话|许愿池|老板决定|第\s*[0-9N]+\s*轮|达标|门槛|能玩了|有内容了|好玩了|可以分享了|小白|哄|玩具|模块市场/
+const SECTION4_BANNED = /改一波怪|新旗舰|底板|夹具|人话|许愿池|老板决定|第\s*[0-9N]+\s*轮|达标|门槛|能玩了|有内容了|好玩了|可以分享了|小白|哄|玩具|模块市场/
 const REMOVED_SYSTEMS = /survivor-sim|tower-sim|game_survivor_sim|game_tower_sim|module add|SIM_RULES|failed_rules|verdict|computeStage/
 
 function markdownFiles() {
