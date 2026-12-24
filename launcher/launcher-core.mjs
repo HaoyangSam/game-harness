@@ -18,251 +18,27 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
-import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { initProject, readProject } from '../lib/harness.mjs'
 import { scaffoldUnityProject } from '../lib/scaffold.mjs'
-import { detectEngines } from '../lib/engines.mjs'
 import { startStudio } from '../lib/studio.mjs'
+import {
+  loadManifest, sha256File, verifySha256, nodeBootstrapPlan, downloadNodeInstaller,
+  runNodeInstaller, bootstrapNode, expandHome, clientTargets, mcpEntry,
+  writeMcpServerConfig, applyMcpConfigs, installDshPlugin, checkEnvironment,
+} from '../lib/setup.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = path.resolve(HERE, '..')
 
-// ---------- 清单与校验 ----------
-
-export function loadManifest(repoRoot = REPO_ROOT) {
-  const file = path.join(repoRoot, 'runtime', 'manifest.json')
-  return JSON.parse(fs.readFileSync(file, 'utf8'))
-}
-
-export function sha256File(file) {
-  return createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-}
-
-export function verifySha256(file, expected) {
-  if (!expected) return false
-  try { return sha256File(file).toLowerCase() === String(expected).toLowerCase() } catch { return false }
-}
-
-// ---------- 没有 Node 时：下载 → 校验指纹 → 调 msiexec（抽成可注入函数，单测可 mock，不真的装到开发机） ----------
-
-export function nodeBootstrapPlan(manifest, { tempDir = os.tmpdir() } = {}) {
-  const node = manifest && manifest.node ? manifest.node : {}
-  const version = String(node.version || String(node.download_url || '').match(/node-v([\d.]+)-x64\.msi/)?.[1] || 'node')
-  return {
-    version,
-    url: node.download_url || '',
-    sha256: node.sha256 || '',
-    size_bytes: Number(node.size_bytes) || 0,
-    msiPath: path.join(tempDir, `node-${version}-x64.msi`),
-  }
-}
-
-export async function downloadNodeInstaller(plan, { fetchImpl = globalThis.fetch, timeoutMs = 300000 } = {}) {
-  if (!plan || !plan.url) return { ok: false, error: '缺少 Node 下载地址' }
-  if (typeof fetchImpl !== 'function') return { ok: false, error: '当前环境没有可用的下载实现' }
-  fs.mkdirSync(path.dirname(plan.msiPath), { recursive: true })
-  const controller = typeof AbortController === 'function' ? new AbortController() : null
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null
-  try {
-    const response = await fetchImpl(plan.url, controller ? { signal: controller.signal } : {})
-    if (!response || response.ok === false) {
-      return { ok: false, error: `下载失败：HTTP ${response ? response.status : '无响应'}` }
-    }
-    const buf = Buffer.from(await response.arrayBuffer())
-    if (!buf.length) return { ok: false, error: '下载失败：文件是空的' }
-    fs.writeFileSync(plan.msiPath, buf)
-    return { ok: true, bytes: buf.length, file: plan.msiPath }
-  } catch (error) {
-    return { ok: false, error: `下载失败：${error && error.message ? error.message : String(error)}` }
-  } finally {
-    if (timer) clearTimeout(timer)
-  }
-}
-
-export function runNodeInstaller(plan, { spawnSyncImpl = spawnSync, platform = process.platform, dryRun = false } = {}) {
-  if (platform !== 'win32') return { ok: false, stage: 'unsupported_platform', ran_installer: false, error: '自动安装只支持 Windows；请到 nodejs.org 手动安装' }
-  const args = ['/i', plan.msiPath, '/qb', '/norestart']
-  if (dryRun) return { ok: true, stage: 'dry_run', ran_installer: false, dry_run: true, command: 'msiexec', args }
-  const result = spawnSyncImpl('msiexec', args, { stdio: 'inherit', windowsHide: false })
-  if (result && result.error) return { ok: false, stage: 'install_failed', ran_installer: true, command: 'msiexec', args, error: result.error.message }
-  if (!result || result.status !== 0) return { ok: false, stage: 'install_failed', ran_installer: true, command: 'msiexec', args, error: `msiexec 退出码 ${result ? result.status : '未知'}` }
-  return { ok: true, stage: 'installed', ran_installer: true, command: 'msiexec', args }
-}
-
-/** 完整流程：下载到临时目录 → sha256 校验 → msiexec /i <msi> /qb /norestart。任一步失败立刻停，不会运行来历不明的安装包。 */
-export async function bootstrapNode(options = {}) {
-  const { manifest, fetchImpl, spawnSyncImpl, platform = process.platform, dryRun = false, tempDir = os.tmpdir(), timeoutMs = 300000 } = options
-  const plan = nodeBootstrapPlan(manifest, { tempDir })
-  if (!plan.sha256) return { ok: false, stage: 'no_manifest', plan, ran_installer: false, text: '清单里缺少 Node 安装包指纹，已停止（不会下载或运行安装包）。' }
-  const download = await downloadNodeInstaller(plan, { fetchImpl, timeoutMs })
-  if (!download.ok) {
-    return { ok: false, stage: 'download_failed', plan, ran_installer: false, error: download.error, text: `下载 Node 安装包没成功：${download.error}。可以稍后重试，或到 nodejs.org 手动安装。` }
-  }
-  if (!verifySha256(plan.msiPath, plan.sha256)) {
-    try { fs.rmSync(plan.msiPath, { force: true }) } catch { /* ignore */ }
-    return { ok: false, stage: 'hash_failed', plan, ran_installer: false, error: 'sha256 不匹配', text: '文件指纹对不上，已停止安装（没有运行安装包）。请稍后重试，或到 nodejs.org 手动安装。' }
-  }
-  const install = runNodeInstaller(plan, { spawnSyncImpl, platform, dryRun })
-  if (!install.ok) {
-    return { ok: false, stage: install.stage || 'install_failed', plan, ran_installer: install.ran_installer, error: install.error, text: `安装程序没有成功：${install.error || '未知原因'}。可以稍后到 nodejs.org 手动安装。` }
-  }
-  return {
-    ok: true,
-    stage: install.stage,
-    plan,
-    ran_installer: install.ran_installer,
-    dry_run: !!dryRun,
-    bytes: download.bytes,
-    command: install.command,
-    args: install.args,
-    text: dryRun
-      ? `下载与指纹校验通过（${download.bytes} 字节）；演练模式没有真的运行：msiexec ${install.args.join(' ')}`
-      : `Node 安装包已下载并校验通过（${download.bytes} 字节），已用 msiexec 静默安装完成。请关掉这个窗口，重新双击 GameHarnessLauncher.cmd。`,
-  }
-}
-
-// ---------- 客户端配置（AI 工具接入） ----------
-
-export function expandHome(p, home) {
-  return String(p || '').replace(/^~(?=$|[\\/])/, home)
-}
-
-export function clientTargets({ home, env = process.env, manifest }) {
-  const appData = env.APPDATA || path.join(home, 'AppData', 'Roaming')
-  const expand = p => path.normalize(expandHome(p, home).replace('%APPDATA%', appData))
-  return (manifest.mcp.clients || []).map(c => ({
-    id: c.id,
-    name: c.name,
-    kind: c.kind,
-    config: c.config ? expand(c.config) : null,
-    detect: expand(c.detect),
-    plugin_command: c.plugin_command || null,
-  }))
-}
-
-export function mcpEntry(repoRoot, manifest, workspace) {
-  const entry = manifest.mcp.entry
-  const args = entry.args.map((item, index) => (index === 0 ? path.join(repoRoot, ...String(item).split('/')) : item))
-  if (workspace) args.push('--workspace', workspace)
-  return { command: entry.command, args }
-}
-
-function stampOf(value) {
-  return new Date(value === undefined ? Date.now() : value).toISOString().replace(/[:.]/g, '-')
-}
-
-/** 把 game-harness 写进某个 JSON 配置的 mcpServers；已有文件先备份；其它内容原样保留。 */
-export function writeMcpServerConfig(file, serverName, entry, options = {}) {
-  const exists = fs.existsSync(file)
-  let data = {}
-  if (exists) {
-    const raw = fs.readFileSync(file, 'utf8')
-    try {
-      data = raw.trim() ? JSON.parse(raw) : {}
-    } catch {
-      throw new Error(`配置文件不是合法 JSON，已跳过（没改它）：${file}`)
-    }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      throw new Error(`配置文件格式看不懂，已跳过（没改它）：${file}`)
-    }
-  }
-  const servers = data.mcpServers && typeof data.mcpServers === 'object' && !Array.isArray(data.mcpServers) ? data.mcpServers : {}
-  if (JSON.stringify(servers[serverName]) === JSON.stringify(entry)) {
-    return { status: 'unchanged', file, backup: null }
-  }
-  let backup = null
-  if (exists) {
-    backup = `${file}.bak-${stampOf(options.now)}`
-    fs.copyFileSync(file, backup)
-  }
-  data.mcpServers = { ...servers, [serverName]: entry }
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
-  return { status: exists ? 'updated' : 'created', file, backup }
-}
-
-/** 对检测到的 AI 工具逐个写入接入配置；没装的客户端跳过。 */
-export function applyMcpConfigs({ repoRoot = REPO_ROOT, workspace = null, home = os.homedir(), env = process.env, manifest = loadManifest(repoRoot), now } = {}) {
-  const targets = clientTargets({ home, env, manifest })
-  const entry = mcpEntry(repoRoot, manifest, workspace)
-  const results = []
-  for (const target of targets) {
-    const present = fs.existsSync(target.detect) || (target.config && fs.existsSync(target.config))
-    if (!present) {
-      results.push({ id: target.id, name: target.name, status: 'skipped', message: '没检测到（装好后重跑就行）' })
-      continue
-    }
-    if (target.kind === 'mcp_json') {
-      try {
-        const written = writeMcpServerConfig(target.config, manifest.mcp.server_name, entry, { now })
-        const message = written.status === 'unchanged'
-          ? '已是最新，没动它'
-          : written.status === 'created' ? '写好了（新建配置）' : '写好了（改前已备份）'
-        results.push({ id: target.id, name: target.name, ...written, message })
-      } catch (error) {
-        results.push({ id: target.id, name: target.name, status: 'error', message: error && error.message ? error.message : String(error) })
-      }
-    } else {
-      const cmd = (target.plugin_command || []).map(item => (item === '<repo>' ? repoRoot : item))
-      results.push({
-        id: target.id, name: target.name, status: 'plugin', command: cmd,
-        message: '用官方插件命令接入（本仓库自带插件）：' + cmd.join(' '),
-      })
-    }
-  }
-  return results
-}
-
-/** DSH：先用 DSH 官方插件命令把本仓库接进去（会先备份它 profile 里的配置文件）。 */
-export function installDshPlugin({ repoRoot = REPO_ROOT, home = os.homedir(), manifest = loadManifest(repoRoot), spawnSyncImpl = spawnSync, now } = {}) {
-  const backups = []
-  const stamp = stampOf(now)
-  for (const profile of ['web', 'desktop']) {
-    for (const name of ['cordis.yml', 'cordis.patch.yml']) {
-      const file = path.join(home, '.dsh', 'profiles', profile, name)
-      if (fs.existsSync(file)) {
-        const backup = `${file}.bak-${stamp}`
-        fs.copyFileSync(file, backup)
-        backups.push(backup)
-      }
-    }
-  }
-  const client = (manifest.mcp.clients || []).find(c => c.id === 'dsh')
-  const raw = client && client.plugin_command ? client.plugin_command : ['npx', '-y', '@deepseek-ai/dsh', 'plugin', '--profile', 'web', 'add', '<repo>']
-  const cmd = raw.map(item => (item === '<repo>' ? repoRoot : item))
-  const res = spawnSyncImpl(cmd[0], cmd.slice(1), { encoding: 'utf8', shell: process.platform === 'win32', timeout: 180000 })
-  const output = `${res.stdout || ''}${res.stderr || ''}`.trim()
-  return { ok: res.status === 0, status: res.status, backups, output, command: cmd }
-}
-
-// ---------- 环境检测 ----------
-
-export function checkEnvironment({ manifest, repoRoot = REPO_ROOT } = {}) {
-  const m = manifest || loadManifest(repoRoot)
-  const detection = detectEngines({})
-  const unity = detection.unity || {}
-  const nodeVersion = process.version
-  const nodeMajor = Number(String(nodeVersion).replace(/^v/, '').split('.')[0])
-  const editors = (unity.editors || []).map(e => ({ version: e.version, path: e.path }))
-  const matched = editors.find(e => e.version === m.unity.recommended) || null
-  const selected = unity.selected ? { version: unity.selected.version, path: unity.selected.path } : null
-  const picked = matched || selected || editors[0] || null
-  const licenseFile = 'C:\\ProgramData\\Unity\\Unity_lic.ulf'
-  return {
-    node: { ok: nodeMajor >= Number(m.node.min_major), version: nodeVersion, min: m.node.min_major },
-    unity: {
-      ok: !!picked,
-      hub: unity.hub || null,
-      editors,
-      recommended: m.unity.recommended,
-      picked,
-      recommended_installed: !!matched,
-    },
-    license: { file: licenseFile, found: fs.existsSync(licenseFile) },
-  }
+// 机器检测、Node 引导与 AI 客户端配置共用 lib/setup.mjs，避免维护第二套实现。
+// 旧导出继续保留，供现有测试与调用方使用。
+export {
+  loadManifest, sha256File, verifySha256, nodeBootstrapPlan, downloadNodeInstaller,
+  runNodeInstaller, bootstrapNode, expandHome, clientTargets, mcpEntry,
+  writeMcpServerConfig, applyMcpConfigs, installDshPlugin, checkEnvironment,
 }
 
 export function defaultGamesDir(home = os.homedir()) {

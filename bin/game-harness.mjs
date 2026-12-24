@@ -19,6 +19,7 @@ import { markInboxDone } from '../lib/inbox.mjs'
 import { readProject } from '../lib/harness.mjs'
 import { buildPresetCommand } from '../lib/engines.mjs'
 import { startJob, waitForJob } from '../lib/jobs.mjs'
+import { runSetup, formatSetupReport, setupExitCode } from '../lib/setup.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -66,6 +67,7 @@ function fail(error) {
 const HELP = `Game Harness CLI（同时可作为 MCP 服务器）
 
 环境
+  game-harness setup [--check] [--fix] [--dry-run] [--json] [--yes] [--workspace <dir>]  检查机器组件（默认 --fix）
   game-harness doctor [--fix] [--workspace <dir>]                 检查 Unity 与项目环境；--fix 自动修复可修复项
   game-harness mode <guided|free> [--workspace <dir>]             仅用户可执行：切换项目运行模式
   game-harness status [--workspace <dir>]                         查看项目状态
@@ -93,10 +95,6 @@ Unity 与构建
   game-harness cancel <jobId>                                     取消运行中的后台任务并释放启动锁
   game-harness jobs [--limit 20]                                  列出最近后台任务
   game-harness diagnose [jobId] [--workspace <dir>]               结构化诊断最近的 Unity 后台任务
-  game-harness playtest add [--minutes <分钟>] [--build-label <标签>] [--stuck/--bored/--wish/--note <文字>]
-  game-harness playtest list [--workspace <dir>]                  列出所有试玩记录
-  game-harness round brief [--json] [--workspace <dir>]           读取开工输入包（收件箱 / 版本摘要 / 最新反馈 / 过期状态）
-  game-harness round done <id...> [--workspace <dir>]             把已处理收件箱条目标为 done（只追加标记，不删原始记录）
 
 快照与版本
   game-harness snapshot create [--reason <原因>] [--summary <说明>] [--workspace <dir>]  保存当前项目快照
@@ -106,15 +104,19 @@ Unity 与构建
   game-harness version add --title <标题> --summary <要点1> [--summary <要点2>] [--summary <要点3>]
   game-harness version list [--workspace <dir>]                   列出所有版本摘要
   game-harness version show [seq] [--workspace <dir>]             查看某版（默认最新）与上一版的差异
+  game-harness playtest add [--minutes <分钟>] [--build-label <标签>] [--stuck/--bored/--wish/--note <文字>]
+  game-harness playtest list [--workspace <dir>]                  列出所有试玩记录
 
 内容操作
-  game-harness intent list                                        列出可用内容操作（改一波怪 / 加敌人 / 加升级 / 加塔）
+  game-harness intent list  列出可用内容操作（割草幸存者：tune_wave / add_enemy / add_upgrade；塔防：tune_wave / add_tower）
   game-harness intent <tune_wave|add_enemy|add_upgrade|add_tower> --json '<参数JSON>' [--no-unity] [--no-shot]
   game-harness knobs [--json]                                     列出 survivor-content.json 的字段、取值范围与默认值
 
 AI 协作
   game-harness studio [--port <端口>] [--no-open] [--timeout-ms <毫秒>] [--workspace <dir>]  打开本地网页控制台
   game-harness mcp [--workspace <dir>]                            启动 MCP stdio 服务器
+  game-harness round brief [--json] [--workspace <dir>]           读取开工输入包（收件箱 / 版本摘要 / 最新反馈 / 过期状态）
+  game-harness round done <id...> [--workspace <dir>]             把已处理收件箱条目标为 done（只追加标记，不删原始记录）
 
 其它
   game-harness tool <工具名> [--json '<参数JSON>']                调用任意工具（也可从 stdin 读取 JSON）
@@ -147,6 +149,45 @@ export async function runCli(argv = process.argv.slice(2)) {
   }
 
   try {
+    if (command === 'setup') {
+      const allowed = new Set(['check', 'fix', 'dry-run', 'json', 'yes', 'workspace'])
+      const unknown = Object.keys(flags).filter(key => !allowed.has(key))
+      if (unknown.length) {
+        throw Object.assign(new Error(`未知参数：${unknown.map(key => `--${key}`).join(', ')}。下一步：运行 game-harness --help 查看可用参数。`), { code: 'UNKNOWN_FLAG' })
+      }
+      if (positionals.length > 1) {
+        throw Object.assign(new Error(`setup 不接受额外参数：${positionals.slice(1).join(' ')}。下一步：运行 game-harness --help 查看用法。`), { code: 'INVALID_INPUT' })
+      }
+      if (flags.check === true && flags.fix === true) {
+        throw Object.assign(new Error('--check 与 --fix 不能同时使用。下一步：只检测用 game-harness setup --check，自动修复用 game-harness setup --fix。'), { code: 'INVALID_INPUT' })
+      }
+      for (const key of ['check', 'fix', 'dry-run', 'json', 'yes']) {
+        if (flags[key] !== undefined && flags[key] !== true) {
+          throw Object.assign(new Error(`参数 --${key} 不接受值。下一步：运行 game-harness --help 查看用法。`), { code: 'INVALID_INPUT' })
+        }
+      }
+      if (flags.workspace !== undefined && (typeof flags.workspace !== 'string' || !flags.workspace)) {
+        throw Object.assign(new Error('--workspace 需要一个目录参数。下一步：例如 game-harness setup --workspace "C:\\Games\\MyGame"。'), { code: 'INVALID_INPUT' })
+      }
+      const report = await runSetup({
+        check: flags.check === true,
+        dryRun: flags['dry-run'] === true,
+        yes: flags.yes === true,
+        json: flags.json === true,
+        workspace: typeof flags.workspace === 'string' ? flags.workspace : null,
+      })
+      if (flags.json === true) console.log(JSON.stringify(report, null, 2))
+      else console.log(formatSetupReport(report))
+      const code = setupExitCode(report)
+      if (code === 1) {
+        const failed = report.actions.find(action => action.status === 'failed')
+        const detail = failed ? `${failed.id}：${failed.detail}` : '组件准备失败'
+        const hint = failed && failed.manual_hint ? failed.manual_hint : '检查网络、权限与失败组件后重新运行 game-harness setup。'
+        throw Object.assign(new Error(`${detail}。下一步：${hint}`), { code: 'SETUP_FAILED' })
+      }
+      process.exitCode = code
+      return
+    }
     if (command === 'doctor') {
       if (flags.fix) {
         const report = doctorFix(workspace)
