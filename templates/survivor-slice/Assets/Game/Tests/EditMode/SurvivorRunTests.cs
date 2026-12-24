@@ -251,7 +251,7 @@ namespace GameHarness.SurvivorTests
             Assert.AreEqual(3, run.Pickups.Count + run.Xp, "击杀应该留下经验（经验球或已拾取的经验）");
         }
 
-        // ---------- 测试夹具 ----------
+        // ---------- 测试辅助 ----------
 
         private static string F(float value)
         {

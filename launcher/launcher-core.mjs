@@ -5,7 +5,7 @@
  * 双击 `launcher/GameHarnessLauncher.cmd` 会走到这里（找不到 Node 时 .cmd 自己会下载官方安装包装好再回来）。
  * 流程：检测 Node → 检测 Unity Hub / 编辑器（只引导官方安装，不镜像、不静默装）→ 提示登录激活许可
  *      → 把 AI 工具接入写好（Claude Code / Claude Desktop / Cursor 改 mcpServers 前先备份；DSH 用官方插件命令）
- *      → 选底板（默认 = 新旗舰 survivor）→ 打开 studio。
+ *      → 选择起手模板（默认 survivor）→ 打开 studio。
  *
  * 命令：
  *   node launcher/launcher-core.mjs [wizard] [--workspace <dir>] [--template survivor|grid] [--home <dir>]
@@ -297,7 +297,7 @@ export function writeLauncherState(home, patch) {
   return next
 }
 
-// ---------- 底板（新建游戏目录） ----------
+// ---------- 起手模板（新建游戏目录） ----------
 
 const BOARD_DEFAULTS = {
   survivor: {
@@ -323,7 +323,7 @@ const BOARD_DEFAULTS = {
 export function ensureBoard({ workspace, template = 'survivor', repoRoot = REPO_ROOT }) {
   const manifest = loadManifest(repoRoot)
   const known = manifest.templates.items.find(item => item.id === template)
-  if (!known) throw new Error(`没有这个底板：${template}（可选：${manifest.templates.items.map(i => i.id).join(' / ')}）`)
+  if (!known) throw new Error(`没有这个模板：${template}（可选：${manifest.templates.items.map(i => i.id).join(' / ')}）`)
   const projectFile = path.join(workspace, '.game-harness', 'project.json')
   if (fs.existsSync(projectFile)) {
     const project = readProject(workspace)
@@ -511,8 +511,8 @@ export async function runWizard(options = {}) {
   }
   progress({ step: 'mcp', results: mcpResults })
 
-  // [5/6] 选底板
-  log('[5/6] 选底板')
+  // [5/6] 选择起手模板
+  log('[5/6] 选择起手模板')
   let workspace = options.workspace ? path.resolve(options.workspace) : null
   let template = options.template || manifest.templates.default
   const existingWs = workspace && fs.existsSync(path.join(workspace, '.game-harness', 'project.json'))
@@ -526,7 +526,7 @@ export async function runWizard(options = {}) {
   } else {
     if (!options.workspace && !yes && !options.template) {
       const items = manifest.templates.items
-      log('  选一个底板：')
+      log('  选择一个起手模板：')
       items.forEach((item, i) => log(`    ${i + 1}) ${item.name}${item.id === manifest.templates.default ? '（默认）' : ''} — ${item.description}`))
       const defaultIndex = items.findIndex(item => item.id === manifest.templates.default) + 1
       const answer = await ask(`  输入序号然后回车（直接回车 = ${defaultIndex}）: `, '')
@@ -539,7 +539,7 @@ export async function runWizard(options = {}) {
       workspace = answer ? path.resolve(answer) : fallbackWs
     }
     const board = ensureBoard({ workspace, template, repoRoot })
-    log(`  ✓ ${board.created ? '建好了' : '已有'}：${board.name}（底板 ${template}）→ ${workspace}`)
+    log(`  ✓ ${board.created ? '建好了' : '已有'}：${board.name}（模板 ${template}）→ ${workspace}`)
   }
   writeLauncherState(home, { last_workspace: workspace, template })
   progress({ step: 'board', workspace, template })
@@ -575,7 +575,7 @@ function parseArgs(argv) {
 const HELP = `Game Harness 启动器（v1，Windows）
 
 用法：
-  GameHarnessLauncher.cmd                         双击：走引导（检查 Node/Unity → 接入 AI 工具 → 选底板 → 打开 studio）
+  GameHarnessLauncher.cmd                         双击：走引导（检查 Node/Unity → 接入 AI 工具 → 选模板 → 打开 studio）
   node launcher/launcher-core.mjs status [--json] [--home <dir>] [--workspace <dir>]
   node launcher/launcher-core.mjs fix [--workspace <dir>] [--home <dir>]     修复环境（= game-harness doctor --fix）
   node launcher/launcher-core.mjs update [--repo <dir>]                      一键更新（= git pull --ff-only）
@@ -584,7 +584,7 @@ const HELP = `Game Harness 启动器（v1，Windows）
 
 引导选项：
   --workspace <dir>     直接指定游戏目录（已有就沿用，没有就新建）
-  --template <id>       新建底板：survivor（默认）| grid
+  --template <id>       新建模板：survivor（默认）| tower | grid
   --home <dir>          家目录（测试用；默认当前用户）
   --yes                 不提问，能做的都做（仍不会静默装 Unity、不会预下载 rea-agents）
   --no-open             不自动打开浏览器

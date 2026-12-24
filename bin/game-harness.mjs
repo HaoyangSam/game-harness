@@ -14,9 +14,6 @@ import { doctorFix } from '../lib/doctor.mjs'
 import { runIntent, listIntentVerbsText, INTENT_VERB_NAMES, TOWER_INTENT_VERB_NAMES } from '../lib/intents.mjs'
 const ALL_INTENT_VERB_NAMES = Array.from(new Set([...INTENT_VERB_NAMES, ...TOWER_INTENT_VERB_NAMES]))
 import { formatSurvivorKnobs } from '../lib/survivor-content.mjs'
-import { runModule } from '../lib/modules.mjs'
-import { runSimulation } from '../lib/sim.mjs'
-import { runTowerSimulation } from '../lib/tower-sim.mjs'
 import { buildRoundBrief, formatRoundBrief } from '../lib/round.mjs'
 import { markInboxDone } from '../lib/inbox.mjs'
 import { readProject } from '../lib/harness.mjs'
@@ -66,57 +63,64 @@ function fail(error) {
   process.exitCode = 1
 }
 
-const HELP = `Game Harness CLI（也是 MCP 服务器）
+const HELP = `Game Harness CLI（同时可作为 MCP 服务器）
 
-用法：
-  game-harness doctor [--fix] [--workspace <dir>]         检查 Unity 与项目环境；--fix 自动修能修的（缺的桥/打包脚本/目录/底板）
-  game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--slice-minutes <5-30>] [--mode guided|free]
-  game-harness mode <guided|free> [--workspace <dir>]     仅用户：切换项目运行模式（代理无权切换）
-  game-harness status [--workspace <dir>]                 查看项目状态
-  game-harness scaffold [--template survivor|tower|grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板（默认 survivor 新旗舰；tower 为第二底板塔防）
-  game-harness inspect [--workspace <dir>]               只读检查 Unity 工程结构并做静态诊断
-  game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
-  game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
-  game-harness art-inspect [--incoming-dir <dir>] [--workspace <dir>]  检查 3D/贴图/音频资产与导入队列
-  game-harness sculta status [--workspace <dir>] [--check-version]  检查可选 Sculta 外部建模工具是否可用
-  game-harness sculta recipes [--workspace <dir>]       列出内置 Sculta 硬表面道具配方
-  game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import] [--overwrite]  用可选 Sculta 生成硬表面低模
-  game-harness sculta [name] --recipe <recipe> [--workspace <dir>] [--glb] [--no-import]  用内置道具配方或脚本生成硬表面低模
-  game-harness content-validate [--file <path>] [--workspace <dir>]  校验内容文件（survivor-content.json / tower-content.json / grid-content.json，自动识别）
+环境
+  game-harness doctor [--fix] [--workspace <dir>]                 检查 Unity 与项目环境；--fix 自动修复可修复项
+  game-harness mode <guided|free> [--workspace <dir>]             仅用户可执行：切换项目运行模式
+  game-harness status [--workspace <dir>]                         查看项目状态
+
+工程
+  game-harness init --name <游戏名> [--genre <类>] [--core-loop <循环>] [--slice-minutes 5-30] [--mode guided|free]
+  game-harness scaffold [--template survivor|tower|grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 起手模板
+  game-harness inspect [--workspace <dir>]                        只读检查 Unity 工程结构并做静态诊断
+  game-harness content-validate [--file <path>] [--workspace <dir>]  校验内容文件（自动识别 survivor / tower / grid）
   game-harness context-export [--max-items 20] [--stdout] [--workspace <dir>]  导出可选项目上下文包
-  game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  用 REA/静态扫描拆解 Unity 工程、Unity Mono 构建、JS 应用或 APK（APK 仅只读清点）
+  game-harness art-inspect [--incoming-dir <dir>] [--workspace <dir>]  检查 3D / 贴图 / 音频资产与导入队列
+  game-harness sculta status [--workspace <dir>] [--check-version]  检查可选 Sculta 外部建模工具是否可用
+  game-harness sculta recipes [--workspace <dir>]                 列出内置 Sculta 硬表面道具配方
+  game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import] [--overwrite]
+  game-harness sculta [name] --recipe <recipe> [--workspace <dir>] [--glb] [--no-import]
+  game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  参考工程拆解（REA / 静态扫描；APK 仅只读清点）
   game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]  用 REA 生成参考 JS 应用的证据摘要
-  game-harness tool <工具名> [--json '<参数JSON>']        调用任意工具（也可从 stdin 读 JSON）
-  game-harness preset <预设名>                            启动 unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows / unity_open
-  game-harness wait <jobId> [--timeout-ms 120000]         等待后台任务结束并输出日志尾部
-  game-harness cancel <jobId>                             取消运行中的后台任务并释放启动锁
-  game-harness jobs [--limit 20]                          列出最近后台任务
-  game-harness snapshot create [--reason <原因>] [--summary <说明>] [--workspace <dir>]  给当前项目存一份快照（存档）
-  game-harness snapshot list [--workspace <dir>]          列出所有快照
-  game-harness snapshot latest [--workspace <dir>]        查看最新快照
-  game-harness snapshot restore <seq> [--rebuild] [--workspace <dir>] 回退到第 seq 版快照（回退前自动保存当前状态；--rebuild 一步重新打包）
-  game-harness playtest add --fun <1-5> [--minutes <分钟>] [--build-label <标签>] [--stuck <...>] [--bored <...>] [--wish <...>] [--note <...>]  记一条结构化试玩（4 问）
-  game-harness playtest list [--workspace <dir>]          列出所有试玩记录
-  game-harness version add --title <标题> --summary <人话1> [--summary <人话2>] [--summary <人话3>]  写一条版本摘要（1–3 条，自动存快照）
-  game-harness version list [--workspace <dir>]           列出所有版本摘要
-  game-harness version show [seq] [--workspace <dir>]     查看某版（默认最新）与上一版的 diff
-  game-harness studio [--port <端口>] [--no-open] [--timeout-ms <毫秒>] [--workspace <dir>]  打开本地网页面板（我的游戏 · 第 N 版 / 截图 / 试玩 / 一键回退 / 按我说的改一轮）
-  game-harness intent list                                 列出意图动词（割草：改一波怪 / 加新敌人 / 加新升级；塔防：改一波敌人 / 加新塔）
-  game-harness intent <tune_wave|add_enemy|add_upgrade|add_tower> --json '<参数JSON>' [--no-unity] [--no-shot]  按底板自动分派：改内容，自动快照→校验→测试→打包→截图，失败自动回滚
-  game-harness knobs [--json]                              打印割草幸存者「人话旋钮表」（中文名→数据字段→范围→默认值）
-  game-harness round brief [--json] [--workspace <dir>]    读这一轮开工输入包（未处理 inbox/版本摘要/最新试玩四问/机器人试跑/过期状态）
-  game-harness round done <id...> [--workspace <dir>]      把已处理 inbox 条目标为 done（只追加标记，不删原始记录）
-  game-harness survivor-sim [--workspace <dir>] [--timeout-ms <毫秒>]  3 个机器人 × 10 个种子 × 300 秒试跑割草幸存者并判门槛（达标退出 0，不达标退出 1）
-  game-harness tower-sim [--workspace <dir>] [--timeout-ms <毫秒>]  3 个机器人 × 10 个种子 × 最长 300 秒试跑塔防并判门槛（达标退出 0，不达标退出 1）
-  game-harness module list [--json]                        列出可用模组（底板 = 游戏版本，模组 = 可装卸的玩法/外观扩展）
-  game-harness module info <id> [--json]                   看一个模组的说明、可调参数与是否已装
-  game-harness module add <id> [--json '<参数JSON>'] [--no-unity] [--no-shot]  装模组：备份存档→检查→装进游戏→模组自带检查→全套检查和打包→写版本摘要，失败自动存档回滚
-  game-harness module remove <id> [--no-unity]             卸模组：备份存档→还回它加的内容→全套检查和打包→写版本摘要，失败自动存档回滚
-  game-harness module configure <id> --json '<参数JSON>' [--no-unity]  改模组参数后重新装上并跑检查
-  game-harness module enable|disable <id> [--no-unity]     单独打开/关掉一个已装模组（参数和内容会保留/撤回）
-  game-harness mcp [--workspace <dir>]                    启动 MCP stdio 服务器（给任意 MCP 客户端）
-  game-harness tools                                      列出全部工具名
+
+Unity 与构建
+  game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
+  game-harness preset <预设名>                                    启动后台任务（编译 / 测试 / 构建 / 打开 Unity）
+
+任务
+  game-harness wait <jobId> [--timeout-ms 120000]                 等待后台任务结束并输出日志尾部
+  game-harness cancel <jobId>                                     取消运行中的后台任务并释放启动锁
+  game-harness jobs [--limit 20]                                  列出最近后台任务
+  game-harness diagnose [jobId] [--workspace <dir>]               结构化诊断最近的 Unity 后台任务
+  game-harness playtest add [--minutes <分钟>] [--build-label <标签>] [--stuck/--bored/--wish/--note <文字>]
+  game-harness playtest list [--workspace <dir>]                  列出所有试玩记录
+  game-harness round brief [--json] [--workspace <dir>]           读取开工输入包（收件箱 / 版本摘要 / 最新反馈 / 过期状态）
+  game-harness round done <id...> [--workspace <dir>]             把已处理收件箱条目标为 done（只追加标记，不删原始记录）
+
+快照与版本
+  game-harness snapshot create [--reason <原因>] [--summary <说明>] [--workspace <dir>]  保存当前项目快照
+  game-harness snapshot list [--workspace <dir>]                  列出所有快照
+  game-harness snapshot latest [--workspace <dir>]                查看最新快照
+  game-harness snapshot restore <seq> [--rebuild] [--workspace <dir>]  回退到第 seq 版快照；--rebuild 回退后重新打包
+  game-harness version add --title <标题> --summary <要点1> [--summary <要点2>] [--summary <要点3>]
+  game-harness version list [--workspace <dir>]                   列出所有版本摘要
+  game-harness version show [seq] [--workspace <dir>]             查看某版（默认最新）与上一版的差异
+
+内容操作
+  game-harness intent list                                        列出可用内容操作（改一波怪 / 加敌人 / 加升级 / 加塔）
+  game-harness intent <tune_wave|add_enemy|add_upgrade|add_tower> --json '<参数JSON>' [--no-unity] [--no-shot]
+  game-harness knobs [--json]                                     列出 survivor-content.json 的字段、取值范围与默认值
+
+AI 协作
+  game-harness studio [--port <端口>] [--no-open] [--timeout-ms <毫秒>] [--workspace <dir>]  打开本地网页控制台
+  game-harness mcp [--workspace <dir>]                            启动 MCP stdio 服务器
+
+其它
+  game-harness tool <工具名> [--json '<参数JSON>']                调用任意工具（也可从 stdin 读取 JSON）
+  game-harness tools                                              列出全部工具名
   game-harness --version
+  game-harness help                                               显示本帮助
 `
 
 export async function runCli(argv = process.argv.slice(2)) {
@@ -363,8 +367,12 @@ export async function runCli(argv = process.argv.slice(2)) {
     if (command === 'playtest') {
       const action = positionals[1]
       if (action === 'add') {
+        const allowed = new Set(['workspace', 'minutes', 'build-label', 'stuck', 'bored', 'wish', 'note', 'seq'])
+        const unknown = Object.keys(flags).filter(key => !allowed.has(key))
+        if (unknown.length) {
+          throw Object.assign(new Error(`未知参数：${unknown.map(key => `--${key}`).join(', ')}。可用参数：--minutes --build-label --stuck --bored --wish --note --seq`), { code: 'UNKNOWN_FLAG' })
+        }
         const payload = { workspace }
-        if (flags.fun !== undefined) payload.fun = Number(flags.fun)
         if (flags.minutes !== undefined && flags.minutes !== true) payload.minutes = Number(flags.minutes)
         if (typeof flags['build-label'] === 'string') payload.build_label = flags['build-label']
         if (typeof flags.stuck === 'string') payload.stuck = flags.stuck
@@ -373,7 +381,7 @@ export async function runCli(argv = process.argv.slice(2)) {
         if (typeof flags.note === 'string') payload.note = flags.note
         if (typeof flags.seq === 'string') payload.seq = Number(flags.seq)
         const record = recordPlaytest(workspace, payload)
-        console.log(`已记录试玩 ${record.id}（第 ${record.seq} 版 · 好玩 ${record.fun}/5）\n${formatPlaytest(record)}`)
+        console.log(`已记录试玩 ${record.id}（第 ${record.seq} 版）\n${formatPlaytest(record)}`)
         return
       }
       if (action === 'list') {
@@ -381,7 +389,7 @@ export async function runCli(argv = process.argv.slice(2)) {
         console.log(list.length ? list.map(formatPlaytest).join('\n') : '还没有试玩记录。')
         return
       }
-      throw Object.assign(new Error('用法：game-harness playtest add --fun <1-5> ... | game-harness playtest list'), { code: 'INVALID_INPUT' })
+      throw Object.assign(new Error('用法：game-harness playtest add [--minutes <分钟>] [--build-label <标签>] ... | game-harness playtest list'), { code: 'INVALID_INPUT' })
     }
     if (command === 'version') {
       const action = positionals[1]
@@ -411,7 +419,7 @@ export async function runCli(argv = process.argv.slice(2)) {
         console.log(diff ? diff.text : '还没有版本记录。')
         return
       }
-      throw Object.assign(new Error('用法：game-harness version add --title <标题> --summary <人话>... | version list | version show [seq]'), { code: 'INVALID_INPUT' })
+      throw Object.assign(new Error('用法：game-harness version add --title <标题> --summary <要点>... | version list | version show [seq]'), { code: 'INVALID_INPUT' })
     }
     if (command === 'studio') {
       const port = typeof flags.port === 'string' ? Number(flags.port) : undefined
@@ -425,33 +433,6 @@ export async function runCli(argv = process.argv.slice(2)) {
       await new Promise(() => {})
       return
     }
-    if (command === 'module' || command === 'modules') {
-      const action = positionals[1] || 'list'
-      const moduleId = positionals[2] || ''
-      if (flags.json === true && (action === 'list' || action === 'info')) {
-        const listed = await runModule(workspace, action, { id: moduleId }, {})
-        console.log(JSON.stringify(action === 'list' ? listed.modules : listed.module, null, 2))
-        return
-      }
-      let params
-      if (typeof flags.json === 'string') {
-        try { params = JSON.parse(flags.json) } catch (error) {
-          throw Object.assign(new Error(`--json 不是有效 JSON：${error.message}`), { code: 'INVALID_INPUT' })
-        }
-        if (params === null || typeof params !== 'object' || Array.isArray(params)) {
-          throw Object.assign(new Error('参数 JSON 必须是一个对象，例如 {"damage": 12}'), { code: 'INVALID_INPUT' })
-        }
-      } else if (flags.json === true) {
-        throw Object.assign(new Error("用法：game-harness module configure <id> --json '<参数JSON>'"), { code: 'INVALID_INPUT' })
-      }
-      const options = { skipUnity: flags['no-unity'] === true }
-      if (typeof flags['test-timeout-ms'] === 'string') options.test_timeout_ms = Number(flags['test-timeout-ms'])
-      if (typeof flags['build-timeout-ms'] === 'string') options.build_timeout_ms = Number(flags['build-timeout-ms'])
-      const report = await runModule(workspace, action, { id: moduleId, params }, options)
-      console.log(report.text)
-      if (!report.ok) process.exitCode = 1
-      return
-    }
     if (command === 'intent') {
       const action = positionals[1]
       if (!action || action === 'list') {
@@ -459,7 +440,7 @@ export async function runCli(argv = process.argv.slice(2)) {
         return
       }
       if (!ALL_INTENT_VERB_NAMES.includes(action)) {
-        throw Object.assign(new Error(`未知意图动词：${action}。可选：${ALL_INTENT_VERB_NAMES.join(' / ')}（运行 game-harness intent list 看说明）`), { code: 'INVALID_INPUT' })
+        throw Object.assign(new Error(`未知内容操作：${action}。可选：${ALL_INTENT_VERB_NAMES.join(' / ')}（运行 game-harness intent list 查看说明）`), { code: 'INVALID_INPUT' })
       }
       let intentArgs = {}
       if (typeof flags.json === 'string') {
@@ -508,20 +489,6 @@ export async function runCli(argv = process.argv.slice(2)) {
         return
       }
       throw Object.assign(new Error('用法：game-harness round brief [--json] | round done <id...> [--workspace <dir>]'), { code: 'INVALID_INPUT' })
-    }
-    if (command === 'survivor-sim') {
-      const timeoutMs = typeof flags['timeout-ms'] === 'string' ? Number(flags['timeout-ms']) : undefined
-      const result = await runSimulation(workspace, { timeout_ms: timeoutMs })
-      console.log(result.text)
-      if (!result.ok || result.pass === false) process.exitCode = 1
-      return
-    }
-    if (command === 'tower-sim') {
-      const timeoutMs = typeof flags['timeout-ms'] === 'string' ? Number(flags['timeout-ms']) : undefined
-      const result = await runTowerSimulation(workspace, { timeout_ms: timeoutMs })
-      console.log(result.text)
-      if (!result.ok || result.pass === false) process.exitCode = 1
-      return
     }
     if (command === 'jobs') {
       const limit = typeof flags.limit === 'string' ? Number(flags.limit) : 20

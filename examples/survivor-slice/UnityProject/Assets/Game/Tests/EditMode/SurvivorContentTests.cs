@@ -146,7 +146,7 @@ namespace GameHarness.SurvivorTests
 
         private const int UpgradeKindsCount = 8;
 
-        // ---------- 测试夹具 ----------
+        // ---------- 测试辅助 ----------
 
         private static string F(float value)
         {
