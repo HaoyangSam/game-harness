@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "name": "Game Harness 启动清单",
-  "updated_at": "2026-12-23",
+  "updated_at": "2026-12-24",
   "harness": {
-    "version": "0.7.23",
+    "version": "0.8.0",
     "min_node": "22",
     "cli": "bin/game-harness.mjs",
     "studio_args": ["studio"],
@@ -36,31 +36,26 @@
     "items": [
       {
         "id": "survivor",
-        "name": "割草幸存者（新旗舰）",
+        "name": "2D 割草幸存者起手模板",
         "version": "1.0.0",
         "dir": "templates/survivor-slice",
         "description": "俯视角自动攻击 + 波次 + 升级三选一，5 分钟一局"
       },
       {
         "id": "tower",
-        "name": "塔防切片（第二底板）",
+        "name": "2D 塔防起手模板",
         "version": "1.0.0",
         "dir": "templates/tower-slice",
         "description": "俯视 2D 网格塔防：固定路径 + 3 种塔 + 5 波敌人，建塔守基地"
       },
       {
         "id": "grid",
-        "name": "格子肉鸽（旧夹具，回归用）",
+        "name": "2D 格子肉鸽回归模板",
         "version": "0.7.10",
         "dir": "templates/unity-slice",
         "description": "走格子、选升级、打下一层；只做机制验证与回归"
       }
     ]
-  },
-  "modules": {
-    "dir": "modules",
-    "builtin": ["frost-nova", "poison-shroom", "battle-upgrades", "elite-waves", "menu-pack", "hit-feedback", "survivor-kill-heal"],
-    "note": "7 个内置模组都在新旗舰 survivor 底板上：6 个数据型（新武器 / 新敌人 / 新升级 / 新关卡波次 / 开始结算菜单 / 受击反馈音效）+ 1 个代码型示例 survivor-kill-heal（patch_text 改 SurvivorRun.cs，击杀回血）；用 game-harness module list|add|remove|configure 管理"
   },
   "mcp": {
     "server_name": "game-harness",
