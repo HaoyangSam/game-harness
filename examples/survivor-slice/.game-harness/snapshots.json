@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "next_seq": 2,
+  "next_seq": 8,
   "snapshots": [
     {
       "seq": 1,
@@ -12,6 +12,72 @@
       "path": ".game-harness/snapshots/0001",
       "file_count": 92,
       "bytes": 1079312
+    },
+    {
+      "seq": 2,
+      "created_at": "2026-12-24T02:17:28.526Z",
+      "reason": "改前：tune_wave",
+      "summary": "改波次数值前自动存的",
+      "parent": 1,
+      "digest": "bf85f73c47b085c8f18a53f1b478c5dce8e30f37a15d36e64cdb2c685a9cfb7e",
+      "path": ".game-harness/snapshots/0002",
+      "file_count": 95,
+      "bytes": 1118303
+    },
+    {
+      "seq": 3,
+      "created_at": "2026-12-24T02:18:11.279Z",
+      "reason": "version:2",
+      "summary": "第2版：史莱姆前期软一点",
+      "parent": 2,
+      "digest": "2dce066bce0aceb6ea98f0db8c1b753bf3aea03418e7e63db675a6e695351929",
+      "path": ".game-harness/snapshots/0003",
+      "file_count": 95,
+      "bytes": 1118294
+    },
+    {
+      "seq": 4,
+      "created_at": "2026-12-24T02:19:36.377Z",
+      "reason": "改前：tune_wave",
+      "summary": "改波次数值前自动存的",
+      "parent": 3,
+      "digest": "8c941923d0abaa6f01b282d0fee1fd8b5033efcb1cad784b9e3ff54a5cba6a78",
+      "path": ".game-harness/snapshots/0004",
+      "file_count": 97,
+      "bytes": 39129276
+    },
+    {
+      "seq": 5,
+      "created_at": "2026-12-24T02:19:47.907Z",
+      "reason": "改前：tune_wave",
+      "summary": "改波次数值前自动存的",
+      "parent": 4,
+      "digest": "8c941923d0abaa6f01b282d0fee1fd8b5033efcb1cad784b9e3ff54a5cba6a78",
+      "path": ".game-harness/snapshots/0005",
+      "file_count": 97,
+      "bytes": 39129276
+    },
+    {
+      "seq": 6,
+      "created_at": "2026-12-24T02:20:31.343Z",
+      "reason": "module:add:menu-pack",
+      "summary": "装模组：开始/结算菜单文案包",
+      "parent": 5,
+      "digest": "8c6b69292c342ea0e1b1ccdc403f1906d00b24f4bcdc54344c976872139a5a75",
+      "path": ".game-harness/snapshots/0006",
+      "file_count": 97,
+      "bytes": 39129275
+    },
+    {
+      "seq": 7,
+      "created_at": "2026-12-24T02:20:59.225Z",
+      "reason": "version:3",
+      "summary": "装上模组：开始/结算菜单文案包",
+      "parent": 6,
+      "digest": "9873510cb74ee569e4c7b2a74248ac0e4dd7c6d7d173c31611e24da2a2fabca9",
+      "path": ".game-harness/snapshots/0007",
+      "file_count": 98,
+      "bytes": 39130596
     }
   ],
   "restores": []

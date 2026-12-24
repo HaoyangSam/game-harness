@@ -18,15 +18,15 @@
     { "id": "king", "name": "史莱姆王", "hp": 380, "speed": 1.1, "damage": 19, "radius": 0.95, "xp": 60, "color": "#ef4444" }
   ],
   "waves": [
-    { "startSecond": 0, "endSecond": 60, "spawnInterval": 1.0, "enemyId": "slime", "count": 1, "hpScale": 1.0 },
-    { "startSecond": 45, "endSecond": 130, "spawnInterval": 2.2, "enemyId": "bat", "count": 1, "hpScale": 1.0 },
-    { "startSecond": 60, "endSecond": 180, "spawnInterval": 1.2, "enemyId": "slime", "count": 1, "hpScale": 1.2 },
-    { "startSecond": 70, "endSecond": 300, "spawnInterval": 8.0, "enemyId": "brute", "count": 1, "hpScale": 1.05 },
-    { "startSecond": 120, "endSecond": 240, "spawnInterval": 0.95, "enemyId": "bat", "count": 2, "hpScale": 1.25 },
+    { "startSecond": 0, "endSecond": 60, "spawnInterval": 1, "enemyId": "slime", "count": 1, "hpScale": 1 },
+    { "startSecond": 45, "endSecond": 130, "spawnInterval": 2.2, "enemyId": "bat", "count": 1, "hpScale": 1 },
+    { "startSecond": 60, "endSecond": 180, "spawnInterval": 1.2, "enemyId": "slime", "count": 1, "hpScale": 1.1 },
+    { "startSecond": 70, "endSecond": 300, "spawnInterval": 8, "enemyId": "brute", "count": 1, "hpScale": 1.05 },
+    { "startSecond": 120, "endSecond": 240, "spawnInterval": 0.95, "enemyId": "bat", "count": 2, "hpScale": 1.2 },
     { "startSecond": 180, "endSecond": 300, "spawnInterval": 0.6, "enemyId": "slime", "count": 1, "hpScale": 1.5 },
     { "startSecond": 200, "endSecond": 300, "spawnInterval": 3.5, "enemyId": "brute", "count": 1, "hpScale": 1.4 },
     { "startSecond": 240, "endSecond": 300, "spawnInterval": 0.9, "enemyId": "bat", "count": 2, "hpScale": 1.45 },
-    { "startSecond": 240, "endSecond": 241, "spawnInterval": 60, "enemyId": "king", "count": 1, "hpScale": 1.0 }
+    { "startSecond": 240, "endSecond": 241, "spawnInterval": 60, "enemyId": "king", "count": 1, "hpScale": 1 }
   ],
   "upgrades": [
     { "id": "sharp", "name": "锋利武器", "description": "所有武器伤害 +20%", "kind": "damage_pct", "value": 0.2, "weaponId": "" },
@@ -39,5 +39,6 @@
     { "id": "new-lance", "name": "新武器：穿透长矛", "description": "能穿透 3 个敌人的长矛", "kind": "weapon", "value": 0, "weaponId": "lance" },
     { "id": "new-boom", "name": "新武器：爆裂火球", "description": "命中后爆炸，范围伤害", "kind": "weapon", "value": 0, "weaponId": "boom" },
     { "id": "multi-bolt", "name": "飞镖加倍", "description": "追踪飞镖每次多射 1 枚", "kind": "weapon_count", "value": 1, "weaponId": "bolt" }
-  ]
+  ],
+  "ui": { "title": "割草幸存者：暮色试炼", "startHint": "按 空格 或 回车 开始 · 用 WASD 走位，武器自动攻击", "tips": ["WASD / 方向键移动，武器会自动打最近的怪", "捡经验球升级，每次从三张强化卡里挑一张", "撑到时间结束就赢，血量归零就倒下"], "winTitle": "守住了！", "winHint": "按 空格 或 点击鼠标 再来一局", "loseTitle": "倒下了", "loseHint": "按 空格 或 点击鼠标 再战一局", "restartLabel": "再来一局" }
 }

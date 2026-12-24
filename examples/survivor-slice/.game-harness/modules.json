@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-24T02:20:58.857Z",
+  "modules": [
+    {
+      "installed_at": "2026-12-24T02:20:58.857Z",
+      "id": "menu-pack",
+      "version": "1.0.0",
+      "name": "开始/结算菜单文案包",
+      "kind": "look",
+      "enabled": true,
+      "params": {
+        "game_title": "割草幸存者：暮色试炼"
+      },
+      "provides": [
+        "ui:menu-pack"
+      ],
+      "undo": [
+        {
+          "op": "restore",
+          "path": [
+            "ui"
+          ],
+          "existed": false,
+          "before": null
+        }
+      ],
+      "changed": [
+        "ui 写入 title / startHint / tips / winTitle / winHint / loseTitle / loseHint / restartLabel"
+      ],
+      "snapshot_before": 6,
+      "updated_at": "2026-12-24T02:20:58.857Z"
+    }
+  ]
+}

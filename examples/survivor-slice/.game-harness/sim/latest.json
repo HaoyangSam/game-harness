@@ -1,8 +1,8 @@
 {
   "schema": 2,
-  "created_at": "2026-12-24T02:13:29Z",
+  "created_at": "2026-12-24T02:26:58Z",
   "content_id": "survivor-default",
-  "content_hash": "5bebe230e71798484ee977fbc44fac7be32af143cf38779629f7dc99e4e223ae",
+  "content_hash": "ac1005d3b25b464dac1a2ce0d03192890f54c59d9ef201de1a2018c023d53ecf",
   "duration_seconds": 300,
   "dt": 0.016667,
   "seeds": [
@@ -22,9 +22,9 @@
       "runs": 10,
       "wins": 0,
       "win_rate": 0,
-      "death_second_median": 48.243,
+      "death_second_median": 55.636,
       "death_second_min": 13.45,
-      "death_second_max": 142.243
+      "death_second_max": 188.998
     },
     "normal": {
       "runs": 10,
@@ -67,7 +67,7 @@
       "start_second": 60,
       "end_second": 180,
       "enemy_id": "slime",
-      "idle": 0,
+      "idle": 0.1,
       "normal": 0.6,
       "skilled": 1
     },
@@ -130,6 +130,6 @@
     "pass": true,
     "failed_rules": []
   },
-  "results_hash": "06446058d83709b21f532cace232e05cbbff20ceaf5a31d436b6899d89832ec1",
-  "job_id": "job-my0xgbru-fd9c"
+  "results_hash": "4f565fc60957a39d24473762373aed584f7dd382eaf6bf3b6e91f627fdaffffc",
+  "job_id": "job-my0xxnqj-c940"
 }
