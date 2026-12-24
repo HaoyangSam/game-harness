@@ -1,0 +1,19 @@
+{
+  "last": {
+    "ok": true,
+    "ok_steps": [
+      "版本号 +1（第 3 版 → 第 4 版）",
+      "收件箱已清零（1 条 → 0 条）"
+    ],
+    "missing_steps": [],
+    "finished_at": "2026-12-24T03:18:00.657Z",
+    "log_path": ".game-harness/studio/rounds/round-20261224031213-230e/run.log",
+    "id": "round-20261224031213-230e",
+    "prompt_path": ".game-harness/studio/rounds/round-20261224031213-230e/prompt.md",
+    "started_ms": 1798081933931,
+    "elapsed_ms": 346726,
+    "exit_code": 0,
+    "timed_out": false
+  },
+  "error": null
+}

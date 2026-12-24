@@ -7187,6 +7187,272 @@ test('v4: studio shows AI instruction + pending count, reflects version/fresh/pa
   }
 })
 
+async function waitUntil(fn, timeoutMs = 15000, intervalMs = 80) {
+  const start = Date.now()
+  while (Date.now() - start < timeoutMs) {
+    const value = await fn()
+    if (value) return value
+    await new Promise(resolve => setTimeout(resolve, intervalMs))
+  }
+  throw new Error(`等待超时（${timeoutMs}ms）`)
+}
+
+function quoteCliToken(token) {
+  return /\s/.test(token) ? `"${token}"` : token
+}
+
+function writeFakeAiCli(dir) {
+  const script = path.join(dir, 'fake-ai-cli.mjs')
+  const content = [
+    "import fs from 'node:fs'",
+    "import path from 'node:path'",
+    "import { spawnSync } from 'node:child_process'",
+    `const CLI = ${JSON.stringify(CLI_PATH)}`,
+    "const mode = process.argv[2] || 'success'",
+    "const ws = process.cwd()",
+    "let input = ''",
+    "process.stdin.setEncoding('utf8')",
+    "process.stdin.on('data', chunk => { input += chunk })",
+    "function run(args) {",
+    "  const res = spawnSync(process.execPath, [CLI, ...args], { cwd: ws, encoding: 'utf8' })",
+    "  if (res.status !== 0) { console.error(res.stderr || res.stdout || 'cli failed'); process.exit(1) }",
+    "  process.stdout.write(res.stdout || '')",
+    "}",
+    "function pendingIds() {",
+    "  const file = path.join(ws, '.game-harness', 'studio', 'inbox.jsonl')",
+    "  if (!fs.existsSync(file)) return []",
+    "  const done = new Set()",
+    "  const entries = []",
+    "  for (const line of fs.readFileSync(file, 'utf8').split(/\\r?\\n/)) {",
+    "    if (!line.trim()) continue",
+    "    let data; try { data = JSON.parse(line) } catch { continue }",
+    "    if (data && data.type === 'done') done.add(data.id)",
+    "    else if (data && typeof data.text === 'string') entries.push(data.id || 'ib-line-' + (entries.length + 1))",
+    "  }",
+    "  return entries.filter(id => !done.has(id))",
+    "}",
+    "process.stdin.on('end', () => {",
+    "  fs.writeFileSync(path.join(ws, 'fake-cli-stdin.txt'), input)",
+    "  console.error('fake-stderr-marker')",
+    "  if (mode === 'timeout') { console.log('fake-timeout-started'); setInterval(() => {}, 1000); return }",
+    "  const finishSuccess = () => {",
+    "    const ids = pendingIds()",
+    "    run(['version', 'add', '--workspace', ws, '--title', '第2版：假 CLI 改了一轮', '--summary', '按收件箱改了一轮'])",
+    "    if (ids.length) run(['round', 'done', ...ids, '--workspace', ws])",
+    "    console.log('fake-cli-success')",
+    "  }",
+    "  if (mode === 'half') {",
+    "    run(['version', 'add', '--workspace', ws, '--title', '第2版：只改了一半', '--summary', '只写版本没标收件箱'])",
+    "    console.log('fake-cli-half')",
+    "    return",
+    "  }",
+    "  if (mode === 'slow') { setTimeout(finishSuccess, 700); return }",
+    "  finishSuccess()",
+    "})",
+  ].join('\n')
+  fs.writeFileSync(script, content, 'utf8')
+  return script
+}
+
+function fakeAiEnv(script, mode, dir) {
+  return { ...process.env, GH_AI_CMD: `${quoteCliToken(process.execPath)} ${quoteCliToken(script)} ${mode}`, FAKE_AI_DIR: dir }
+}
+
+test('v5: round run success — prompt.md, stdin, run.log, version +1, inbox cleared, state.round.last.ok=true', async () => {
+  const { ws } = makeSurvivorWorkspace()
+  await addVersion(ws, { title: '第一版', summary: ['能走能打'] })
+  appendInboxEntry(ws, '怪太多了，少刷一点', 'say')
+  const fakeDir = tempDir('game-harness-fake-ai-')
+  const script = writeFakeAiCli(fakeDir)
+  const studio = await startStudio(ws, { open: false, env: fakeAiEnv(script, 'success', fakeDir), timeoutMs: 20000 })
+  const postJson = (url, body) => fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    // 页面：按钮存在、无内部术语
+    const page = await (await fetch(studio.url)).text()
+    assert.ok(page.includes('id="round-btn"'))
+    assert.ok(page.includes('按我说的改一轮'))
+    assert.ok(page.includes('先装好并登录 Claude Code，或按 docs/studio.md 配置自己的 AI 命令'))
+    assert.doesNotThrow(() => new Function(page.match(/<script>([\s\S]*)<\/script>/)[1]), '页面脚本必须能通过语法解析')
+    assert.doesNotMatch(page, STUDIO_BANNED)
+
+    let state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.round.running, false)
+    assert.equal(state.round.id, null)
+    assert.equal(state.round.started_ms, null)
+    assert.equal(state.round.elapsed_ms, 0)
+    assert.equal(state.round.last, null)
+    assert.equal(state.round.error, null)
+    assert.equal(state.round.available, true)
+
+    const started = await postJson(studio.url + 'api/round/run', {})
+    assert.equal(started.status, 200, JSON.stringify(started.data))
+    assert.equal(started.data.ok, true)
+    assert.ok(started.data.job_id)
+    assert.match(started.data.prompt_path, /\.game-harness\/studio\/rounds\/.+prompt\.md/)
+    const promptPath = path.join(ws, ...started.data.prompt_path.split('/'))
+    assert.equal(fs.existsSync(promptPath), true)
+    const prompt = fs.readFileSync(promptPath, 'utf8')
+    assert.ok(prompt.includes(path.resolve(ws)))
+    assert.ok(prompt.includes('node bin/game-harness.mjs round brief --workspace'))
+    assert.match(prompt, /version add/)
+    assert.match(prompt, /round done/)
+    assert.match(prompt, /禁止修改验收门槛/)
+    assert.match(prompt, /intent/)
+    assert.match(prompt, /module/)
+
+    state = await waitUntil(async () => {
+      const st = (await fetchJson(studio.url + 'api/state')).data
+      return !st.round.running && st.round.last && st.round.last.id === started.data.job_id ? st : null
+    }, 30000)
+    assert.equal(state.round.running, false)
+    assert.equal(state.round.last.ok, true)
+    assert.ok(Array.isArray(state.round.last.ok_steps) && state.round.last.ok_steps.length >= 2)
+    assert.deepEqual(state.round.last.missing_steps, [])
+    assert.equal(typeof state.round.last.finished_at, 'string')
+    assert.equal(state.round.last.log_path, `.game-harness/studio/rounds/${started.data.job_id}/run.log`)
+    assert.equal(state.round.error, null)
+    assert.equal(state.version_number, 2)
+    assert.equal(state.version.title, '第2版：假 CLI 改了一轮')
+    assert.equal(state.inbox_count, 0)
+    assert.equal(listPendingInbox(ws).length, 0)
+    assert.equal(listInbox(ws).length, 1, '原始 inbox 记录不能删除')
+    assert.equal(listInbox(ws)[0].done, true)
+
+    // prompt 经 stdin 传入，不是命令行参数
+    const stdinText = fs.readFileSync(path.join(ws, 'fake-cli-stdin.txt'), 'utf8')
+    assert.equal(stdinText, prompt)
+    const log = fs.readFileSync(path.join(ws, ...state.round.last.log_path.split('/')), 'utf8')
+    assert.match(log, /fake-cli-success/)
+    assert.match(log, /\[stderr\] fake-stderr-marker/)
+    assert.match(log, /\[stdout\]/)
+    assert.match(log, /elapsed_ms: \d+/)
+    assert.match(log, /exit_code: 0/)
+    assert.match(log, /ok: true/)
+  } finally {
+    await studio.close()
+  }
+})
+
+test('v5: round run partial — missing_steps lists unfinished work and last.ok=false', async () => {
+  const { ws } = makeSurvivorWorkspace()
+  await addVersion(ws, { title: '第一版', summary: ['能走能打'] })
+  appendInboxEntry(ws, '加个新东西', 'say')
+  const fakeDir = tempDir('game-harness-fake-ai-')
+  const script = writeFakeAiCli(fakeDir)
+  const studio = await startStudio(ws, { open: false, env: fakeAiEnv(script, 'half', fakeDir), timeoutMs: 20000 })
+  const postJson = (url, body) => fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    const started = await postJson(studio.url + 'api/round/run', {})
+    assert.equal(started.status, 200, JSON.stringify(started.data))
+    const state = await waitUntil(async () => {
+      const st = (await fetchJson(studio.url + 'api/state')).data
+      return !st.round.running && st.round.last && st.round.last.id === started.data.job_id ? st : null
+    }, 30000)
+    assert.equal(state.version_number, 2, '版本号改了一半也要如实记录')
+    assert.equal(state.inbox_count, 1)
+    assert.equal(state.round.last.ok, false)
+    assert.ok(state.round.last.missing_steps.some(line => /收件箱/.test(line)), JSON.stringify(state.round.last.missing_steps))
+    assert.ok(state.round.last.ok_steps.some(line => /版本号 \+1/.test(line)))
+    assert.ok(state.round.error && typeof state.round.error === 'string')
+    assert.match(state.round.error, /没改完/)
+    const log = fs.readFileSync(path.join(ws, ...state.round.last.log_path.split('/')), 'utf8')
+    assert.match(log, /missing_steps: .*收件箱/)
+  } finally {
+    await studio.close()
+  }
+})
+
+test('v5: round run timeout — stops the AI command, logs timed_out, and marks missing_steps', async () => {
+  const { ws } = makeSurvivorWorkspace()
+  await addVersion(ws, { title: '第一版', summary: ['能走能打'] })
+  appendInboxEntry(ws, '慢一点改', 'say')
+  const fakeDir = tempDir('game-harness-fake-ai-')
+  const script = writeFakeAiCli(fakeDir)
+  const studio = await startStudio(ws, { open: false, env: fakeAiEnv(script, 'timeout', fakeDir), timeoutMs: 350 })
+  const postJson = (url, body) => fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    const started = await postJson(studio.url + 'api/round/run', {})
+    assert.equal(started.status, 200, JSON.stringify(started.data))
+    assert.equal(started.data.round.running, true)
+    const state = await waitUntil(async () => {
+      const st = (await fetchJson(studio.url + 'api/state')).data
+      return !st.round.running && st.round.last && st.round.last.id === started.data.job_id ? st : null
+    }, 12000)
+    assert.equal(state.round.last.ok, false)
+    assert.equal(state.round.last.timed_out, true)
+    assert.ok(state.round.last.missing_steps.some(line => /超过 350 毫秒/.test(line)), JSON.stringify(state.round.last.missing_steps))
+    assert.ok(state.round.last.missing_steps.some(line => /版本号没有 \+1/.test(line)))
+    assert.ok(state.round.error)
+    const log = fs.readFileSync(path.join(ws, ...state.round.last.log_path.split('/')), 'utf8')
+    assert.match(log, /fake-timeout-started/)
+    assert.match(log, /\[timeout\]/)
+    assert.match(log, /timed_out: true/)
+  } finally {
+    await studio.close()
+  }
+})
+
+test('v5: round run concurrency — second request while running returns 409 and does not start another round', async () => {
+  const { ws } = makeSurvivorWorkspace()
+  await addVersion(ws, { title: '第一版', summary: ['能走能打'] })
+  appendInboxEntry(ws, '慢慢改一轮', 'say')
+  const fakeDir = tempDir('game-harness-fake-ai-')
+  const script = writeFakeAiCli(fakeDir)
+  const studio = await startStudio(ws, { open: false, env: fakeAiEnv(script, 'slow', fakeDir), timeoutMs: 20000 })
+  const postJson = (url, body) => fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    const first = await postJson(studio.url + 'api/round/run', {})
+    assert.equal(first.status, 200, JSON.stringify(first.data))
+    let state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.round.running, true)
+    assert.equal(state.round.id, first.data.job_id)
+    assert.equal(typeof state.round.started_ms, 'number')
+    assert.equal(typeof state.round.elapsed_ms, 'number')
+    const second = await postJson(studio.url + 'api/round/run', {})
+    assert.equal(second.status, 409)
+    assert.equal(second.data.ok, false)
+    assert.match(second.data.message, /还在改/)
+    const roundsDir = path.join(ws, '.game-harness', 'studio', 'rounds')
+    const created = fs.readdirSync(roundsDir).filter(name => name.startsWith('round-'))
+    assert.equal(created.length, 1, '并发请求不能生成第二轮')
+    state = await waitUntil(async () => {
+      const st = (await fetchJson(studio.url + 'api/state')).data
+      return !st.round.running && st.round.last && st.round.last.id === first.data.job_id ? st : null
+    }, 30000)
+    assert.equal(state.round.last.ok, true)
+    assert.equal(state.version_number, 2)
+    assert.equal(state.inbox_count, 0)
+  } finally {
+    await studio.close()
+  }
+})
+
+test('v5: round run missing CLI — 409 plain-language message, button disabled via state.round.available=false', async () => {
+  const { ws } = makeSurvivorWorkspace()
+  await addVersion(ws, { title: '第一版', summary: ['能走能打'] })
+  appendInboxEntry(ws, '想改但没装 AI', 'say')
+  const env = { ...process.env, GH_AI_CMD: 'gh-no-such-ai-cli-xyz' }
+  const studio = await startStudio(ws, { open: false, env, timeoutMs: 5000 })
+  const postJson = (url, body) => fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    const state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.round.running, false)
+    assert.equal(state.round.available, false)
+    assert.match(state.round.unavailable_message, /先装好并登录 Claude Code，或按 docs\/studio\.md 配置自己的 AI 命令/)
+    const res = await postJson(studio.url + 'api/round/run', {})
+    assert.equal(res.status, 409)
+    assert.equal(res.data.ok, false)
+    assert.match(res.data.message, /先装好并登录 Claude Code，或按 docs\/studio\.md 配置自己的 AI 命令/)
+    assert.equal(fs.existsSync(path.join(ws, '.game-harness', 'studio', 'rounds')) && fs.readdirSync(path.join(ws, '.game-harness', 'studio', 'rounds')).filter(name => name.startsWith('round-')).length > 0, false)
+    const page = await (await fetch(studio.url)).text()
+    assert.match(page, /按我说的改一轮/)
+    assert.match(page, /先装好并登录 Claude Code，或按 docs\/studio\.md 配置自己的 AI 命令/)
+    assert.doesNotMatch(page, STUDIO_BANNED)
+  } finally {
+    await studio.close()
+  }
+})
+
 // ===== 第 8 步：C 无 Node 下载校验安装（mock 单测） =====
 
 test('launcher: bootstrapNode download failure stops before installer', async () => {

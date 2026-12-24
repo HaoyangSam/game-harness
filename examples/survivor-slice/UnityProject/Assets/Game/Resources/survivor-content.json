@@ -12,7 +12,7 @@
     { "id": "boom", "name": "爆裂火球", "damage": 22, "cooldown": 2.1, "range": 8, "projectileSpeed": 9.5, "pierce": 0, "count": 1, "spreadDegrees": 0, "aoeRadius": 1.9, "projectileRadius": 0.26, "color": "#fb923c" }
   ],
   "enemies": [
-    { "id": "slime", "name": "史莱姆", "hp": 16, "speed": 1.8, "damage": 6, "radius": 0.42, "xp": 3, "color": "#4ade80" },
+    { "id": "slime", "name": "史莱姆", "hp": 16, "speed": 1.6, "damage": 5, "radius": 0.42, "xp": 3, "color": "#4ade80" },
     { "id": "bat", "name": "蝙蝠", "hp": 11, "speed": 3.2, "damage": 4, "radius": 0.32, "xp": 4, "color": "#c084fc" },
     { "id": "brute", "name": "重甲兽", "hp": 64, "speed": 1.35, "damage": 13, "radius": 0.62, "xp": 10, "color": "#f97316" },
     { "id": "king", "name": "史莱姆王", "hp": 380, "speed": 1.1, "damage": 19, "radius": 0.95, "xp": 60, "color": "#ef4444" }

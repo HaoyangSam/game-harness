@@ -19,6 +19,7 @@
 | 中间 | 最新游戏画面大图，右上角按钮切换「看上一版 / 看最新画面」；没有属于这一版的图时显示占位，不拿旧版图冒充 | `shots.latest` / `shots.previous`（`GET /api/shot?which=latest\|previous`） |
 | 右上 | 「这一轮改了什么」≤3 条 | `changes`（最新版本的 `summary`） |
 | 右侧按钮 | `▶ 试玩`（启动打包好的 `Builds/Windows/GameHarness.exe` 并自动计时；这一版还没重新打包时按钮禁用，接口返回 409）、`↩ 回到上一版`、`发给朋友`（把 `Builds/Windows` 打成 zip 到 `exports/<游戏名>-第N版.zip`，下方显示路径和「打开文件夹」按钮；没有包时返回 409 人话） | `launch` / `restore` / `stale` / `rebuild` / `export`；`POST /api/launch`、`POST /api/snapshots/restore`、`POST /api/export`、`POST /api/export/open` |
+| 动手区主按钮 | 「按我说的改一轮」：有未处理收件箱时金色高亮；点后确认并后台启动 AI 回合，运行中禁用并显示「AI 正在改，大约 1–3 分钟…」且每 2 秒轮询；成功后 toast「第 N 版改好了！」并刷新；失败显示人话 + 没完成的步骤，复用错误卡和「让 AI 修」；找不到可用 AI CLI 时禁用并提示先装好并登录 Claude Code 或配置自己的 AI 命令 | `round{running,id,started_ms,elapsed_ms,last,error,available,unavailable_message}`；`POST /api/round/run`（见下） |
 | 机器人试跑卡片 | 最近一次无头机器人矩阵试跑：**达标 / 不达标**徽标、是否对应当前内容（`fresh`）、未过门槛逐条列、`idle / normal / skilled` 各自的胜场与死亡中位、种子数与每局秒数；结果过期时显示「已经过期」提示 | `sim.summary` / `sim.result` / `sim.pass` / `sim.fresh`（schema 2，见 `docs/sim.md`） |
 | 底部 | 一句话输入框 + 4 个快捷词「太难了 / 太简单了 / 加个新东西 / 挺好」，写进 `.game-harness/studio/inbox.jsonl`；显示**未处理条数**，并生成可复制的 AI 指令（含工作区绝对路径与「按 round brief 改一轮」）；处理完 inbox 刷新后计数归零 | `POST /api/inbox` → `{ count, entry, instruction }`；state 的 `inbox_count` / `ai_instruction` |
 
@@ -28,6 +29,21 @@
 - **可信度**：只显示「已确认：能编译 ✓ · 测试 N/N ✓ · 能打包 ✓ · 截图已看 ✓」，没确认的显示 `… 还没确认`。四项都用**回退后的严格口径**计算（见下）。
 - **出错**：一句人话 + `让 AI 修` 按钮 + 折叠的「给懂技术的人看」（任务号、状态、日志尾部）。自动重新打包失败时有专门人话「这一版重新打包没成功。可能是代码里有个小错——点“让 AI 修”就行。」
 - **回退后提示**：顶部有「这一版还没重新打包 / 还没跑测试 / 还没截图 / 正在重新打包…」标签，按钮区下方有重新打包进度或原因行；试玩按钮在重新打包或未打包时禁用。
+
+## 「按我说的改一轮」（v5）
+
+页面动手区顶部主按钮。用户不用再自己复制指令去找 AI 对话：点一下，Studio 在后台启动一轮 AI，读完收件箱和试玩记录后自动改文件、跑检查、写版本摘要并收尾。
+
+- **页面行为**：有未处理收件箱（`inbox_count > 0`）时按钮高亮；点击先 `window.confirm` 说明「AI 会直接修改工作区里的文件并运行命令，可能需要 1–3 分钟；改完会自动写一版摘要，并把处理过的话标成已完成」。运行中按钮禁用、文案变「AI 正在改，大约 1–3 分钟…」，`schedulePoll()` 每 2 秒刷新 `/api/state`；结束时若 `round.last.ok` 为真，toast「第 N 版改好了！」并刷新时间线；失败时 toast 人话，并把 `round.last.missing_steps` / `log_path` 合并进现有 `#error-box`，复用既有「让 AI 修」按钮（不重复造轮子）。AI CLI 不可用时按钮禁用，显示「先装好并登录 Claude Code，或按 docs/studio.md 配置自己的 AI 命令」。
+- **AI 命令配置优先级**：环境变量 `GH_AI_CMD` > 工作区 `.game-harness/studio/ai.json` 的 `command` 字段（字符串或字符串数组）> 默认 `claude -p --output-format text --dangerously-skip-permissions`。命令在 `PATH` 中查找（Windows 按 `PATHEXT` 补 `.exe/.cmd` 等）；找不到可执行文件时 `/api/round/run` 返回 409 人话并给出 `available:false`。
+- **执行细节**（`lib/round-run.mjs`）：
+  - 每次生成 `.game-harness/studio/rounds/<id>/prompt.md` 与 `run.log`；`<id>` 形如 `round-YYYYMMDDhhmmss-xxxx`。`prompt.md` 写工作区绝对路径，要求先执行 `node bin/game-harness.mjs round brief --workspace <ws>`（有 MCP 时优先 MCP 工具 `game_round_brief`），按 brief 改一轮（优先 intent/module，也允许直接改文件），改了内容要重跑机器人 sim 让 `fresh=true`，禁止改验收门槛或改测试断言，收尾必须 `version add` 并把处理过的 inbox 标 `round done`（不删原始记录），最后用一句话总结并注明调用的工具。
+  - prompt 走 **stdin** 传入（避免命令行引号问题）；子进程 `cwd=工作区`，环境带 `GAME_HARNESS_WORKSPACE=<工作区>`；stdout/stderr 分别加 `[stdout]` / `[stderr]` 前缀流式写 `run.log`。
+  - 超时默认 `900000` ms（15 分钟），`studio --timeout-ms <毫秒>` 可在启动时调整；超时会终止整个进程树（Windows 用 `taskkill /pid <pid> /T /F`），日志写 `timed_out: true`。
+  - 结束时必须检查两件事：版本号是否 `beforeSeq + 1`、未处理收件箱是否清零；返回 `last = { ok, ok_steps, missing_steps, finished_at, log_path, prompt_path, id, started_ms, elapsed_ms, exit_code, timed_out }`，落盘 `.game-harness/studio/rounds/last.json`。只改了一半时 `missing_steps` 非空、`ok:false`，`error` 固定为人话「这一轮 AI 没改完，可能是没做完或中途出错了。」，不假装成功。
+- **HTTP API**：
+  - `POST /api/round/run`：成功 200 返回 `{ ok:true, job_id, prompt_path, log_path, round }`；已在运行返回 409 `{ ok:false, message:"上一轮 AI 还在改，等它改完再点。", round }`；找不到 AI CLI 返回 409 `{ ok:false, message, round }`。
+  - `GET /api/state` 的 `round` 字段：`{ running, id, started_ms, elapsed_ms, last: {ok, ok_steps, missing_steps, finished_at, log_path, prompt_path, id, started_ms, elapsed_ms, exit_code, timed_out} | null, error, available, unavailable_message }`；没有 manager 时从 `rounds/last.json` 读盘并探测 CLI 是否可用。
 
 ## 固定阶段规则（`computeStage`，不靠猜）
 
@@ -75,13 +91,14 @@ G2/G3 等快照不能顶替真实达标（例如没有编译/测试/打包记录
 | 方法 路径 | 说明 |
 | --- | --- |
 | `GET /` | 单页 HTML（`lib/studio-page.mjs`） |
-| `GET /api/state` | 页面需要的全部状态（含 `stage / stale / rebuild / sim{summary,result,pass,fresh} / last_restore_at / facts / shots.from_index / inbox_count / ai_instruction / export{ready,dir,last}`）；先刷新自动重建任务 |
+| `GET /api/state` | 页面需要的全部状态（含 `stage / stale / rebuild / sim{summary,result,pass,fresh} / last_restore_at / facts / shots.from_index / inbox_count / ai_instruction / round / export{ready,dir,last}`）；先刷新自动重建任务 |
 | `GET /api/snapshots` | `{ snapshots, versions }` 列表 |
 | `POST /api/snapshots/restore` `{ seq }` | 回退前自动存一份当前状态，文件逐字节回到快照，返回 `restored_seq / before_seq / file_count / rebuild_job_id / rebuild_reason / message` |
 | `POST /api/playtests` `{ fun, minutes, stuck, bored, wish, note, build_label }` | 追加试玩记录，返回 `playtest` 与 `compare { fun_before, fun_after, delta }` |
 | `POST /api/launch` | 启动构建好的 exe（单实例；没有包或 `stale.build` 时 409 + 一句人话），进程退出时记录结束时间与分钟数 |
 | `GET /api/doctor` | 4 项人话自检：Node 环境 / Unity 编辑器 / 游戏工程 / 能运行的包 |
 | `POST /api/inbox` `{ text, kind }` | 底部输入框与「让 AI 修」追加进 `.game-harness/studio/inbox.jsonl`，返回 `{ ok, count, entry, instruction, message }`；未处理计数只算没有 done 标记的条目 |
+| `POST /api/round/run` | 后台启动一轮 AI（见上节）；成功 200，运行中或找不到 AI CLI 返回 409 人话 |
 | `POST /api/export` | 把当前 `Builds/Windows` 全部文件 + 根目录 `怎么运行.txt` 零依赖打成 zip，写到 `exports/<游戏名>-第N版.zip`，写 `.game-harness/studio/export.json`；没有 `GameHarness.exe` 返回 409 人话 |
 | `POST /api/export/open` | 用系统文件管理器打开 `exports` 文件夹，返回目录路径 |
 | `GET /api/shot?which=latest\|previous` | 截图原图（`image/png`）；按归属与回退时间过滤，不满足返回 404 |
@@ -95,14 +112,27 @@ G2/G3 等快照不能顶替真实达标（例如没有编译/测试/打包记录
 - **机器人试跑**：读 `.game-harness/sim/latest.json`（schema 2）用 `formatSimResult` 生成摘要，并给出 `pass`（`verdict.pass`）与 `fresh`（`content_hash` 是否等于当前 `survivor-content.json` 字节 SHA256）；文件缺失或格式不认识时 `sim=null`，页面显示「还没跑过机器人试跑」。
 - **收件箱与 AI 指令**：`inbox_count` 只算未标 done 的条目；`ai_instruction` 是含工作区绝对路径与「按 round brief 改一轮」的固定指令；AI 收尾用 `game_inbox_done` 或 `round done <id>` 追加 done 标记（不删原记录），刷新页面后 `inbox_count` 归零并显示新版本。
 - **导出**：`export.ready` 看当前有没有 `Builds/Windows/GameHarness.exe`；`export.last` 读 `.game-harness/studio/export.json`（文件不存在时为 `null`）。
+- **AI 回合**：`round` 由 `createRoundManager` 维护，字段与检查规则见上节；`GET /api/state` 每次实时计算 `running` 与 `elapsed_ms`，`last` 持久化在 `rounds/last.json`。真实 Claude 回合的 `run.log` 由 stdout/stderr 加在 `prompt.md` 之后，可直接排查 AI 到底做了什么。
 
 ## 真实检查（`examples/survivor-slice`，2026-12-24）
 
 ```text
-$ node bin/game-harness.mjs studio --workspace examples\survivor-slice --no-open
-studio 已启动：http://127.0.0.1:<端口>/
+$ node bin/game-harness.mjs studio --workspace examples\survivor-slice --port 52558 --no-open
+studio 已启动：http://127.0.0.1:52558/
+```
 
-GET /api/state（节选，2026-12-24 v4 端到端演练后的真实返回）
+v5 真实浏览器 + 真实 Claude Code 闭环（完整记录与截图见 `docs/e2e-run.md`）：
+
+- 页面底部输入「史莱姆跑得太快了，把史莱姆的跑速从 1.8 调到 1.6 左右；改完重新跑一次机器人试跑确认还达标，再记一版。」→ `ib-2`、未处理 1 条、指令框与复制成功 toast；点击「按我说的改一轮」并确认后，AI 回合 `round-20261224031213-230e` 启动。
+- 约 347 秒后完成：第 3 版 → 第 4 版「第 4 版：史莱姆慢下来一点」，`ib-2` 标 done、未处理 0 条，`round.last.ok:true`、`missing_steps:[]`；`run.log` 在 `.game-harness/studio/rounds/round-20261224031213-230e/run.log`。
+- Claude 通过 MCP 工具改内容（史莱姆跑速 1.8→1.6、撞击伤害 6→5）、重跑 sim（`job-my109aoz-6f46`，达标 fresh，与 `job-my0zqijc-875a` 同 `results_hash 73cd74b04421…`）、EditMode 14/14（`job-my0zq9c0-df0a`）、Windows 打包（`job-my0zqpw6-33cb`）、`game_version_add` 与 `game_inbox_done`。
+- 页面刷新后显示第 4 版、上一轮改好了、机器人达标、没有未处理的话；点「▶ 试玩」启动真窗口玩到 HUD 00:52，关窗后在弹窗提交 4 问（4 分，比上次 +1）；点「发给朋友」导出 `exports/割草幸存者·第一切片-第4版.zip`（38,010,385 字节、171 个文件），点「打开文件夹」在资源管理器看到 exports 目录。解压第 4 版 zip 跑 `-gh-smoke` 退出 0。
+- `/api/state` 复核：`version.seq:4`、`inbox_count:0`、`sim.pass:true`、`sim.fresh:true`、`shots.from_index:true`、`round.available:true`、`round.running:false`、`round.last.ok:true`、`export.last.relative:exports/割草幸存者·第一切片-第4版.zip`。
+
+v4 端到端实测（沿用 `docs/e2e-run.md` 的逐条记录）：
+
+```text
+GET /api/state（节选，v4 演练后）
 version: 3「装上模组：开始/结算菜单文案包」
 stage: 2「有内容了」（enabled_modules: 1）
 facts: { exe_exists: true, content_ready: true, content_count: 27, enabled_modules: 1, tests: 14/14, compile_ok: true, build_ok: true, shot_count: 6, last_restore_at: 0 }
@@ -124,8 +154,8 @@ export: { ready: true, last: { relative: 'exports/割草幸存者·第一切片-
 ## 验证
 
 ```powershell
-npm run check   # 含 lib/studio.mjs、lib/studio-page.mjs、lib/previews.mjs、lib/sim.mjs、lib/inbox.mjs、lib/round.mjs、lib/export.mjs
-npm test        # 以实际输出为准（本轮含新增回退 stale/阶段/截图归属/机器人/启动器单测）
+npm run check   # 含 lib/studio.mjs、lib/studio-page.mjs、lib/round-run.mjs、lib/previews.mjs、lib/sim.mjs、lib/inbox.mjs、lib/round.mjs、lib/export.mjs
+npm test        # 以实际输出为准（含 v5 假 CLI 单测：成功一轮 / 只改一半 / 超时 / 并发 409 / 找不到 CLI 409）
 ```
 
 新增/受影响的 Studio 单测名：
@@ -149,7 +179,8 @@ npm test        # 以实际输出为准（本轮含新增回退 stale/阶段/截
 ## 边界（仍未做/未验证）
 
 - 自动重新打包在真实 Unity 工程上完整从回退到新截图入索引的端到端流程未在测试中运行（单测用注入的 job 与截图函数；真实 Unity 重建链路需要本机 Unity 且耗时长）。
-- 试玩固定启动 `UnityProject/Builds/Windows/GameHarness.exe`，不支持自定义路径/多平台；同一时间只跑一局。端到端演练用 `POST /api/playtests` 提交了 4 问记录，没有通过页面点「▶ 试玩」并真人玩满 10 分钟（见 `docs/e2e-run.md`）。
-- 服务只监听 127.0.0.1、无登录；回退/试玩/导出只应单人在本机使用。`/api/export/open` 只调用系统文件管理器打开固定的 `exports` 目录。
+- 试玩固定启动 `UnityProject/Builds/Windows/GameHarness.exe`，不支持自定义路径/多平台；同一时间只跑一局。真实浏览器已走通「▶ 试玩 → 真窗口玩到 HUD 00:52 → 关窗 4 问 → 提交 → 导出 → 打开文件夹」并留截图（`docs/e2e-run.md`）；真人完整 10 分钟长试玩仍未做（上一轮 `pt-1` 是演练记录，本轮页面提交的是 4 分反馈）。
+- 服务只监听 127.0.0.1、无登录；回退/试玩/导出/AI 回合只应单人在本机使用。`/api/export/open` 只调用系统文件管理器打开固定的 `exports` 目录。
 - 真人多轮试玩（≥3 人 × 10 分钟）仍未验证；机器人试跑只能说明规则层能达标，不代表真人体验。
-- 页面新卡片（达标/不达标、过期提示、AI 指令框、导出路径与打开文件夹）只做了接口/DOM/文案单测，没有重新做无头浏览器肉眼截图复核。
+- v5 真实 AI CLI 只在本机 Claude Code（启动器写入的 MCP 配置）上实跑过一轮；Claude Desktop / Cursor / DSH 作为 AI 命令入口未实测；干净 Windows（无 Node/Unity、无 Windows Sandbox 组件）的引导安装未验证。
+- v5 假 CLI 单测用注入脚本覆盖成功/只改一半/超时/并发/缺 CLI；真实 AI 超时路径未在真实 Claude 上故意触发（仅单测验证）。

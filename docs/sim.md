@@ -190,6 +190,23 @@ Node 侧（`lib/sim.mjs`）读取时会重新做结构校验，并用 `evaluateS
 
 `wave_survival`（9 波，各机器人存活到波结束比例）以 `latest.json` 原文为准。
 
+### 收件箱 ib-2 调整后的 latest.json（第 4 版，2026-12-24）
+
+按 Studio 收件箱 ib-2 把史莱姆跑速 `1.8→1.6`。只改跑速时 `idle` 死亡中位 19.5 秒（差 0.5 秒不达标），于是同时把史莱姆撞击伤害 `6→5`，其余内容不变，重跑矩阵：
+
+- 内容 hash：`689aefb15ca92c76a00ebf5854c3015e428fadf155160d81684dfb886be745cb`
+- 同内容两次运行：`job-my0zqijc-875a`（`created_at` 2026-12-24T03:17:21Z，真实 Claude 回合内）与 `job-my109aoz-6f46`（`created_at` 2026-12-24T03:32:00Z，v5 e2e 复验）
+- `verdict`：`{ pass: true, failed_rules: [] }`
+- `results_hash`：`73cd74b04421815017204ef3bd3b311f01692f496645aed2548ef06b8dc8e801`（两次运行完全一致）
+
+| 机器人 | 胜 | 胜率 | 死亡中位（秒） | 死亡最短–最长（秒） |
+| --- | --- | --- | --- | --- |
+| idle | 0/10 | 0.0 | 21.400 | 16.200–154.300 |
+| normal | 7/10 | 0.7 | 300.000 | 21.200–300.000 |
+| skilled | 10/10 | 1.0 | 300.000 | 300.000–300.000 |
+
+`wave_survival`（9 波，各机器人存活到波结束比例）以 `latest.json` 原文为准。
+
 ## fresh 与 Studio
 
 - `fresh`：`latest.json.content_hash === 当前 survivor-content.json 字节 SHA256`。内容改过但没重跑，`fresh` 为 `false`，Studio 页面会显示「已经过期」。

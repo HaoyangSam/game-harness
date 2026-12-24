@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "next_seq": 8,
+  "next_seq": 10,
   "snapshots": [
     {
       "seq": 1,
@@ -78,6 +78,28 @@
       "path": ".game-harness/snapshots/0007",
       "file_count": 98,
       "bytes": 39130596
+    },
+    {
+      "seq": 8,
+      "created_at": "2026-12-24T03:12:20.150Z",
+      "reason": "改前：tune_wave",
+      "summary": "改波次数值前自动存的",
+      "parent": 7,
+      "digest": "143e23e7bd56369c8f12286545fa2ca7bc1d512f24d3cc3d3574746e027a815d",
+      "path": ".game-harness/snapshots/0008",
+      "file_count": 99,
+      "bytes": 77141378
+    },
+    {
+      "seq": 9,
+      "created_at": "2026-12-24T03:17:55.687Z",
+      "reason": "version:4",
+      "summary": "第 4 版：史莱姆慢下来一点",
+      "parent": 8,
+      "digest": "71be8f3d808a374bed2ffefad06cc5b3691b82126722fd182a84cfba8c837b59",
+      "path": ".game-harness/snapshots/0009",
+      "file_count": 99,
+      "bytes": 77142317
     }
   ],
   "restores": []

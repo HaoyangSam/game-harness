@@ -98,7 +98,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness version add --title <标题> --summary <人话1> [--summary <人话2>] [--summary <人话3>]  写一条版本摘要（1–3 条，自动存快照）
   game-harness version list [--workspace <dir>]           列出所有版本摘要
   game-harness version show [seq] [--workspace <dir>]     查看某版（默认最新）与上一版的 diff
-  game-harness studio [--port <端口>] [--no-open] [--workspace <dir>]  打开本地网页面板（我的游戏 · 第 N 版 / 截图 / 试玩 / 一键回退）
+  game-harness studio [--port <端口>] [--no-open] [--timeout-ms <毫秒>] [--workspace <dir>]  打开本地网页面板（我的游戏 · 第 N 版 / 截图 / 试玩 / 一键回退 / 按我说的改一轮）
   game-harness intent list                                 列出意图动词（改一波怪 / 加新敌人 / 加新升级）
   game-harness intent <tune_wave|add_enemy|add_upgrade> --json '<参数JSON>' [--no-unity] [--no-shot]  改割草幸存者内容：自动快照→校验→测试→打包→截图，失败自动回滚
   game-harness knobs [--json]                              打印割草幸存者「人话旋钮表」（中文名→数据字段→范围→默认值）
@@ -412,7 +412,8 @@ export async function runCli(argv = process.argv.slice(2)) {
     }
     if (command === 'studio') {
       const port = typeof flags.port === 'string' ? Number(flags.port) : undefined
-      const studio = await startStudio(workspace, { port, open: !flags['no-open'] })
+      const timeoutMs = typeof flags['timeout-ms'] === 'string' ? Number(flags['timeout-ms']) : undefined
+      const studio = await startStudio(workspace, { port, timeoutMs, open: !flags['no-open'] })
       console.log(`studio 已启动：${studio.url}`)
       console.log('在浏览器里打开上面这个地址；按 Ctrl+C 结束。')
       const stop = () => { studio.close().finally(() => process.exit(0)) }
