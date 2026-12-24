@@ -49,7 +49,7 @@ import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherS
 import { validateSurvivorContent, parseSurvivorContent, validateSurvivorContentFile, stringifySurvivorContent, formatSurvivorContentValidation, formatSurvivorKnobs, SURVIVOR_KNOBS, SURVIVOR_UPGRADE_KINDS } from '../lib/survivor-content.mjs'
 import { validateTowerContent, validateTowerContentFile, parseTowerContent, pathCellsFromMap } from '../lib/tower-content.mjs'
 import { INTENT_VERBS, INTENT_VERB_NAMES, runIntent, listIntentVerbsText } from '../lib/intents.mjs'
-import { runModule, loadModuleCatalog, validateModuleManifest, validateModuleParams, applyModuleEffects, undoModuleEffects, compareSemver, detectWorkspaceTemplate, readModuleLedger, formatModuleList, MODULES_DIR } from '../lib/modules.mjs'
+import { runModule, loadModuleCatalog, validateModuleManifest, validateModuleParams, applyModuleEffects, undoModuleEffects, applyCodeEffects, undoCodeEffects, compareSemver, detectWorkspaceTemplate, readModuleLedger, formatModuleList, MODULES_DIR } from '../lib/modules.mjs'
 import { callTool } from '../lib/tools.mjs'
 import { apply, tools, skill } from '../index.mjs'
 
@@ -6203,13 +6203,13 @@ test('intent CLI and tools: list/knobs/content-validate/intent work end-to-end',
 })
 // ---------- 第 7 步：模块化（契约 + 流水线 + 6 个模组 + CLI） ----------
 
-test('module contract: 6 builtin modules are valid, params/effects/undo round-trip, template ui/fx validation', () => {
+test('module contract: 7 builtin modules are valid, params/effects/undo round-trip, template ui/fx validation', () => {
   assert.equal(compareSemver('0.7.23', '0.7.23'), 0)
   assert.equal(compareSemver('0.8.0', '0.7.23'), 1)
   assert.equal(compareSemver('0.7.10', '0.7.23'), -1)
 
   const catalog = loadModuleCatalog()
-  assert.deepEqual([...catalog.keys()].sort(), ['battle-upgrades', 'elite-waves', 'frost-nova', 'hit-feedback', 'menu-pack', 'poison-shroom'])
+  assert.deepEqual([...catalog.keys()].sort(), ['battle-upgrades', 'elite-waves', 'frost-nova', 'hit-feedback', 'menu-pack', 'poison-shroom', 'survivor-kill-heal'])
   const manifest = loadManifest(REPO_ROOT)
   assert.deepEqual([...manifest.modules.builtin].sort(), [...catalog.keys()].sort(), 'runtime/manifest.json 的 modules.builtin 要和仓库 modules/ 一致')
   for (const mod of catalog.values()) {
@@ -6441,7 +6441,7 @@ test('module pipeline: add/configure/enable/disable/remove on one flagship works
 
   // 9) list / info
   const list = await runModule(ws, 'list', {}, {})
-  assert.equal(list.modules.length, 6)
+  assert.equal(list.modules.length, 7)
   assert.equal(list.modules.find(m => m.id === 'elite-waves').installed, true)
   assert.equal(list.modules.find(m => m.id === 'menu-pack').installed, false)
   assert.match(list.text, /\[已装\] frost-nova · 新武器：霜冻新星/)
@@ -6453,7 +6453,7 @@ test('module pipeline: add/configure/enable/disable/remove on one flagship works
   assert.match(info.text, /当前状态：已装 · 参数 \{"damage":14,"count":3,"pierce":5\}/)
   await assert.rejects(() => runModule(ws, 'info', { id: 'nope' }, {}), /找不到模组：nope/)
   await assert.rejects(() => runModule(ws, 'add', { id: 'nope' }, options), /找不到模组：nope/)
-  assert.equal(formatModuleList(list.modules).includes('共 6 个模组'), true)
+  assert.equal(formatModuleList(list.modules).includes('共 7 个模组'), true)
   assert.equal(MODULES_DIR.endsWith('modules'), true)
 })
 
@@ -6495,7 +6495,7 @@ test('module pipeline: compatibility failures (wrong template / conflicts / miss
   const wrongTpl = await runModule(gridWs, 'add', { id: 'frost-nova' }, { deps: { runPreset } })
   assert.equal(wrongTpl.ok, false)
   assert.equal(wrongTpl.rolled_back, true)
-  assert.match(wrongTpl.text, /只适用于 survivor 底板，当前底板是 grid/)
+  assert.match(wrongTpl.text, /只适用于割草幸存者底板，当前底板是格子肉鸽（grid）/)
 
   // 参数校验失败也走回滚，不改文件
   const badParams = await runModule(ws, 'add', { id: 'poison-shroom', params: { hp: 1 } }, { deps: { runPreset } })
@@ -6516,12 +6516,12 @@ test('module CLI: list/info/add/configure/disable/enable/remove work end-to-end 
   const listJson = run('list', '--json')
   assert.equal(listJson.status, 0, listJson.stderr)
   const listed = JSON.parse(listJson.stdout)
-  assert.equal(listed.length, 6)
+  assert.equal(listed.length, 7)
   assert.equal(listed.every(row => row.installed === false), true)
   const listText = run('list')
   assert.equal(listText.status, 0)
   assert.match(listText.stdout, /可用模组/)
-  assert.match(listText.stdout, /共 6 个模组/)
+  assert.match(listText.stdout, /共 7 个模组/)
 
   const info = run('info', 'frost-nova')
   assert.equal(info.status, 0, info.stderr)
@@ -6571,6 +6571,184 @@ test('module CLI: list/info/add/configure/disable/enable/remove work end-to-end 
   assert.equal(versions[versions.length - 1].title, '卸下模组：新武器：霜冻新星')
   const afterList = JSON.parse(run('list', '--json').stdout)
   assert.equal(afterList.every(row => row.installed === false), true)
+})
+
+test('module code contract: manifest validates kind code ops, write_file creates or rejects target safely', () => {
+  const base = {
+    id: 'demo-code', name: '演示代码', description: '演示代码型模组', kind: 'code', applies_to: { template: 'survivor' }, version: '1.0.0',
+    requires: { harness: '>=0.7.23', template: '>=1.0.0' }, paramsSchema: { type: 'object', properties: { n: { type: 'integer', default: 3 } } },
+    conflicts: [], provides: [], uninstall: { strategy: 'reverse-effects' },
+    effects: [{ op: 'write_file', from: 'files/hello.cs', to: 'UnityProject/Assets/Game/Runtime/Hello.cs' }],
+  }
+  assert.deepEqual(validateModuleManifest(base, 'demo-code'), [])
+  assert.ok(validateModuleManifest({ ...base, kind: 'content' }).some(line => line.includes('kind 为 "code"')))
+  assert.ok(validateModuleManifest({ ...base, effects: [{ op: 'write_file', from: 'files/a.exe', to: 'UnityProject/Assets/Game/Runtime/hello.exe' }] }).some(line => line.includes('扩展名只能是')))
+  assert.ok(validateModuleManifest({ ...base, effects: [{ op: 'write_file', from: 'files/a.cs', to: 'UnityProject/Assets/Other/hello.cs' }] }).some(line => line.includes('只能指向 UnityProject/Assets/Game/')))
+  assert.ok(validateModuleManifest({ ...base, effects: [{ op: 'patch_text', file: 'UnityProject/Assets/Game/Runtime/Hello.cs', find: 'x', replace: 'x' }] }).some(line => line.includes('replace 和 find 相同')))
+  assert.ok(validateModuleManifest({ ...base, effects: [{ op: 'patch_text', file: 'C:/temp/x.cs', find: 'x', replace: 'y' }] }).some(line => line.includes('相对路径')))
+
+  const ws = tempDir('gh-code-write-')
+  initDemo(ws)
+  const modDir = tempDir('gh-code-mod-')
+  fs.mkdirSync(path.join(modDir, 'files'), { recursive: true })
+  fs.writeFileSync(path.join(modDir, 'files', 'hello.cs'), '// hello {{n}}\n', 'utf8')
+  const mod = { id: 'demo-code', dir: modDir, manifest: base }
+  const target = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Runtime', 'Hello.cs')
+  const applied = applyCodeEffects(ws, mod, { n: 7 })
+  assert.equal(fs.readFileSync(target, 'utf8'), '// hello 7\n')
+  assert.deepEqual(applied.files, ['UnityProject/Assets/Game/Runtime/Hello.cs'])
+  assert.equal(applied.undo[0].op, 'delete-file')
+  assert.throws(() => applyCodeEffects(ws, mod, { n: 7 }), /目标文件已存在，write_file 不能覆盖/)
+  assert.equal(fs.readFileSync(target, 'utf8'), '// hello 7\n')
+  undoCodeEffects(ws, applied.undo)
+  assert.equal(fs.existsSync(target), false, '卸载要删掉 write_file 写的文件')
+})
+
+test('module code contract: patch_text requires exactly one anchor, renders params, and undo restores bytes or fails humanely', () => {
+  const ws = tempDir('gh-code-patch-')
+  initDemo(ws)
+  const runtimeDir = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Runtime')
+  fs.mkdirSync(runtimeDir, { recursive: true })
+  const file = path.join(runtimeDir, 'Demo.cs')
+  const original = 'line1\r\n  KILL();\r\nline3\r\n'
+  fs.writeFileSync(file, original, 'utf8')
+  const makeManifest = (find) => ({
+    id: 'demo-patch', name: '演示补丁', description: '演示 patch_text', kind: 'code', applies_to: { template: 'survivor' }, version: '1.0.0',
+    requires: { harness: '>=0.7.23', template: '>=1.0.0' }, paramsSchema: { type: 'object', properties: { n: { type: 'integer', default: 10 } } },
+    conflicts: [], provides: [], uninstall: { strategy: 'reverse-effects' },
+    effects: [{ op: 'patch_text', file: 'UnityProject/Assets/Game/Runtime/Demo.cs', find, replace: '  KILL();\n  Heal({{n}});' }],
+  })
+  const modDir = tempDir('gh-code-patchmod-')
+  let mod = { id: 'demo-patch', dir: modDir, manifest: makeManifest('  KILL();') }
+
+  assert.throws(() => applyCodeEffects(ws, { ...mod, manifest: makeManifest('NOPE();') }, { n: 10 }), /锚点必须恰好出现 1 次（实际 0 次）/)
+  assert.equal(fs.readFileSync(file, 'utf8'), original, '0 次锚点失败不能改文件')
+
+  fs.writeFileSync(file, '  KILL();\n  KILL();\n', 'utf8')
+  assert.throws(() => applyCodeEffects(ws, mod, { n: 10 }), /锚点必须恰好出现 1 次（实际 2 次）/)
+  assert.equal(fs.readFileSync(file, 'utf8'), '  KILL();\n  KILL();\n', '2 次锚点失败不能改文件')
+
+  fs.writeFileSync(file, original, 'utf8')
+  const applied = applyCodeEffects(ws, mod, { n: 10 })
+  assert.equal(fs.readFileSync(file, 'utf8'), 'line1\r\n  KILL();\n  Heal(10);\r\nline3\r\n')
+  assert.equal(applied.undo[0].op, 'reverse-patch')
+  undoCodeEffects(ws, applied.undo)
+  assert.equal(fs.readFileSync(file, 'utf8'), original, '卸载后必须逐字节还原（含原换行）')
+
+  const appliedAgain = applyCodeEffects(ws, mod, { n: 10 })
+  const damaged = fs.readFileSync(file, 'utf8').replace('  Heal(10);', '  Heal(999);')
+  fs.writeFileSync(file, damaged, 'utf8')
+  assert.throws(() => undoCodeEffects(ws, appliedAgain.undo), error => error.code === 'MODULE_REVERSE_PATCH_MISSING' && /卸载失败/.test(error.message) && /可能被外部改动过/.test(error.message))
+  assert.equal(fs.readFileSync(file, 'utf8'), damaged, '反向串找不到时不能静默破坏文件')
+})
+
+test('module code pipeline: add/configure/disable/enable/remove leave content untouched and restore source byte-for-byte', async () => {
+  const { ws, file } = makeSurvivorWorkspace()
+  const contentBefore = fs.readFileSync(file)
+  const sourceFile = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Runtime', 'SurvivorRun.cs')
+  const sourceBefore = fs.readFileSync(sourceFile)
+  const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
+  const sourceHash = sha256(sourceBefore)
+
+  const added = await runModule(ws, 'add', { id: 'survivor-kill-heal', params: { n: 10 } }, { skipUnity: true })
+  assert.equal(added.ok, true, added.text)
+  assert.equal(added.version_seq, 1)
+  assert.match(added.text, /修改 UnityProject\/Assets\/Game\/Runtime\/SurvivorRun\.cs/)
+  assert.equal(fs.readFileSync(file).equals(contentBefore), true, '代码型模组不该重写内容文件')
+  const patched = fs.readFileSync(sourceFile, 'utf8')
+  assert.ok(patched.includes('if (Kills % 10 == 0)'))
+  assert.equal(patched.includes('{{n}}'), false)
+  let ledger = readModuleLedger(ws)
+  assert.equal(ledger.modules.length, 1)
+  assert.deepEqual(ledger.modules[0].code_files, ['UnityProject/Assets/Game/Runtime/SurvivorRun.cs'])
+  assert.equal(ledger.modules[0].undo[0].op, 'reverse-patch')
+  assert.deepEqual(listVersions(ws)[0].summary, ['每击杀 10 只敌人回 1 点血（改的是 SurvivorRun.cs 的击杀结算）'])
+
+  const configured = await runModule(ws, 'configure', { id: 'survivor-kill-heal', params: { n: 50 } }, { skipUnity: true })
+  assert.equal(configured.ok, true, configured.text)
+  const reconfigured = fs.readFileSync(sourceFile, 'utf8')
+  assert.ok(reconfigured.includes('if (Kills % 50 == 0)'))
+  assert.equal(reconfigured.includes('Kills % 10 == 0'), false, '调参数不能叠加第二次补丁')
+  assert.equal(fs.readFileSync(file).equals(contentBefore), true)
+
+  const disabled = await runModule(ws, 'disable', { id: 'survivor-kill-heal' }, { skipUnity: true })
+  assert.equal(disabled.ok, true, disabled.text)
+  assert.equal(sha256(fs.readFileSync(sourceFile)), sourceHash, '停用后源码逐字节还原')
+  assert.equal(readModuleLedger(ws).modules[0].enabled, false)
+
+  const enabled = await runModule(ws, 'enable', { id: 'survivor-kill-heal' }, { skipUnity: true })
+  assert.equal(enabled.ok, true, enabled.text)
+  assert.ok(fs.readFileSync(sourceFile, 'utf8').includes('if (Kills % 50 == 0)'))
+
+  const removed = await runModule(ws, 'remove', { id: 'survivor-kill-heal' }, { skipUnity: true })
+  assert.equal(removed.ok, true, removed.text)
+  assert.equal(sha256(fs.readFileSync(sourceFile)), sourceHash, '卸载后源码与安装前逐字节一致')
+  assert.equal(fs.readFileSync(sourceFile).equals(sourceBefore), true)
+  assert.equal(fs.readFileSync(file).equals(contentBefore), true)
+  assert.equal(readModuleLedger(ws).modules.length, 0)
+  assert.equal(listVersions(ws).length, 5)
+  assert.equal(listVersions(ws)[4].title, '卸下模组：击杀回血')
+})
+
+test('module code pipeline: anchor failure rolls back workspace and never writes a version or ledger entry', async () => {
+  const { ws, file } = makeSurvivorWorkspace()
+  const sourceFile = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Runtime', 'SurvivorRun.cs')
+  const original = fs.readFileSync(sourceFile, 'utf8')
+  const doubled = original.replace('                Kills++;', '                Kills++;\n                Kills++;')
+  fs.writeFileSync(sourceFile, doubled, 'utf8')
+  const broken = fs.readFileSync(sourceFile)
+  const report = await runModule(ws, 'add', { id: 'survivor-kill-heal' }, { skipUnity: true })
+  assert.equal(report.ok, false)
+  assert.equal(report.rolled_back, true)
+  assert.match(report.text, /锚点必须恰好出现 1 次（实际 2 次）/)
+  assert.equal(fs.readFileSync(sourceFile).equals(broken), true, '失败回滚到操作前状态，不留下半截补丁')
+  assert.equal(readModuleLedger(ws).modules.length, 0)
+  assert.equal(listVersions(ws).length, 0)
+  assert.equal(fs.existsSync(file), true)
+})
+
+test('module code conflicts and template gate: overlap rejected; tower install writes no game files', async () => {
+  const { ws } = makeSurvivorWorkspace()
+  const sourceFile = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Runtime', 'SurvivorRun.cs')
+  const sourceBefore = fs.readFileSync(sourceFile)
+  const ledgerFile = path.join(ws, '.game-harness', 'modules.json')
+  fs.mkdirSync(path.dirname(ledgerFile), { recursive: true })
+  fs.writeFileSync(ledgerFile, JSON.stringify({
+    schema: 1,
+    updated_at: null,
+    modules: [{ id: 'other-code-mod', name: '别的代码模组', kind: 'code', enabled: true, params: {}, provides: [], undo: [], code_files: ['UnityProject/Assets/Game/Runtime/SurvivorRun.cs'] }],
+  }, null, 2), 'utf8')
+  const conflict = await runModule(ws, 'add', { id: 'survivor-kill-heal' }, { skipUnity: true })
+  assert.equal(conflict.ok, false)
+  assert.equal(conflict.rolled_back, true)
+  assert.match(conflict.text, /模组冲突：文件 UnityProject\/Assets\/Game\/Runtime\/SurvivorRun\.cs 已经被已装的「other-code-mod」占用/)
+  assert.equal(fs.readFileSync(sourceFile).equals(sourceBefore), true)
+  assert.equal(readModuleLedger(ws).modules.length, 1)
+
+  const towerWs = tempDir('gh-module-tower-')
+  initDemo(towerWs)
+  scaffoldUnityProject(towerWs, { template: 'tower' })
+  const hashTree = (root) => {
+    const rows = []
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else rows.push(`${path.relative(root, full).replace(/\\/g, '/')}:${createHash('sha256').update(fs.readFileSync(full)).digest('hex')}`)
+      }
+    }
+    walk(root)
+    return rows.sort().join('\n')
+  }
+  const gameRoot = path.join(towerWs, 'UnityProject', 'Assets', 'Game')
+  const before = hashTree(gameRoot)
+  const towerReport = await runModule(towerWs, 'add', { id: 'survivor-kill-heal' }, { skipUnity: true })
+  assert.equal(towerReport.ok, false)
+  assert.equal(towerReport.rolled_back, true)
+  assert.match(towerReport.text, /只适用于割草幸存者底板/)
+  assert.equal(hashTree(gameRoot), before, '塔防底板安装幸存者代码模组不能写任何 Unity 游戏文件')
+  assert.equal(fs.existsSync(path.join(gameRoot, 'Runtime', 'SurvivorRun.cs')), false)
+  assert.equal(fs.existsSync(path.join(towerWs, '.game-harness', 'modules.json')), false)
 })
 
 test('wish rules: AGENTS rules + scope card + studio wish pool copy are in place, REA stays optional and out of newcomer paths', async () => {

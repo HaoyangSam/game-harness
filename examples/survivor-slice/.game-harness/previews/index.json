@@ -28,5 +28,17 @@
     "version_seq": 3,
     "snapshot_seq": 8,
     "created_at": "2026-12-24T03:17:47.741Z"
+  },
+  {
+    "file": ".game-harness/previews/survivor-module-survivor-kill-heal-2026-12-24T04-19-00-962Z.png",
+    "version_seq": 6,
+    "snapshot_seq": 11,
+    "created_at": "2026-12-24T04:19:07.147Z"
+  },
+  {
+    "file": ".game-harness/previews/survivor-module-survivor-kill-heal-2026-12-24T04-19-56-901Z.png",
+    "version_seq": 6,
+    "snapshot_seq": 13,
+    "created_at": "2026-12-24T04:20:03.042Z"
   }
 ]

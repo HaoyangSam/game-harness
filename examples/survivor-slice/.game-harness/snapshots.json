@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "next_seq": 10,
+  "next_seq": 14,
   "snapshots": [
     {
       "seq": 1,
@@ -100,6 +100,50 @@
       "path": ".game-harness/snapshots/0009",
       "file_count": 99,
       "bytes": 77142317
+    },
+    {
+      "seq": 10,
+      "created_at": "2026-12-24T04:18:33.476Z",
+      "reason": "module:add:survivor-kill-heal",
+      "summary": "装模组：击杀回血",
+      "parent": 9,
+      "digest": "1485383e82d80530a8156046621728211c7add1ee23f345170003827ac0ecaf2",
+      "path": ".game-harness/snapshots/0010",
+      "file_count": 100,
+      "bytes": 115153571
+    },
+    {
+      "seq": 11,
+      "created_at": "2026-12-24T04:19:00.953Z",
+      "reason": "version:5",
+      "summary": "装上模组：击杀回血",
+      "parent": 10,
+      "digest": "6f0694f078011ba377d0e81c4d887cd565042cd761e00fba64bc754b7da75c10",
+      "path": ".game-harness/snapshots/0011",
+      "file_count": 100,
+      "bytes": 115154660
+    },
+    {
+      "seq": 12,
+      "created_at": "2026-12-24T04:19:29.685Z",
+      "reason": "module:remove:survivor-kill-heal",
+      "summary": "卸模组：击杀回血",
+      "parent": 11,
+      "digest": "67a103ac2c826d91ee9fb5ac102e7f80991fe14683b31057a3a42d3abbf663ce",
+      "path": ".game-harness/snapshots/0012",
+      "file_count": 100,
+      "bytes": 115154953
+    },
+    {
+      "seq": 13,
+      "created_at": "2026-12-24T04:19:56.887Z",
+      "reason": "version:6",
+      "summary": "卸下模组：击杀回血",
+      "parent": 12,
+      "digest": "bd87bba559882d13b0656a7b352be2be9711ea96d457957859e1580f9a35cd8e",
+      "path": ".game-harness/snapshots/0013",
+      "file_count": 100,
+      "bytes": 115153864
     }
   ],
   "restores": []

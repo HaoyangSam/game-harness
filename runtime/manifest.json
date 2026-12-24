@@ -59,8 +59,8 @@
   },
   "modules": {
     "dir": "modules",
-    "builtin": ["frost-nova", "poison-shroom", "battle-upgrades", "elite-waves", "menu-pack", "hit-feedback"],
-    "note": "首批 6 个模组都在新旗舰 survivor 底板上：新武器 / 新敌人 / 新升级 / 新关卡波次 / 开始结算菜单 / 受击反馈音效；用 game-harness module list|add|remove|configure 管理"
+    "builtin": ["frost-nova", "poison-shroom", "battle-upgrades", "elite-waves", "menu-pack", "hit-feedback", "survivor-kill-heal"],
+    "note": "7 个内置模组都在新旗舰 survivor 底板上：6 个数据型（新武器 / 新敌人 / 新升级 / 新关卡波次 / 开始结算菜单 / 受击反馈音效）+ 1 个代码型示例 survivor-kill-heal（patch_text 改 SurvivorRun.cs，击杀回血）；用 game-harness module list|add|remove|configure 管理"
   },
   "mcp": {
     "server_name": "game-harness",
