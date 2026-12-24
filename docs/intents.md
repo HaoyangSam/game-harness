@@ -1,9 +1,18 @@
-# 意图动词与内容校验（第 6 步）
+# 意图动词与内容校验（第 6 步 + 第 10 轮塔防）
 
-日期：2026-12-23 · 适用底板：新旗舰「割草幸存者」（`templates/survivor-slice`，工作区里的 `UnityProject/Assets/Game/Resources/survivor-content.json`）
-代码：`lib/intents.mjs`（动词 + 流水线）、`lib/survivor-content.mjs`（Node 校验 + 人话旋钮表 + 回写排版）
+日期：2026-12-23（塔防两动词更新于 2026-12-24）· 适用底板：「割草幸存者」（`templates/survivor-slice`，`survivor-content.json`）与「塔防切片」（`templates/tower-slice`，`tower-content.json`）
+代码：`lib/intents.mjs`（动词 + 流水线 + 按底板分派）、`lib/survivor-content.mjs`（割草 Node 校验 + 人话旋钮表 + 回写排版）、`lib/tower-content.mjs`（塔防 Node 校验 + `stringifyTowerContent`）
 
-## 一眼看懂：3 个动词 + 1 张表
+## 一眼看懂：割草 3 个动词 + 塔防 2 个动词（同名 `tune_wave` 按底板分派）
+
+| 底板 | 动词（工具名） | 玩法 |
+| --- | --- | --- |
+| 割草幸存者 | `tune_wave`（`game_tune_wave`）、`add_enemy`（`game_add_enemy`）、`add_upgrade`（`game_add_upgrade`） | 见下表 |
+| 塔防切片 | `tune_wave`（`game_tune_wave`）、`add_tower`（`game_add_tower`） | 见下「塔防底板（tower）」 |
+
+`runIntent(workspace, verb, args, options)` 先看工作区内容文件：有 `tower-content.json` 用塔防动词表，有 `survivor-content.json` 用割草动词表；跨底板或未知动词会列出当前底板可用动词。`listIntentVerbsText()`（`intent list`）分「割草幸存者（survivor）」「塔防（tower）」两组列出。
+
+### 割草幸存者动词
 
 | 动词（工具名） | 玩家说法 | 必填 | 可选 | 例子 |
 | --- | --- | --- | --- | --- |
@@ -48,6 +57,17 @@ grid 夹具（GridRun）没有这套动词，继续用第 0 步的 `scripts/gold
 
 上限 32 个升级；不能和现有升级同名/id 冲突；`weapon_id` 接受武器 id 或中文名（如 `bolt` / `追踪飞镖`）。
 
+## 塔防底板（tower，第 10 轮）
+
+| 动词（工具名） | 必填 | 可选（默认值 / 范围） | 说明 |
+| --- | --- | --- | --- |
+| `tune_wave`（`game_tune_wave`） | `wave_index`（整数 1..当前波数） | `enemy`（敌人 id 或中文名；只改这一波该敌人的组，没有该敌人则报错并列出这一波有哪些组）、`count`（整数 1–50，把选中的组——没给 enemy 就是这一波所有组——数量都改成该数）、`hp_scale`（数字 0.1–20，改整波血量倍率） | 至少给 `count` 或 `hp_scale` 之一，否则「至少要改一样东西：count 或 hp_scale」；给 `at_second` 或 `speed` 报「塔防底板的 tune_wave 只接受 wave_index / enemy / count / hp_scale」；所有给定值都和现在一样报「这些值现在就是这样，没有需要改的：第 N 波…」。changes 示例：「第 5 波（狼骑 ×5、石巨人 ×3）：石巨人数量 3 → 1」「第 5 波：血量倍率 1.5 → 1.3」 |
+| `add_tower`（`game_add_tower`） | `name`（1–8 字，不能与现有塔重名，重名列出已有塔名） | `id`（不给自动 `tower-N`；给了需匹配 `^[a-z0-9][a-z0-9-]{0,39}$` 且不与现有 id 重复）、`cost` 60（整数 10–500）、`damage` 14（整数 1–999）、`range` 3.0（数字 1–12）、`cooldown` 0.7（数字 0.1–5）、`slow_factor` 1（数字 0.1–1）、`slow_seconds` 0（数字 0–5）、`color` `#f59e0b`（`#rrggbb`） | `slow_factor < 1` 且没给 `slow_seconds`（或给 0）报「减速塔要同时给 slow_seconds（0.5–5）」；已有 8 座塔再加报「塔已经到上限 8 座（tower-content.json 的 towers 最多 8 种）」。changes 示例：「新塔「激光塔」（tower-4）：伤害 14 · 射程 3 · 冷却 0.7 秒 · 造价 60 金币」 |
+
+塔防流水线与割草同构：读内容并校验 → 改前自动快照 → 改 `tower-content.json`（`stringifyTowerContent(data) = JSON.stringify(data, null, 2) + "\n"`）→ `validateTowerContentFile` 校验 → EditMode 测试 → Windows 打包 → 尽力截图（`lib/previews.mjs` 的 `captureTowerShot(workspace, project, relOutput, { mode: 'battle' })` 跑 `GameHarness.exe -gh-shot <absOut> -gh-shot-mode battle -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -logFile <log>`，成功记 `.game-harness/previews/tower-<动词>-<时间戳>.png`，失败只记「跳过」不算失败）→ 3–6 任一步失败回滚到改前快照。支持 `--no-unity`、`--no-shot`；不写版本号（由回合收尾 `version add` 写）。MCP 工具：`game_add_tower`（schema 取 `TOWER_INTENT_VERBS.add_tower.inputSchema`）、`game_tune_wave`（description 补充「塔防底板的 tune_wave 只接受 wave_index / enemy / count / hp_scale」，schema 与 handler 不动）、`game_tower_sim`。
+
+实测记录与手动 `add_tower` 全流水线证据（快照号、job id、截图、tower-sim、version 3、state）见 `docs/tower.md`「意图动词」与「按我说的改一轮」两节。
+
 ## 内容校验（`lib/survivor-content.mjs`）
 
 - 规则与模板 C# 的 `SurvivorContent.Parse` 一一对应：根对象 10 个字段都必须有、不认识的字段报错；`schemaVersion=1`；`id` 匹配 `^[a-z0-9][a-z0-9-]{0,39}$`；`title` 1–60 字；`arena 8..60`、`player` 四项范围、`run`（30..1800 秒 / 10..400 / 开局武器必须存在）；武器 1–8 把（id 唯一、颜色 `#rrggbb` 等 12 项范围）；敌人 1–12 种（id 唯一等）；波次 1–32 条（时间 0..每局时长、结束>开始、`enemyId` 必须存在、至少一波从 0 秒开始）；升级 3–32 个（id 唯一、8 种 kind 及其 value 范围、`weapon`/`weapon_count` 必须引用已有武器）；JSON 重复键（`{"schemaVersion":1,"schemaVersion":1}`）与语法错误都拒绝。
@@ -63,12 +83,14 @@ node bin/game-harness.mjs intent list
 node bin/game-harness.mjs intent tune_wave --json '{"enemy":"slime","at_second":10,"count":2,"hp_scale":1.5}'
 node bin/game-harness.mjs intent tune_wave --json '{"enemy":"slime","at_second":10,"count":2}' --no-unity   # 只改内容+校验，不跑 Unity
 node bin/game-harness.mjs intent add_enemy --json '{"name":"铁甲虫","hp":40,"speed":1.3}' --workspace "D:\MyGame"
+node bin/game-harness.mjs intent add_tower --json '{"name":"激光塔"}' --workspace examples\tower-slice   # 塔防底板
+node bin/game-harness.mjs intent tune_wave --json '{"wave_index":5,"enemy":"石巨人","count":2}' --workspace examples\tower-slice
 node bin/game-harness.mjs knobs            # 人话旋钮表（--json 结构化）
 node bin/game-harness.mjs content-validate --workspace "D:\MyGame"
 ```
-- CLI 其它参数：`--no-shot`（跳过截图）、`--test-timeout-ms <毫秒>`、`--build-timeout-ms <毫秒>`；也支持从 stdin 喂参数 JSON（`--json` 省略时）。失败退出码 1，但输出仍是那张人话报告。
-- MCP / DSH 工具（总数 33 → **37**）：`game_tune_wave`、`game_add_enemy`、`game_add_upgrade`、`game_content_knobs`。
-- Node 供测试注入：`runIntent(workspace, verb, args, { deps: { runPreset, captureShot }, skipUnity, skipScreenshot, test_timeout_ms, build_timeout_ms })` 返回 `{ ok, verb, before_seq, changes, steps, rolled_back, rollback_kept_seq, text }`。`TuneWave.inputSchema` 等元数据从 `INTENT_VERBS` 读。
+- CLI 其它参数：`--no-shot`（跳过截图）、`--test-timeout-ms <毫秒>`、`--build-timeout-ms <毫秒>`；也支持从 stdin 喂参数 JSON（`--json` 省略时）。失败退出码 1，但输出仍是那张人话报告。CLI 入口同时放行割草与塔防动词，具体底板限制由 `runIntent` 报人话（例如塔防工程跑 `add_enemy` →「塔防底板不能跑 add_enemy；可用：tune_wave / add_tower」）。
+- MCP / DSH 工具：割草 `game_tune_wave`、`game_add_enemy`、`game_add_upgrade`、`game_content_knobs`；塔防新增 `game_add_tower`、`game_tower_sim`，`game_tune_wave` 的 description 补充塔防限制。工具总数以实际 `tools/list` 与单测为准。
+- Node 供测试注入：`runIntent(workspace, verb, args, { deps: { runPreset, captureShot }, skipUnity, skipScreenshot, test_timeout_ms, build_timeout_ms })` 返回 `{ ok, verb, before_seq, changes, steps, rolled_back, rollback_kept_seq, text }`。`TuneWave.inputSchema`、`TOWER_INTENT_VERBS.add_tower.inputSchema` 等元数据从动词表读。
 
 ## 实测记录（真实 Unity，2026-12-23）
 
@@ -200,3 +222,4 @@ Schema：C:\Users\admin\AppData\Local\Temp\gh-intents-ws-1\UnityProject\Assets\G
 - Node 校验器与 C# 解析器是两套独立实现，靠同一份模板内容 + 主要负例对齐，没做逐字段自动差分。
 - `examples/survivor-slice` 里同步了新的模板 C#（`SurvivorContentTests.cs`、`SurvivorGameApp.cs`），但它本机的 `Builds/Windows/GameHarness.exe` 是第 3 步打的旧包（未重打；仓库不跟踪 Builds）；`examples/survivor-slice/.game-harness` 里没跑过意图动词（实测都在临时副本里跑）。
 - 动词只改 `survivor-content.json`；想改场地/武器/波次时间等其它旋钮，目前要么用 `tune_wave` 覆盖的三项，要么直接改 JSON 再 `content-validate`；更泛的动词（改武器等）留给后续按真实试玩再加。
+- 塔防底板目前只有 `tune_wave`（数量/整波血量倍率）与 `add_tower` 两个动词；没有塔防版的 `add_enemy`、`add_upgrade` 或减速塔参数记忆等更细旋钮，塔防工程调用这些旧动词会被明确拒绝并列出可用动词。塔防 `add_tower` 后默认的 `TowerContentTests` 会接受新增塔（断言至少 3 座基础塔），坏内容负例用格式无关正则构造；详见 `docs/tower.md`。

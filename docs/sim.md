@@ -1,24 +1,29 @@
-# 机器人试跑（第 8 步 B · schema 2）
+# 机器人试跑（schema 2 · 割草幸存者；schema 1 · 塔防）
 
-无头机器人矩阵模拟：不开游戏窗口、不依赖桌面，只跑规则层的 EditMode 测试，验证「割草幸存者」这一版是否达到难度门槛。
+无头机器人矩阵模拟：不开游戏窗口、不依赖桌面，只跑规则层的 EditMode 测试，验证「割草幸存者」或「塔防」这一版是否达到难度门槛。两个底板共用 `.game-harness/sim/latest.json` 路径，由 `data.template`（`survivor` 缺省 / `tower`）分派读取与格式化。
 
 ## 跑法
 
 ```powershell
-# 只跑机器人分类（SurvivorBotSim），不是全量回归
+# 割草：只跑机器人分类（SurvivorBotSim），不是全量回归
 node bin/game-harness.mjs survivor-sim --workspace examples\survivor-slice [--timeout-ms 600000]
+
+# 塔防：只跑机器人分类（TowerBotSim）
+node bin/game-harness.mjs tower-sim --workspace examples\tower-slice [--timeout-ms 600000]
 
 # MCP / DSH 工具（同一个实现）
 game_survivor_sim({ "workspace": "examples/survivor-slice" })
+game_tower_sim({ "workspace": "examples/tower-slice", "timeout_ms": 600000 })
 ```
 
-- 底层：Unity `-batchmode -nographics -runTests -testPlatform EditMode -testCategory SurvivorBotSim`
-- 输出文件：`<工作区>/.game-harness/sim/latest.json`（由 `Assets/Game/Tests/EditMode/SurvivorBotSimTests.cs` 写出；Node 读完会把本次真实 `job_id` 附回文件，方便回查）
+- 底层：Unity `-batchmode -nographics -runTests -testPlatform EditMode -testCategory SurvivorBotSim`（割草）或 `-testCategory TowerBotSim`（塔防）
+- 输出文件：`<工作区>/.game-harness/sim/latest.json`（由对应的 BotSim EditMode 测试写出；Node 读完会把本次真实 `job_id` 附回文件，方便回查）
 - CLI 退出码：读到结果且 `verdict.pass === true` 退出 0；不达标或任务失败退出 1（仍会打印逐条 `failed_rules`）
-- 同一份内容跑两次，`results_hash` 必须一致；`created_at` 每次不同
-- 默认回归（全量 EditMode）也会执行这个分类；它只验证规则层，不替代真人试玩
+- 同一份内容 + 同一份规则层源码跑两次，`results_hash` 必须一致；`created_at` 每次不同
+- 默认回归（全量 EditMode）也会执行对应的机器人分类；它只验证规则层，不替代真人试玩
+- 在塔防工程跑 `survivor-sim` 会提示改用 `tower-sim`；在没有 `tower-content.json` 的工程跑 `tower-sim` 抛 `SIM_UNSUPPORTED_TEMPLATE`：「这个工程里没有 tower-content.json：塔防机器人试跑只支持塔防底板（tower）。」
 
-## 矩阵与固定机器人
+## 矩阵与固定机器人（割草幸存者）
 
 - 3 个机器人：`idle`、`normal`、`skilled`
 - 10 个固定种子：`1..10`（每局 dt = 1/60，300 秒；正好 18000 步）
@@ -41,7 +46,8 @@ game_survivor_sim({ "workspace": "examples/survivor-slice" })
 | `schema` | 固定为 `2`。 |
 | `created_at` | 本轮结果写出时间（UTC ISO）。 |
 | `content_id` | 内容 id（`survivor-default`）。 |
-| `content_hash` | `survivor-content.json` 文件字节的 SHA256；Node 用它判断 `fresh`。 |
+| `content_hash` | 内容文件字节的 SHA256；Node 用它判断 `fresh`。 |
+| `source_hash` | 规则层源码哈希（定义见下「source_hash 与 fresh」）；第 10 轮 0.1 起必写。 |
 | `duration_seconds` / `dt` | 每局时长 300 秒、步长 1/60。 |
 | `seeds` | `[1,2,3,4,5,6,7,8,9,10]`。 |
 | `bots` | `{ idle, normal, skilled }`，每个含 `runs`、`wins`、`win_rate`、`death_second_median`、`death_second_min`、`death_second_max`。胜利局在死亡时间统计里按 **300 秒**计。 |
@@ -61,6 +67,19 @@ Node 侧（`lib/sim.mjs`）读取时会重新做结构校验，并用 `evaluateS
 | `skilled` | 胜率 **≥ 0.6**。 |
 
 三项的每一项都有独立规则；任意一条不满足都会以人话写入 `verdict.failed_rules`，并让 `verdict.pass = false`。
+
+## 塔防机器人试跑（`tower-sim` · schema 1）
+
+塔防的矩阵、策略、门槛和实跑数字见 `docs/tower.md`「机器人试跑」一节；这里只列与 Node/Studio 对接的契约。
+
+- 底层分类 `TowerBotSim`，结果文件 `.game-harness/sim/latest.json`：
+  - `schema: 1`、`template: "tower"`、`created_at`（UTC ISO）、`content_hash`（`tower-content.json` 字节 SHA256）、`source_hash`（同一套规则层源码哈希）、`results_hash`（64 位小写 hex，覆盖每局 bot×seed 的胜/负/超时、结束秒、剩余基地血量，不含 `created_at`）、`seeds: [1..10]`、`max_seconds: 300`。
+  - `bots: { idle, normal, smart }`，每个含 `runs`、`wins`、`win_rate`、`avg_base_hp`、`avg_seconds`（两个平均值保留 1 位小数）。
+  - `verdict: { pass, failed_rules }`。
+- 门槛（C# 与 Node 一致，写死）：`idle.wins === 0`；`smart.win_rate >= 0.8`；`normal.win_rate < smart.win_rate`。
+- Node `lib/tower-sim.mjs` 导出 `TOWER_SIM_CATEGORY`、`TOWER_SIM_BOTS`、`TOWER_SIM_SEEDS`、`TOWER_SIM_MAX_SECONDS`、`TOWER_SIM_RULES`、`evaluateTowerVerdict`、`validateTowerSimResult`、`formatTowerSimResult`、`runTowerSimulation`；`readSimResult` / `formatSimResult` 按 `data.template === 'tower'` 自动分派。`formatTowerSimResult` 首行以「机器人试跑：」开头，每个 bot 一行「胜 x/y（p%）· 平均剩血 h · 平均 s 秒」，并带门槛行、内容哈希/结果哈希前 12 位与结果文件路径；过期文案与割草统一为「已过期（内容或代码改过了，需要重跑）」。
+- Studio 卡片：bot 列表按 `Object.keys(bots)` 遍历；有 `death_second_median` 的割草 bot 显示「胜 x/y · 中位 z 秒」，塔防（无该字段）显示「胜 x/y（p%）· 平均剩血 h」；塔防 fresh 行写「对应当前内容 · 10 个种子 × 最长 300 秒」，割草维持「对应当前内容 · 10 个种子 × 300 秒」。
+- `round brief`：`brief.sim` 透传 `template` 与塔防 `max_seconds`；过期提示按底板写 `需要重跑 survivor-sim` 或 `需要重跑 tower-sim`；没有结果时统一「还没有机器人试跑结果。」。
 
 ## 内容调参记录（最多 3 轮，改前 → 改后）
 
@@ -207,8 +226,21 @@ Node 侧（`lib/sim.mjs`）读取时会重新做结构校验，并用 `evaluateS
 
 `wave_survival`（9 波，各机器人存活到波结束比例）以 `latest.json` 原文为准。
 
+## source_hash 与 fresh（第 10 轮 0.1）
+
+- `source_hash` 算法（C# 与 Node 逐字节一致，`SurvivorBotSimTests.cs`、`TowerBotSimTests.cs` 与 `lib/sim.mjs` 的 `simSourceHash(workspace)` 各实现一份）：
+  1. 递归扫描 `UnityProject/Assets/Game/Runtime/` 下所有 `.cs` 文件；
+  2. 相对该目录的路径用 `/` 分隔，按序数升序排序（C# `StringComparer.Ordinal`，JS 默认 `<`）；
+  3. 逐文件拼接 `"<相对路径>\n<该文件字节 SHA256 小写 hex>\n"`（UTF-8 编码）；
+  4. 整串再做一次 SHA256，取小写 hex 64 位。
+- `simIsFresh(sim, workspace)`：只有 `content_hash` 与当前内容文件 SHA256 匹配 **且** `source_hash` 与当前 `simSourceHash(workspace)` 匹配才为 `true`。缺 `source_hash` 的旧结果仍可正常读取（不抛格式错），但 `fresh` 必为 `false`。
+- `simContentHash(workspace)` 兼容两种内容文件：有 `survivor-content.json` 用割草，否则有 `tower-content.json` 用塔防。
+- 过期文案统一为「已过期（内容或代码改过了，需要重跑）」（`formatSimResult` 与 `formatTowerSimResult` 一致）。
+- 验证：`examples/survivor-slice` 重跑 `survivor-sim` 后 `latest.json` 的 `source_hash` 与 Node `simSourceHash` 一致、`fresh=true`（`job-my1f0ch9-b240`，`content_hash` 前 12 `689aefb15ca9`、`source_hash` 前 12 `2a0fb03fd99e`、`results_hash` 前 12 `73cd74b04421`）；`examples/tower-slice` 两次 `tower-sim` 的 `source_hash` 前 12 均为 `b33b2d167008`（`job-my1f1n5e-4c5d` / `job-my1f27y7-a23e`）。单测覆盖：Runtime 下任一 `.cs` 改 1 个字节 → `fresh=false`，改回 → `true`；缺 `source_hash` → `false`。
+- 规则层代码改动（含代码型模组安装/卸载）后不重跑 sim 就会过期，必须重跑才能回到 `fresh=true`。
+
 ## fresh 与 Studio
 
-- `fresh`：`latest.json.content_hash === 当前 survivor-content.json 字节 SHA256`。内容改过但没重跑，`fresh` 为 `false`，Studio 页面会显示「已经过期」。
-- Studio `/api/state` 的 `sim` 字段：`{ summary, result, pass, fresh }`。页面机器人卡片显示 **达标 / 不达标**、三个机器人各自的胜场与死亡中位、未过门槛项，以及是否对应当前内容（不再只显示「胜利」）。
-- `lib/sim.mjs` 的纯函数 `evaluateSimVerdict(bots)`、`validateSimResult(data)`、`simIsFresh(sim, workspace)` 都有纯 Node 单测。
+- Studio `/api/state` 的 `sim` 字段：`{ summary, result, pass, fresh }`，读取 `.game-harness/sim/latest.json` 后按 `template` 分派格式与校验；文件缺失或格式不认识时 `sim=null`，页面显示「还没跑过机器人试跑」。
+- 割草页面机器人卡片显示 **达标 / 不达标**、三个机器人各自的胜场与死亡中位、未过门槛项，以及是否对应当前内容；塔防显示 `idle/normal/smart` 的胜场、平均剩血与平均秒数，以及是否对应当前内容（不再只显示「胜利」）。
+- `lib/sim.mjs` 的纯函数 `evaluateSimVerdict(bots)`、`validateSimResult(data)`、`simContentHash(workspace)`、`simSourceHash(workspace)`、`simIsFresh(sim, workspace)` 都有纯 Node 单测。

@@ -242,7 +242,7 @@ node bin/game-harness.mjs module remove survivor-kill-heal --workspace examples\
 - **界面与反馈的肉眼确认未做**：`menu-pack` 的开始/结算文案与 `hit-feedback` 的红屏闪烁 / 震屏 / 提示音只验证到“C# 编译通过 + EditMode 解析校验通过 + 构建成功”；`-gh-shot` 自动截图走固定种子脚本、只截对局中画面且偏暗（IMGUI 线性空间已知问题），没有截到开始/结算界面，也没有真人盯着看红屏/听声音。
 - **代码型模组对模板源码变化敏感**：`patch_text` 依赖精确锚点；模板升级/重构 `SurvivorRun.cs`（或任何被补丁的 `UnityProject/Assets/Game/...` 文件）后，`find` 可能不再命中 1 次，需要重新校验锚点、更新模组版本并重跑模组测试与 EditMode。`survivor-kill-heal` 当前只针对本版 `SurvivorRun.cs`（`Kills++;` 单行锚点）验证过。
 - **代码型模组只验证了 `survivor-kill-heal`**：`write_file` 只做了纯 Node 单测（成功、目标已存在失败、路径/扩展名校验、卸载删文件），没有做一个真实带 `write_file` 的示例模组走 Unity 全流水线；`patch_text` 的真实 Unity 全流水线只覆盖了 survivor 底板；`tower` 底板只做了拒装与不写游戏文件单测，没有 tower 的代码型示例。
-- **`sim` 的 `fresh` 只看内容哈希**：代码型模组改的是 `.cs` 而不是 `survivor-content.json`，所以安装/卸载代码型模组后 `content_hash` 不变，`latest.json` 的 `fresh` 仍为 true；本次只能靠 `results_hash` 变化判断补丁生效。是否要把规则层源码哈希也纳入 sim 的 `fresh` 判断留待老板决定。
+- **规则层源码哈希已纳入 `sim` 的 `fresh`：已决定并实现（第 10 轮 0.1）**。割草 `latest.json`（schema 2）与塔防 `latest.json`（schema 1）现在都写 `source_hash`（`UnityProject/Assets/Game/Runtime/` 下所有 `.cs` 的排序哈希，算法见 `docs/sim.md`）；`simIsFresh(sim, workspace)` 要求 `content_hash` 与 `source_hash` 都匹配当前工作区才为真。代码型模组改的是 `.cs` 而不是 `survivor-content.json`，所以安装/卸载后不重跑 sim 就会 `fresh=false`，重跑后才回到 `true`；旧版缺 `source_hash` 的 `latest.json` 仍可读但 `fresh` 必为假。第 10 轮已在 `examples/survivor-slice` 重跑 `survivor-sim` 验证（`job-my1f0ch9-b240`，`source_hash` 前 12 `2a0fb03fd99e`，与 Node `simSourceHash` 一致，`fresh=true`）。
 - **代码型模组与 `rule` 类关系**：`kind: "rule"` 仍只有契约字段、没有通用脚本/沙箱执行通道；本轮只交付 `kind: "code"` 的声明式文件效果（`write_file` / `patch_text`）。
 - **模组市场、跨底板代码型模组、第三方模组签名/来源校验**：没做。
 - **`assets`（模组自带素材文件）**：契约允许目录里放，但内置模组没有用到资源复制/卸载逻辑，相关代码未写未验。

@@ -1,8 +1,9 @@
 {
   "schema": 2,
-  "created_at": "2026-12-24T04:20:19Z",
+  "created_at": "2026-12-24T10:24:57Z",
   "content_id": "survivor-default",
   "content_hash": "689aefb15ca92c76a00ebf5854c3015e428fadf155160d81684dfb886be745cb",
+  "source_hash": "2a0fb03fd99e4e5f5cf6b12e2a3b3498034e88f33a45e7df085509a9053ad866",
   "duration_seconds": 300,
   "dt": 0.016667,
   "seeds": [
@@ -131,5 +132,5 @@
     "failed_rules": []
   },
   "results_hash": "73cd74b04421815017204ef3bd3b311f01692f496645aed2548ef06b8dc8e801",
-  "job_id": "job-my11zgk2-1701"
+  "job_id": "job-my1f0ch9-b240"
 }

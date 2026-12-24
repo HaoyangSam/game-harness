@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "next_seq": 2,
+  "next_seq": 9,
   "snapshots": [
     {
       "seq": 1,
@@ -12,7 +12,97 @@
       "path": ".game-harness/snapshots/0001",
       "file_count": 80,
       "bytes": 584676
+    },
+    {
+      "seq": 2,
+      "created_at": "2026-12-24T10:32:44.979Z",
+      "reason": "改前：tune_wave",
+      "summary": "改塔防波次前自动存的",
+      "parent": 1,
+      "digest": "a43eee504177ffcdcf3718db94948de4c11483bf4134f1783e068332eedac5ac",
+      "path": ".game-harness/snapshots/0002",
+      "file_count": 84,
+      "bytes": 38846669
+    },
+    {
+      "seq": 3,
+      "created_at": "2026-12-24T10:32:54.633Z",
+      "reason": "restore:before:2",
+      "summary": "回退到第 2 版之前自动保存的备份",
+      "parent": 2,
+      "digest": "181d4ef940ba661ee4f6fb9f4bc9da95cbd0251efcd3ec30c16b819e583b8b9e",
+      "path": ".game-harness/snapshots/0003",
+      "file_count": 84,
+      "bytes": 38847820
+    },
+    {
+      "seq": 4,
+      "created_at": "2026-12-24T10:34:31.450Z",
+      "reason": "version:2",
+      "summary": "第 2 版：第 5 波石巨人少一只",
+      "parent": 3,
+      "digest": "af1183af49623fb860c6047a2862137605e14298840c71afab037c4bfa45ad4f",
+      "path": ".game-harness/snapshots/0004",
+      "file_count": 84,
+      "bytes": 38848055
+    },
+    {
+      "seq": 5,
+      "created_at": "2026-12-24T10:36:14.969Z",
+      "reason": "改前：add_tower",
+      "summary": "加新塔前自动存的",
+      "parent": 4,
+      "digest": "cce02fc7f4e88e929024cbac1994582cb058ab468119b54bb32f57681531250a",
+      "path": ".game-harness/snapshots/0005",
+      "file_count": 84,
+      "bytes": 38848530
+    },
+    {
+      "seq": 6,
+      "created_at": "2026-12-24T10:36:27.209Z",
+      "reason": "restore:before:5",
+      "summary": "回退到第 5 版之前自动保存的备份",
+      "parent": 5,
+      "digest": "bfbb1f22e0342220a0feba163ad2491d9a6a77d81b24866d69cec4ec51fbbd30",
+      "path": ".game-harness/snapshots/0006",
+      "file_count": 84,
+      "bytes": 38849895
+    },
+    {
+      "seq": 7,
+      "created_at": "2026-12-24T10:36:44.858Z",
+      "reason": "改前：add_tower",
+      "summary": "加新塔前自动存的",
+      "parent": 6,
+      "digest": "9573f7807b83042acf8e5cec6266931f839ebb9cb652d6dde13da175fb8e0012",
+      "path": ".game-harness/snapshots/0007",
+      "file_count": 84,
+      "bytes": 38848602
+    },
+    {
+      "seq": 8,
+      "created_at": "2026-12-24T10:37:37.325Z",
+      "reason": "version:3",
+      "summary": "第 3 版：加了激光塔",
+      "parent": 7,
+      "digest": "a70fa81201b72119eb7e43bea54b9e2d5e7ef6302269bbece17ba1da3be872d7",
+      "path": ".game-harness/snapshots/0008",
+      "file_count": 84,
+      "bytes": 38849967
     }
   ],
-  "restores": []
+  "restores": [
+    {
+      "seq": 2,
+      "at": "2026-12-24T10:32:55.009Z",
+      "at_ms": 1798108375009,
+      "before_seq": 3
+    },
+    {
+      "seq": 5,
+      "at": "2026-12-24T10:36:28.242Z",
+      "at_ms": 1798108588242,
+      "before_seq": 6
+    }
+  ]
 }

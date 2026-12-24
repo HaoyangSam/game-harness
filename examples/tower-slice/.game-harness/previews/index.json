@@ -1,20 +1,32 @@
 [
   {
     "file": "docs/screenshots/tower-title.png",
-    "version_seq": 1,
+    "version_seq": 2,
     "snapshot_seq": 1,
     "created_at": "2026-12-24T04:09:43.811Z"
   },
   {
     "file": "docs/screenshots/tower-battle.png",
-    "version_seq": 1,
+    "version_seq": 2,
     "snapshot_seq": 1,
     "created_at": "2026-12-24T04:09:43.814Z"
   },
   {
     "file": "docs/screenshots/tower-build.png",
-    "version_seq": 1,
+    "version_seq": 2,
     "snapshot_seq": 1,
     "created_at": "2026-12-24T04:09:43.818Z"
+  },
+  {
+    "file": ".game-harness/previews/tower-tune-wave5-2026-12-24T10-34-16-655Z.png",
+    "version_seq": 2,
+    "snapshot_seq": 4,
+    "created_at": "2026-12-24T10:34:16.655Z"
+  },
+  {
+    "file": ".game-harness/previews/tower-add_tower-2026-12-24T10-37-08-599Z.png",
+    "version_seq": 3,
+    "snapshot_seq": 7,
+    "created_at": "2026-12-24T10:37:13.639Z"
   }
 ]

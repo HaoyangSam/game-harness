@@ -39,6 +39,7 @@
 - **执行细节**（`lib/round-run.mjs`）：
   - 每次生成 `.game-harness/studio/rounds/<id>/prompt.md` 与 `run.log`；`<id>` 形如 `round-YYYYMMDDhhmmss-xxxx`。`prompt.md` 写工作区绝对路径，并固定写明「只允许修改本工作区内的文件；禁止修改工作区之外的任何文件（包括 Game Harness 工具仓库的 docs、lib、templates 等）。」，要求先执行 `node bin/game-harness.mjs round brief --workspace <ws>`（有 MCP 时优先 MCP 工具 `game_round_brief`），按 brief 改一轮（优先 intent/module，也允许直接改文件），改了内容要重跑机器人 sim 让 `fresh=true`，禁止改验收门槛或改测试断言，收尾必须 `version add` 并把处理过的 inbox 标 `round done`（不删原始记录），最后用一句话总结并注明调用的工具。
   - prompt 走 **stdin** 传入（避免命令行引号问题）；子进程 `cwd=工作区`，环境带 `GAME_HARNESS_WORKSPACE=<工作区>`；stdout/stderr 分别加 `[stdout]` / `[stderr]` 前缀流式写 `run.log`。
+  - **按底板分支（`buildRoundPrompt`，第 10 轮）**：割草幸存者文案保持原样；塔防分支首部写死「底板：塔防切片（tower）」，优先入口列出 MCP 工具 `game_add_tower` / `game_tune_wave`（塔防）与 CLI `node <repoBin> intent add_tower --json '<参数JSON>' --workspace "<ws>"`（`tune_wave` 同理，`<repoBin>` 是仓库 `bin/game-harness.mjs` 绝对路径），并要求改了 `tower-content.json` 必须重跑 `game_tower_sim` / `tower-sim` 让 sim 重新对应当前内容（`fresh=true`）；禁止改验收门槛（idle 必须 0 胜、smart 胜率 ≥0.8、normal 胜率 < smart 胜率）、禁止改测试断言或绕过检查，保留 `version_add`、`inbox_done` 与「只允许修改本工作区内文件」原句。塔防 prompt 不出现 `game_add_enemy` / `game_add_upgrade` / `game_survivor_sim` / `survivor-content.json`。
   - 超时默认 `900000` ms（15 分钟），`studio --timeout-ms <毫秒>` 可在启动时调整；超时会终止整个进程树（Windows 用 `taskkill /pid <pid> /T /F`），日志写 `timed_out: true`。
   - 结束时必须检查两件事：版本号是否 `beforeSeq + 1`、未处理收件箱是否清零；返回 `last = { ok, ok_steps, missing_steps, finished_at, log_path, prompt_path, id, started_ms, elapsed_ms, exit_code, timed_out }`，落盘 `.game-harness/studio/rounds/last.json`。只改了一半时 `missing_steps` 非空、`ok:false`，`error` 固定为人话「这一轮 AI 没改完，可能是没做完或中途出错了。」，不假装成功。
 - **HTTP API**：
@@ -53,7 +54,7 @@
 | --- | --- | --- |
 | 0 | 刚起步 | 未满足下一阶段 |
 | 1 | 能玩了 | 有最近一次正式运行记录 `passed`（编译/测试/构建预设中最新一条），且存在 `GameHarness.exe`；同时 `unity_editmode_tests`/`unity_playmode_tests` 有 `passed` 且 `tests.total > 0 && failed === 0 && passed === total > 0`，`unity_build_windows` 有 `passed`，且这些记录的时间都晚于最近一次回退 |
-| 2 | 有内容了 | 在阶段 1 基础上：内容数量 ≥ **30**（武器+敌人+波次+升级总数），或启用模组 ≥ 1，或 G4 已通过 |
+| 2 | 有内容了 | 在阶段 1 基础上：内容数量 ≥ **30**（武器+敌人+波次+升级总数），或启用模组 ≥ 1，或 G4 已通过；**塔防底板**改为：当前 `tower-content.json` 的 SHA256 ≠ 模板默认文件，或启用模组 ≥ 1，或 G4 已通过 |
 | 3 | 好玩了 | 在阶段 2 基础上：当前版本 `seq` 且 `fun ≥ 3` 的试玩 ≥ **3** 条，或 G3 已通过 |
 | 4 | 可以分享了 | G5 已通过 |
 
@@ -109,7 +110,9 @@ G2/G3 等快照不能顶替真实达标（例如没有编译/测试/打包记录
 - **已确认**：只看正式预设 `unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows` 的记录（编辑器桥的临时动作不算），按时间取最新；测试要求 `total > 0 / failed = 0 / passed = total`，四项都要求晚于最近一次回退。最新一次失败/超时才显示「出错」卡片（自动重新打包失败用专门文案）。
 - **截图**：见上「截图归属」。
 - **回到上一版**：见上「回退后过期」。
-- **机器人试跑**：读 `.game-harness/sim/latest.json`（schema 2）用 `formatSimResult` 生成摘要，并给出 `pass`（`verdict.pass`）与 `fresh`（`content_hash` 是否等于当前 `survivor-content.json` 字节 SHA256）；文件缺失或格式不认识时 `sim=null`，页面显示「还没跑过机器人试跑」。
+- **机器人试跑**：读 `.game-harness/sim/latest.json`，`readSimResult` / `formatSimResult` 按 `template` 分派（割草 schema 2 / 塔防 schema 1），并给出 `pass`（`verdict.pass`）与 `fresh`（`content_hash` 与当前内容文件一致 **且** `source_hash` 与当前规则层源码哈希一致）；文件缺失或格式不认识时 `sim=null`，页面显示「还没跑过机器人试跑」。
+  - 页面 `renderBot` 不再写死 bot 名单，遍历 `Object.keys(result.bots)`；有 `death_second_median` 的割草 bot 显示「胜 x/y · 中位 z 秒」，塔防 bot 显示「胜 x/y（p%）· 平均剩血 h」。
+  - fresh 行：割草「对应当前内容 · 10 个种子 × 300 秒」，塔防「对应当前内容 · 10 个种子 × 最长 300 秒」；过期文案「这份结果是在旧内容上跑的，已经过期。」保持不变，`formatSimResult` / `formatTowerSimResult` 的过期文案统一为「已过期（内容或代码改过了，需要重跑）」。
 - **收件箱与 AI 指令**：`inbox_count` 只算未标 done 的条目；`ai_instruction` 是含工作区绝对路径与「按 round brief 改一轮」的固定指令；AI 收尾用 `game_inbox_done` 或 `round done <id>` 追加 done 标记（不删原记录），刷新页面后 `inbox_count` 归零并显示新版本。
 - **导出**：`export.ready` 看当前有没有 `Builds/Windows/GameHarness.exe`；`export.last` 读 `.game-harness/studio/export.json`（文件不存在时为 `null`）。
 - **AI 回合**：`round` 由 `createRoundManager` 维护，字段与检查规则见上节；`GET /api/state` 每次实时计算 `running` 与 `elapsed_ms`，`last` 持久化在 `rounds/last.json`。真实 Claude 回合的 `run.log` 由 stdout/stderr 加在 `prompt.md` 之后，可直接排查 AI 到底做了什么。
@@ -128,6 +131,9 @@ v5 真实浏览器 + 真实 Claude Code 闭环（完整记录与截图见 `docs/
 - Claude 通过 MCP 工具改内容（史莱姆跑速 1.8→1.6、撞击伤害 6→5）、重跑 sim（`job-my109aoz-6f46`，达标 fresh，与 `job-my0zqijc-875a` 同 `results_hash 73cd74b04421…`）、EditMode 14/14（`job-my0zq9c0-df0a`）、Windows 打包（`job-my0zqpw6-33cb`）、`game_version_add` 与 `game_inbox_done`。
 - 页面刷新后显示第 4 版、上一轮改好了、机器人达标、没有未处理的话；点「▶ 试玩」启动真窗口玩到 HUD 00:52，关窗后在弹窗提交 4 问（4 分，比上次 +1）；点「发给朋友」导出 `exports/割草幸存者·第一切片-第4版.zip`（38,010,385 字节、171 个文件），点「打开文件夹」在资源管理器看到 exports 目录。解压第 4 版 zip 跑 `-gh-smoke` 退出 0。
 - `/api/state` 复核：`version.seq:4`、`inbox_count:0`、`sim.pass:true`、`sim.fresh:true`、`shots.from_index:true`、`round.available:true`、`round.running:false`、`round.last.ok:true`、`export.last.relative:exports/割草幸存者·第一切片-第4版.zip`。
+
+- 塔防真 AI 回合实测（2026-12-24，`examples/tower-slice`，详细证据见 `docs/tower.md`）：`studio --workspace examples\tower-slice --no-open --port 54231`，收件箱 `ib-1`「第 5 波太难了，石巨人太多，改少一点」→ `POST /api/round/run` 回合 `round-20261224103234-a981`，124,297 ms 后 `round.last.ok=true`、exit 0，版本 1 → 2「第 2 版：第 5 波石巨人少一只」、inbox 0、`sim.pass=true`、`sim.fresh=true`、`shots.latest` 非空；`prompt.md` 含塔防动词与 `game_tower_sim`，不含四个割草专属禁词；过程含一次 `game_tune_wave` 触发旧 `TowerContentTests` 格式误报自动回滚，已记录并随后修复夹具。
+- 塔防 `/api/state` 复核（手动 `add_tower` + 第 3 版后）：`version.seq=3`、`sim.fresh=true`、`sim.pass=true`、`shots.latest` 非空、`inbox_count=0`、`stage.label="有内容了"`（index 2，塔防内容哈希与模板默认不同）。
 
 v4 端到端实测（沿用 `docs/e2e-run.md` 的逐条记录）：
 
@@ -170,6 +176,7 @@ npm test        # 以实际输出为准（含 v5 假 CLI 单测：成功一轮 /
 - `studio: three good playtests for current version reach stage 3; stale version playtests do not count`
 - `previews: index binds latest to current version and previous to the version before, regardless of file mtime`
 - `previews: successful intent and module screenshots are recorded in previews/index.json with version/snapshot ownership`
+- `studio: tower + round brief`（既有）与第 10 轮新增 `tower-sim` / 塔防意图动词 / 塔防 `buildRoundPrompt` 单测覆盖塔防状态与页面文案；全量结果以实际 `npm test` 输出为准。
 - 旧测试 `studio: restore API puts every file back to the snapshot state` 按新规则更新期望：不再要求 `restore` 指向随便第二份快照，改为断言回退记录、`last_restore_at`、`restore=null` 与陈旧状态。
 
 ### 改了哪条旧测试及原因
