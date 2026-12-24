@@ -17,7 +17,7 @@
 | # | 链路环节 | 状态 | 关键证据 |
 | --- | --- | --- | --- |
 | 1 | 干净 Windows 双击启动器，无 Node/Unity 时引导安装 | 未做 | 本机无干净 Windows 环境；`Test-Path C:\Windows\System32\WindowsSandbox.exe` 为 `False`，`Get-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM` 报「请求的操作需要提升」；`docs/launcher.md` 只有 mock 单测与 `--simulate-no-node` 演练 |
-| 2 | 现有 Windows 运行 `GameHarnessLauncher.cmd` 走完向导并自动拉起 Studio | 已实测通过 | `docs/e2e-launcher-wizard.log`：Node v22.23.2、Unity 6000.7.1f1、写入并备份 Claude Code MCP 配置、选现有 `survivor-slice`、`[6/6] studio 已启动：http://127.0.0.1:52558/` |
+| 2 | 现有 Windows 运行 `GameHarnessLauncher.cmd` 走完向导并自动拉起 Studio | 已实测通过 | 自动参数向导：`docs/e2e-launcher-wizard.log`（Node v22.23.2、Unity 6000.7.1f1、Claude Code MCP 配置备份、studio `52558`）；**交互式逐题手输通过 stdin 走通（未用鼠标双击）**：`docs/e2e-launcher-interactive.log`（临时 HOME + 临时工作区，不带 `--yes`，依次 stdin 回车/输入 `1`/工作区路径，走完 6 步并启动 studio `http://127.0.0.1:53926/`） |
 | 3 | 启动 Studio 并读取初始 `/api/state` | 已实测通过 | pid 9184 监听 `127.0.0.1:52558`；初始第 3 版、`inbox_count:0`、`sim.pass:true`、`sim.fresh:true`、`shots.from_index:true`；截图 `01-studio-home.png` |
 | 4 | 页面输入框/快捷词点提交（真实浏览器点击与指令框视觉） | 已实测通过 | 真实浏览器输入一句话并点「说给 AI 听」；截图 `02-studio-typed.png`、`03-studio-instruction-copied.png` |
 | 5 | 提交「说一句话」写入 inbox，返回未处理数 + 可粘贴指令 | 已实测通过 | `inbox.jsonl` 追加 `ib-2`；页面未处理 1 条、指令框含工作区绝对路径与「按 round brief 改一轮」；点「复制指令」toast「已复制，去粘贴给 AI 吧」 |
@@ -67,6 +67,7 @@ Start-Process cmd.exe -ArgumentList '/c','launcher\GameHarnessLauncher.cmd --wor
 ```
 
 - 说明：`--yes --no-open` 用于免逐题输入并抑制浏览器自动打开；向导确实走完 6 步并拉起 Studio。日志末尾「启动器出错了」是之后为换最新 v5 代码手动终止该 Studio 子进程时 cmd 包装器打印的退出提示，不是向导步骤失败。
+- **交互式逐题手输（未用鼠标双击，通过 stdin 逐题回车/输入）**：用临时 HOME `%TEMP%\gh-launcher-interactive-home-20261224-125717` 与临时工作区 `%TEMP%\gh-launcher-interactive-ws-20261224-125717`，运行 `launcher\GameHarnessLauncher.cmd --home <临时HOME> --no-open`（不带 `--yes`）；stdin 依次：许可提示回车、底板序号 `1`、工作区路径；输出存档 `docs/e2e-launcher-interactive.log`，走完 6 步：`[5/6] ✓ 建好了：我的割草幸存者（底板 survivor）→ ...`、`[6/6] studio 已启动：http://127.0.0.1:53926/`。没有必须 TTY 的步骤，全部可由管道 stdin 驱动。
 - 启动器写入的 `~/.claude.json` 中 `mcpServers.game-harness` 为 `node C:\Users\admin\Documents\game-harness\bin\game-harness.mjs mcp --workspace ...\examples\survivor-slice`。随后用最新代码重启 Studio（pid 9184，端口 52558），`/api/state` 初始为第 3 版、`inbox_count:0`、`sim.pass:true`、`sim.fresh:true`、`shots.from_index:true`。
 
 ### 2. 真实浏览器输入、指令复制与 v5 按钮（原总览 #4–#5、#21）

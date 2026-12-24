@@ -6766,6 +6766,36 @@ test('previews: index binds latest to current version and previous to the versio
   assert.equal(fb.previous.rel, '.game-harness/previews/a.png')
 })
 
+test('previews: version add rebinds previous-version screenshots taken after previous version; studio shot confidence matches latest', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  await addVersion(ws, { title: '第一版', summary: ['一'] })
+  await addVersion(ws, { title: '第二版', summary: ['二'] })
+  await addVersion(ws, { title: '第三版', summary: ['三'] })
+  const v3 = latestVersion(ws)
+  writePreviewPng(ws, '.game-harness/previews/v3-new.png', Date.now() + 1000)
+  recordPreview(ws, { file: '.game-harness/previews/v3-new.png', version_seq: 3, snapshot_seq: v3.snapshot_id, created_at: new Date(Date.parse(v3.created_at) + 5000).toISOString() })
+  writePreviewPng(ws, '.game-harness/previews/v3-old.png', Date.now() + 1000)
+  recordPreview(ws, { file: '.game-harness/previews/v3-old.png', version_seq: 3, snapshot_seq: 1, created_at: new Date(Date.parse(v3.created_at) - 5000).toISOString() })
+
+  await addVersion(ws, { title: '第四版', summary: ['四'] })
+  const idx = readPreviewIndex(ws)
+  assert.equal(idx.find(item => item.file.endsWith('v3-new.png')).version_seq, 4, '上一版期间拍的截图改绑到新版本')
+  assert.equal(idx.find(item => item.file.endsWith('v3-old.png')).version_seq, 3, '上一版之前拍的截图不改绑')
+  const pick = selectStudioShots(ws, 4)
+  assert.ok(pick.latest && pick.latest.rel.endsWith('v3-new.png'), '新版本 latest 非 null')
+  let state = buildStudioState(ws, null)
+  assert.ok(state.shots.latest, '画面区有图')
+  assert.equal(state.confidence.find(item => item.key === 'shot').ok, true, '截图已看 ✓')
+
+  const bare = tempDir()
+  initDemo(bare)
+  await addVersion(bare, { title: '第一版', summary: ['一'] })
+  state = buildStudioState(bare, null)
+  assert.equal(state.shots.latest, null)
+  assert.equal(state.confidence.find(item => item.key === 'shot').ok, false, '无绑定截图时截图已看 ✗')
+})
+
 test('previews: successful intent and module screenshots are recorded in previews/index.json with version/snapshot ownership', async () => {
   const { ws } = makeSurvivorWorkspace()
   const shots = []
@@ -7299,6 +7329,7 @@ test('v5: round run success — prompt.md, stdin, run.log, version +1, inbox cle
     assert.match(prompt, /禁止修改验收门槛/)
     assert.match(prompt, /intent/)
     assert.match(prompt, /module/)
+    assert.ok(prompt.includes('只允许修改本工作区内的文件；禁止修改工作区之外的任何文件（包括 Game Harness 工具仓库的 docs、lib、templates 等）。'))
 
     state = await waitUntil(async () => {
       const st = (await fetchJson(studio.url + 'api/state')).data
