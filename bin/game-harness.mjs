@@ -15,6 +15,8 @@ import { runIntent, listIntentVerbsText, INTENT_VERB_NAMES } from '../lib/intent
 import { formatSurvivorKnobs } from '../lib/survivor-content.mjs'
 import { runModule } from '../lib/modules.mjs'
 import { runSimulation } from '../lib/sim.mjs'
+import { buildRoundBrief, formatRoundBrief } from '../lib/round.mjs'
+import { markInboxDone } from '../lib/inbox.mjs'
 import { readProject } from '../lib/harness.mjs'
 import { buildPresetCommand } from '../lib/engines.mjs'
 import { startJob, waitForJob } from '../lib/jobs.mjs'
@@ -100,7 +102,9 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness intent list                                 列出意图动词（改一波怪 / 加新敌人 / 加新升级）
   game-harness intent <tune_wave|add_enemy|add_upgrade> --json '<参数JSON>' [--no-unity] [--no-shot]  改割草幸存者内容：自动快照→校验→测试→打包→截图，失败自动回滚
   game-harness knobs [--json]                              打印割草幸存者「人话旋钮表」（中文名→数据字段→范围→默认值）
-  game-harness survivor-sim [--workspace <dir>] [--timeout-ms <毫秒>]  让机器人不打开窗口跑完一局割草幸存者，看能不能打完
+  game-harness round brief [--json] [--workspace <dir>]    读这一轮开工输入包（未处理 inbox/版本摘要/最新试玩四问/机器人试跑/过期状态）
+  game-harness round done <id...> [--workspace <dir>]      把已处理 inbox 条目标为 done（只追加标记，不删原始记录）
+  game-harness survivor-sim [--workspace <dir>] [--timeout-ms <毫秒>]  3 个机器人 × 10 个种子 × 300 秒试跑割草幸存者并判门槛（达标退出 0，不达标退出 1）
   game-harness module list [--json]                        列出可用模组（底板 = 游戏版本，模组 = 可装卸的玩法/外观扩展）
   game-harness module info <id> [--json]                   看一个模组的说明、可调参数与是否已装
   game-harness module add <id> [--json '<参数JSON>'] [--no-unity] [--no-shot]  装模组：备份存档→检查→装进游戏→模组自带检查→全套检查和打包→写版本摘要，失败自动存档回滚
@@ -483,11 +487,29 @@ export async function runCli(argv = process.argv.slice(2)) {
       console.log(formatSurvivorKnobs({ json: flags.json === true }))
       return
     }
+    if (command === 'round') {
+      const action = positionals[1]
+      if (action === 'brief') {
+        const brief = buildRoundBrief(workspace)
+        console.log(flags.json === true ? JSON.stringify(brief, null, 2) : formatRoundBrief(brief))
+        return
+      }
+      if (action === 'done') {
+        const ids = positionals.slice(2)
+        if (!ids.length) throw Object.assign(new Error('用法：game-harness round done <id...> [--workspace <dir>]（例如 round done ib-1）'), { code: 'INVALID_INPUT' })
+        const result = markInboxDone(workspace, ids)
+        const marked = result.marked.length ? result.marked.join(', ') : '无新标记'
+        const already = result.already_done.length ? `（之前已标过：${result.already_done.join(', ')}）` : ''
+        console.log(`已标为 done：${marked}${already} · 还剩 ${result.pending_count} 条未处理；原始记录没有删除。`)
+        return
+      }
+      throw Object.assign(new Error('用法：game-harness round brief [--json] | round done <id...> [--workspace <dir>]'), { code: 'INVALID_INPUT' })
+    }
     if (command === 'survivor-sim') {
       const timeoutMs = typeof flags['timeout-ms'] === 'string' ? Number(flags['timeout-ms']) : undefined
       const result = await runSimulation(workspace, { timeout_ms: timeoutMs })
       console.log(result.text)
-      if (!result.ok) process.exitCode = 1
+      if (!result.ok || result.pass === false) process.exitCode = 1
       return
     }
     if (command === 'jobs') {

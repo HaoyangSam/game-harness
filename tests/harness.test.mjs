@@ -40,7 +40,10 @@ import { createSnapshot, listSnapshots, restoreSnapshot, latestSnapshot, hashTre
 import { recordPlaytest, readPlaytests, addVersion, listVersions, diffVersions, latestVersion } from '../lib/playtests.mjs'
 import { startStudio, computeStage, computeRestoreTarget, buildStudioState, serviceRebuild, selectStudioShots } from '../lib/studio.mjs'
 import { readPreviewIndex, recordPreview } from '../lib/previews.mjs'
-import { readSimResult, formatSimResult, runSimulation } from '../lib/sim.mjs'
+import { readSimResult, formatSimResult, runSimulation, evaluateSimVerdict, validateSimResult, simContentHash, simIsFresh } from '../lib/sim.mjs'
+import { listInbox, listPendingInbox, appendInboxEntry, markInboxDone } from '../lib/inbox.mjs'
+import { buildRoundBrief, formatRoundBrief } from '../lib/round.mjs'
+import { buildZip, crc32, safeGameName } from '../lib/export.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
 import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherState, REPO_ROOT, bootstrapNode, nodeBootstrapPlan } from '../launcher/launcher-core.mjs'
 import { validateSurvivorContent, parseSurvivorContent, validateSurvivorContentFile, stringifySurvivorContent, formatSurvivorContentValidation, formatSurvivorKnobs, SURVIVOR_KNOBS, SURVIVOR_UPGRADE_KINDS } from '../lib/survivor-content.mjs'
@@ -3773,7 +3776,6 @@ test('template bridges, build scripts, content runtime and package version stay 
     ['templates/survivor-slice/Assets/Game/Presentation/SurvivorBootstrap.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Presentation/SurvivorBootstrap.cs'],
     ['templates/survivor-slice/Assets/Game/Runtime/SurvivorRun.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Runtime/SurvivorRun.cs'],
     ['templates/survivor-slice/Assets/Game/Runtime/SurvivorContent.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Runtime/SurvivorContent.cs'],
-    ['templates/survivor-slice/Assets/Game/Resources/survivor-content.json', 'examples/survivor-slice/UnityProject/Assets/Game/Resources/survivor-content.json'],
     ['templates/survivor-slice/Assets/Game/Tests/EditMode/SurvivorRunTests.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Tests/EditMode/SurvivorRunTests.cs'],
     ['templates/survivor-slice/Assets/Game/Tests/EditMode/SurvivorContentTests.cs', 'examples/survivor-slice/UnityProject/Assets/Game/Tests/EditMode/SurvivorContentTests.cs'],
     ['templates/rollball-3d/Assets/RollBall/Tests/PlayMode/RollBall.Tests.PlayMode.asmdef', 'examples/probes/playmode-tests/UnityProject/Assets/RollBall/Tests/PlayMode/RollBall.Tests.PlayMode.asmdef'],
@@ -5780,15 +5782,19 @@ test('intent verbs: tune_wave handles wave selection, adjustments and rejects am
   const apply = (args) => { const data = clone(); const res = INTENT_VERBS.tune_wave.apply(data, args); assert.equal(validateSurvivorContent(data).valid, true, JSON.stringify(validateSurvivorContent(data).errors)); return { data, res } }
 
   // 正例：enemy + at_second 选第 3 波（60–180 秒是史莱姆），count / hp_scale / speed 一起改
+  const wave3Before = base.waves[2]
+  const wave1Before = base.waves[0]
+  const slimeBefore = base.enemies.find(item => item.id === 'slime')
+  const esc = (v) => String(v).replace(/\./g, '\\.')
   let out = apply({ enemy: 'slime', at_second: 70, count: 2, hp_scale: 1.5, speed: 2.0 })
   assert.equal(out.data.waves[2].count, 2)
   assert.equal(out.data.waves[2].hpScale, 1.5)
-  assert.equal(out.data.waves[0].count, 1, '只改选中的那一波')
+  assert.equal(out.data.waves[0].count, wave1Before.count, '只改选中的那一波')
   assert.equal(out.data.enemies[0].speed, 2)
   assert.match(out.res.changes[0], /史莱姆·第 3 波（60–180 秒）/)
-  assert.match(out.res.changes[0], /每批数量 1 → 2/)
-  assert.match(out.res.changes[0], /血量倍率 1\.15 → 1\.5/)
-  assert.match(out.res.changes[0], /史莱姆跑速 1\.7 → 2/)
+  assert.match(out.res.changes[0], new RegExp('每批数量 ' + esc(wave3Before.count) + ' → 2'))
+  assert.match(out.res.changes[0], new RegExp('血量倍率 ' + esc(wave3Before.hpScale) + ' → 1\\.5'))
+  assert.match(out.res.changes[0], new RegExp('史莱姆跑速 ' + esc(slimeBefore.speed) + ' → 2'))
 
   // 正例：中文名 + at_second=10 选第 1 波；wave_index 直接指定第 2 波（蝙蝠）
   out = apply({ enemy: '史莱姆', at_second: 10, count: 3 })
@@ -6793,48 +6799,186 @@ test('previews: successful intent and module screenshots are recorded in preview
   assert.equal(typeof hit.snapshot_seq, 'number')
 })
 
-// ===== 第 8 步：B 无头机器人全流程模拟 =====
+// ===== 第 8 步：B 无头机器人矩阵模拟（schema 2）=====
 
-test('sim: latest.json reader/formatter, template assets and headless runner contract', async () => {
-  const sample = {
-    schema: 1, seed: 20261224, dt: 0.016667, content_id: 'survivor-slice', duration_seconds: 300,
-    time_seconds: 300, victory: true, defeat: false, timed_out: false, hp: 200, max_hp: 200,
-    kills: 536, level: 23, spawned: 543, damage_taken: 0, ticks: 18002,
-    weapons: ['bolt', 'lance'], upgrades: ['rapid', 'sharp'],
+function schema2Sim(overrides = {}) {
+  const bots = overrides.bots || {
+    idle: { runs: 10, wins: 0, win_rate: 0, death_second_median: 48.2, death_second_min: 13.4, death_second_max: 142.2 },
+    normal: { runs: 10, wins: 5, win_rate: 0.5, death_second_median: 180, death_second_min: 50, death_second_max: 300 },
+    skilled: { runs: 10, wins: 8, win_rate: 0.8, death_second_median: 300, death_second_min: 180, death_second_max: 300 },
   }
-  const ws = tempDir()
-  initDemo(ws)
-  assert.equal(readSimResult(ws), null)
-  const file = path.join(ws, '.game-harness', 'sim', 'latest.json')
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, JSON.stringify(sample))
-  const got = readSimResult(ws)
-  assert.equal(got.kills, 536)
-  const text = formatSimResult(got, ws)
-  assert.match(text, /机器人试跑：胜利/)
-  assert.match(text, /击杀 536 · 等级 23 · 血量 200\/200/)
-  assert.match(text, /随机种子 20261224/)
-  assert.match(text, /weapons|武器 2 把/)
-  fs.writeFileSync(file, '{bad')
-  assert.throws(() => readSimResult(ws), err => err.code === 'SIM_RESULT_CORRUPT')
-  fs.writeFileSync(file, JSON.stringify({ schema: 99 }))
-  assert.throws(() => readSimResult(ws), err => err.code === 'SIM_RESULT_INVALID')
-  fs.rmSync(file)
+  const verdict = overrides.verdict || evaluateSimVerdict(bots)
+  return {
+    schema: 2,
+    created_at: '2026-12-24T02:00:00Z',
+    content_id: 'survivor-default',
+    content_hash: overrides.content_hash || 'a'.repeat(64),
+    duration_seconds: 300,
+    dt: 0.016667,
+    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    bots,
+    wave_survival: [
+      { index: 1, start_second: 0, end_second: 60, enemy_id: 'slime', idle: 0.5, normal: 0.9, skilled: 1 },
+      { index: 2, start_second: 45, end_second: 130, enemy_id: 'bat', idle: 0, normal: 0.7, skilled: 0.9 },
+    ],
+    verdict,
+    results_hash: overrides.results_hash || 'b'.repeat(64),
+  }
+}
 
+function parseZipEntries(buffer) {
+  let eocd = -1
+  for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i--) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) { eocd = i; break }
+  }
+  assert.ok(eocd >= 0, 'zip 里应有 EOCD')
+  const count = buffer.readUInt16LE(eocd + 10)
+  const cdOffset = buffer.readUInt32LE(eocd + 16)
+  const entries = new Map()
+  let cursor = cdOffset
+  for (let i = 0; i < count; i++) {
+    assert.equal(buffer.readUInt32LE(cursor), 0x02014b50)
+    const flags = buffer.readUInt16LE(cursor + 8)
+    const method = buffer.readUInt16LE(cursor + 10)
+    const crc = buffer.readUInt32LE(cursor + 16)
+    const compSize = buffer.readUInt32LE(cursor + 20)
+    const size = buffer.readUInt32LE(cursor + 24)
+    const nameLen = buffer.readUInt16LE(cursor + 28)
+    const extraLen = buffer.readUInt16LE(cursor + 30)
+    const commentLen = buffer.readUInt16LE(cursor + 32)
+    const localOffset = buffer.readUInt32LE(cursor + 42)
+    const name = buffer.subarray(cursor + 46, cursor + 46 + nameLen).toString('utf8')
+    assert.equal(buffer.readUInt32LE(localOffset), 0x04034b50)
+    const localNameLen = buffer.readUInt16LE(localOffset + 26)
+    const localExtraLen = buffer.readUInt16LE(localOffset + 28)
+    const start = localOffset + 30 + localNameLen + localExtraLen
+    const raw = buffer.subarray(start, start + compSize)
+    const data = method === 8 ? zlib.inflateRawSync(raw) : Buffer.from(raw)
+    assert.equal(data.length, size)
+    assert.equal(crc32(data), crc)
+    entries.set(name, { data, flags, method })
+    cursor += 46 + nameLen + extraLen + commentLen
+  }
+  return entries
+}
+
+test('sim: schema 2 reader/formatter, thresholds, fresh check and headless runner contract', async () => {
+  const { ws, file: contentFile } = makeSurvivorWorkspace()
+  const contentHash = simContentHash(ws)
+  assert.match(contentHash, /^[0-9a-f]{64}$/)
+  assert.equal(readSimResult(ws), null)
+
+  // 门槛纯函数：通过 + 边界值 + 每条不达标规则
+  assert.deepEqual(evaluateSimVerdict(schema2Sim().bots), { pass: true, failed_rules: [] })
+  const boundary = evaluateSimVerdict({
+    idle: { runs: 10, wins: 0, win_rate: 0, death_second_median: 20, death_second_min: 20, death_second_max: 20 },
+    normal: { runs: 10, wins: 2, win_rate: 0.2, death_second_median: 120, death_second_min: 120, death_second_max: 120 },
+    skilled: { runs: 10, wins: 6, win_rate: 0.6, death_second_median: 300, death_second_min: 300, death_second_max: 300 },
+  })
+  assert.equal(boundary.pass, true)
+  const upper = evaluateSimVerdict({
+    idle: { runs: 10, wins: 0, win_rate: 0, death_second_median: 90, death_second_min: 90, death_second_max: 90 },
+    normal: { runs: 10, wins: 8, win_rate: 0.8, death_second_median: 300, death_second_min: 300, death_second_max: 300 },
+    skilled: { runs: 10, wins: 10, win_rate: 1, death_second_median: 300, death_second_min: 300, death_second_max: 300 },
+  })
+  assert.equal(upper.pass, true)
+  const failed = evaluateSimVerdict({
+    idle: { runs: 10, wins: 0, win_rate: 0, death_second_median: 10, death_second_min: 9, death_second_max: 11 },
+    normal: { runs: 10, wins: 10, win_rate: 1, death_second_median: 90, death_second_min: 80, death_second_max: 300 },
+    skilled: { runs: 10, wins: 2, win_rate: 0.2, death_second_median: 40, death_second_min: 30, death_second_max: 300 },
+  })
+  assert.equal(failed.pass, false)
+  assert.equal(failed.failed_rules.length, 4)
+  assert.match(failed.failed_rules[0], /idle 死亡中位 10\.0 秒不在 20–90 秒/)
+  assert.match(failed.failed_rules[1], /normal 胜率 1\.00 不在 0\.2–0\.8/)
+  assert.match(failed.failed_rules[2], /normal 死亡中位 90\.0 秒低于 120 秒/)
+  assert.match(failed.failed_rules[3], /skilled 胜率 0\.20 低于 0\.6/)
+  // 只失败一条时只写那一条
+  const oneFail = evaluateSimVerdict({
+    idle: { runs: 10, wins: 0, win_rate: 0, death_second_median: 50, death_second_min: 30, death_second_max: 60 },
+    normal: { runs: 10, wins: 9, win_rate: 0.9, death_second_median: 300, death_second_min: 60, death_second_max: 300 },
+    skilled: { runs: 10, wins: 10, win_rate: 1, death_second_median: 300, death_second_min: 300, death_second_max: 300 },
+  })
+  assert.deepEqual(oneFail.failed_rules, ['normal 胜率 0.90 不在 0.2–0.8'])
+
+  // 读 / 格式 / fresh
+  const sample = schema2Sim({ content_hash: contentHash })
+  assert.deepEqual(validateSimResult(sample), sample)
+  const simFile = path.join(ws, '.game-harness', 'sim', 'latest.json')
+  fs.mkdirSync(path.dirname(simFile), { recursive: true })
+  fs.writeFileSync(simFile, JSON.stringify(sample))
+  const got = readSimResult(ws)
+  assert.equal(got.schema, 2)
+  assert.equal(got.bots.normal.win_rate, 0.5)
+  assert.equal(simIsFresh(got, ws), true)
+  const text = formatSimResult(got, ws)
+  assert.match(text, /机器人试跑：达标 · 对应当前内容/)
+  assert.match(text, /idle：胜 0\/10（0%） · 死亡中位 48\.2 秒/)
+  assert.match(text, /normal：胜 5\/10（50%）/)
+  assert.match(text, /skilled：胜 8\/10（80%）/)
+  assert.match(text, /门槛：全部通过/)
+  // 内容改一个字节后 fresh 变 false；结果文件里的 pass/fresh 仍在
+  fs.appendFileSync(contentFile, ' ')
+  assert.equal(simIsFresh(got, ws), false)
+  assert.match(formatSimResult(got, ws), /机器人试跑：达标 · 已过期/)
+
+  // 损坏 / 不认识 / verdict 与数据对不上都要报错
+  fs.writeFileSync(simFile, '{bad')
+  assert.throws(() => readSimResult(ws), err => err.code === 'SIM_RESULT_CORRUPT')
+  fs.writeFileSync(simFile, JSON.stringify({ schema: 1, victory: true }))
+  assert.throws(() => readSimResult(ws), err => err.code === 'SIM_RESULT_INVALID')
+  const wrongVerdict = schema2Sim({ content_hash: contentHash, verdict: { pass: true, failed_rules: [] }, bots: {
+    idle: { runs: 10, wins: 0, win_rate: 0, death_second_median: 5, death_second_min: 5, death_second_max: 5 },
+    normal: { runs: 10, wins: 10, win_rate: 1, death_second_median: 300, death_second_min: 300, death_second_max: 300 },
+    skilled: { runs: 10, wins: 10, win_rate: 1, death_second_median: 300, death_second_min: 300, death_second_max: 300 },
+  } })
+  fs.writeFileSync(simFile, JSON.stringify(wrongVerdict))
+  assert.throws(() => readSimResult(ws), err => err.code === 'SIM_RESULT_INVALID' && /verdict/.test(err.message))
+  const missingBot = schema2Sim({ content_hash: contentHash })
+  delete missingBot.bots.skilled
+  assert.throws(() => validateSimResult(missingBot), err => err.code === 'SIM_RESULT_INVALID')
+  assert.throws(() => validateSimResult({ ...sample, results_hash: 'short' }), err => err.code === 'SIM_RESULT_INVALID')
+  fs.rmSync(simFile)
+
+  // C# 模板与示例保持同步，并带新矩阵结构
   const tpl = path.join(REPO_ROOT, 'templates', 'survivor-slice', 'Assets', 'Game', 'Tests', 'EditMode', 'SurvivorBotSimTests.cs')
   const ex = path.join(REPO_ROOT, 'examples', 'survivor-slice', 'UnityProject', 'Assets', 'Game', 'Tests', 'EditMode', 'SurvivorBotSimTests.cs')
   assert.equal(fs.existsSync(tpl), true)
   assert.equal(fs.readFileSync(tpl, 'utf8'), fs.readFileSync(ex, 'utf8'))
   const cs = fs.readFileSync(tpl, 'utf8')
-  for (const needle of ['Category("SurvivorBotSim")', 'latest.json', '20261224', 'GH_SIM_SEED', 'ChooseUpgrade']) assert.ok(cs.includes(needle), '模拟测试缺少：' + needle)
+  for (const needle of ['Category("SurvivorBotSim")', 'latest.json', 'Seeds = new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }', 'schema', 'results_hash', 'wave_survival', 'DecideOrbit', 'DecideNormal', 'ChooseUpgrade']) {
+    assert.ok(cs.includes(needle), '模拟测试缺少：' + needle)
+  }
+  // 模板内容保持默认基线；示例工作区在 v4 闭环演练后会按用户请求继续改内容（tune_wave / 模组），
+  // 因此不再要求两个 survivor-content.json 逐字节相同，但模板内容仍由 survivor-content 测试校验。
+  const tplContentPath = path.join(REPO_ROOT, 'templates', 'survivor-slice', 'Assets', 'Game', 'Resources', 'survivor-content.json')
+  assert.equal(fs.existsSync(tplContentPath), true)
+  const tplContent = JSON.parse(fs.readFileSync(tplContentPath, 'utf8'))
+  assert.equal(tplContent.id, 'survivor-default')
 
-  let ran = 0
+  // 注入 runner：通过 / 不通过都要如实返回 pass 与 fresh
   const simWs = makeSurvivorWorkspace().ws
-  const simFile = path.join(simWs, '.game-harness', 'sim', 'latest.json')
-  const res = await runSimulation(simWs, { deps: { run: async () => { ran += 1; fs.mkdirSync(path.dirname(simFile), { recursive: true }); fs.writeFileSync(simFile, JSON.stringify(sample)); return { ok: true, job_id: 'job-sim', sim: sample } } } })
+  const simHash = simContentHash(simWs)
+  let ran = 0
+  const passing = schema2Sim({ content_hash: simHash })
+  const res = await runSimulation(simWs, { deps: { run: async () => { ran += 1; return { ok: true, job_id: 'job-sim', sim: passing } } } })
   assert.equal(ran, 1)
   assert.equal(res.ok, true)
-  assert.match(res.text, /机器人试跑：胜利/)
+  assert.equal(res.job_id, 'job-sim')
+  assert.equal(res.pass, true)
+  assert.equal(res.fresh, true)
+  assert.match(res.text, /机器人试跑：达标/)
+  const failing = schema2Sim({ content_hash: simHash, bots: {
+    idle: { runs: 10, wins: 0, win_rate: 0, death_second_median: 50, death_second_min: 30, death_second_max: 60 },
+    normal: { runs: 10, wins: 9, win_rate: 0.9, death_second_median: 300, death_second_min: 60, death_second_max: 300 },
+    skilled: { runs: 10, wins: 10, win_rate: 1, death_second_median: 300, death_second_min: 300, death_second_max: 300 },
+  } })
+  const resFail = await runSimulation(simWs, { deps: { run: async () => ({ ok: true, job_id: 'job-sim-fail', sim: failing }) } })
+  assert.equal(resFail.ok, true)
+  assert.equal(resFail.pass, false)
+  assert.equal(resFail.fresh, true)
+  assert.match(resFail.text, /机器人试跑：不达标/)
+  assert.match(resFail.text, /normal 胜率 0\.90 不在 0\.2–0\.8/)
 
   const emptyWs = tempDir()
   initDemo(emptyWs)
@@ -6843,8 +6987,204 @@ test('sim: latest.json reader/formatter, template assets and headless runner con
   assert.equal(cli.status, 1)
   assert.match(cli.stdout + cli.stderr, /只支持割草幸存者底板|survivor-content/)
 
-  assert.ok(tools.some(item => item.name === 'game_survivor_sim'), 'MCP 工具列表要有 game_survivor_sim')
-  assert.ok(tools.length >= 38)
+  assert.ok(tools.some(item => item.name === 'game_survivor_sim'), '工具列表要有 game_survivor_sim')
+  assert.ok(tools.some(item => item.name === 'game_round_brief'), '工具列表要有 game_round_brief')
+  assert.ok(tools.some(item => item.name === 'game_inbox_done'), '工具列表要有 game_inbox_done')
+  assert.ok(tools.length >= 40)
+  assert.match(skill.content, /每轮开工先读 round brief/)
+  assert.match(skill.content, /game_version_add/)
+  assert.match(skill.content, /标为 done/)
+  assert.match(skill.content, /不删原始记录/)
+})
+
+test('v4: inbox append/done keeps raw records, round brief aggregates inputs and CLI/tools expose it', async () => {
+  const { ws } = makeSurvivorWorkspace()
+  await addVersion(ws, { title: '第一版', summary: ['能走能打', '会刷怪'] })
+  recordPlaytest(ws, { fun: 3, minutes: 4, stuck: '不知道往哪走', bored: '有点简单', wish: '加远程怪', build_label: '第 1 版' })
+  const simHash = simContentHash(ws)
+  const simFile = path.join(ws, '.game-harness', 'sim', 'latest.json')
+  fs.mkdirSync(path.dirname(simFile), { recursive: true })
+  fs.writeFileSync(simFile, JSON.stringify(schema2Sim({ content_hash: simHash })))
+
+  // 模拟老文件：先写两条没有 id 的旧记录，验证稳定 id 与不删除原记录
+  const inboxPath = path.join(ws, '.game-harness', 'studio', 'inbox.jsonl')
+  fs.mkdirSync(path.dirname(inboxPath), { recursive: true })
+  fs.writeFileSync(inboxPath, [
+    JSON.stringify({ at: '2026-12-23T10:00:00Z', kind: 'say', text: '怪太多了' }),
+    JSON.stringify({ at: '2026-12-23T10:01:00Z', kind: 'fix', text: '请修一下上次出错的地方' }),
+  ].join('\n') + '\n')
+  assert.equal(listPendingInbox(ws).length, 2)
+  assert.equal(listPendingInbox(ws)[0].id, 'ib-line-1')
+
+  const added = appendInboxEntry(ws, '加一种会远程打的怪', 'say')
+  assert.equal(added.entry.id, 'ib-1')
+  assert.equal(added.count, 3)
+  const beforeText = fs.readFileSync(inboxPath, 'utf8')
+  const marked = markInboxDone(ws, ['ib-line-1', 'ib-1'])
+  assert.deepEqual(marked.marked, ['ib-line-1', 'ib-1'])
+  assert.equal(marked.pending_count, 1)
+  const afterText = fs.readFileSync(inboxPath, 'utf8')
+  assert.ok(afterText.startsWith(beforeText), '标 done 只能追加，不能删改原始记录')
+  assert.equal(afterText.split('\n').filter(Boolean).length, 5, '3 条原始记录 + 2 条 done 标记')
+  assert.equal(listInbox(ws).length, 3)
+  assert.equal(listInbox(ws).filter(item => item.done).length, 2)
+  const again = markInboxDone(ws, ['ib-1'])
+  assert.deepEqual(again.marked, [])
+  assert.deepEqual(again.already_done, ['ib-1'])
+  assert.equal(fs.readFileSync(inboxPath, 'utf8'), afterText)
+  assert.throws(() => markInboxDone(ws, ['ib-404']), err => err.code === 'INBOX_NOT_FOUND')
+
+  const brief = buildRoundBrief(ws)
+  assert.equal(brief.workspace, path.resolve(ws))
+  assert.equal(brief.version.seq, 1)
+  assert.equal(brief.version.title, '第一版')
+  assert.deepEqual(brief.version.summary, ['能走能打', '会刷怪'])
+  assert.equal(brief.inbox.pending_count, 1)
+  assert.equal(brief.inbox.pending[0].text, '请修一下上次出错的地方')
+  assert.equal(brief.inbox.pending[0].kind, 'fix')
+  assert.equal(brief.latest_playtest.fun, 3)
+  assert.equal(brief.latest_playtest.stuck, '不知道往哪走')
+  assert.equal(brief.latest_playtest.bored, '有点简单')
+  assert.equal(brief.latest_playtest.wish, '加远程怪')
+  assert.equal(brief.sim.pass, true)
+  assert.equal(brief.sim.fresh, true)
+  assert.equal(brief.sim.verdict.pass, true)
+  assert.equal(typeof brief.stale.build, 'boolean')
+  assert.match(brief.instruction, /按 round brief 改一轮/)
+  assert.ok(brief.instruction.includes(path.resolve(ws)))
+
+  const briefText = formatRoundBrief(brief)
+  assert.match(briefText, /未处理的收件箱（1 条）/)
+  assert.match(briefText, /请修一下上次出错的地方/)
+  assert.match(briefText, /最新试玩四问/)
+  assert.match(briefText, /机器人试跑：\n  达标 · 对应当前内容|机器人试跑：[\s\S]*达标 · 对应当前内容/)
+  assert.match(briefText, /game_version_add/)
+  assert.match(briefText, /game_inbox_done/)
+
+  const toolText = await callTool('game_round_brief', { workspace: ws, format: 'json' }, {})
+  const toolBrief = JSON.parse(toolText)
+  assert.equal(toolBrief.inbox.pending_count, 1)
+  assert.equal(toolBrief.version.seq, 1)
+  const doneText = await callTool('game_inbox_done', { workspace: ws, ids: ['ib-line-2'] }, {})
+  assert.match(doneText, /还剩 0 条未处理/)
+  assert.match(doneText, /原始记录没有删除/)
+  assert.equal(buildRoundBrief(ws).inbox.pending_count, 0)
+
+  // CLI round brief --json / round done
+  appendInboxEntry(ws, '再来一句', 'say')
+  const cliBrief = spawnSync(process.execPath, [CLI_PATH, 'round', 'brief', '--json', '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(cliBrief.status, 0, cliBrief.stderr)
+  const parsed = JSON.parse(cliBrief.stdout)
+  assert.equal(parsed.inbox.pending_count, 1)
+  assert.equal(parsed.version.seq, 1)
+  const newId = parsed.inbox.pending[0].id
+  const cliDone = spawnSync(process.execPath, [CLI_PATH, 'round', 'done', newId, '--workspace', ws], { encoding: 'utf8' })
+  assert.equal(cliDone.status, 0, cliDone.stderr)
+  assert.match(cliDone.stdout, /还剩 0 条未处理/)
+  assert.equal(buildRoundBrief(ws).inbox.pending_count, 0)
+  assert.equal(JSON.parse(spawnSync(process.execPath, [CLI_PATH, 'round', 'brief', '--json', '--workspace', ws], { encoding: 'utf8' }).stdout).inbox.pending_count, 0)
+})
+
+test('v4: studio shows AI instruction + pending count, reflects version/fresh/pass, and exports runnable zip', async () => {
+  const { ws, file: contentFile } = makeSurvivorWorkspace()
+  await addVersion(ws, { title: '第一版', summary: ['能走能打'] })
+  const studio = await startStudio(ws, { open: false })
+  const postJson = (url, body) => fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    const page = await (await fetch(studio.url)).text()
+    assert.ok(page.includes('id="ai-command"'))
+    assert.ok(page.includes('打开文件夹'))
+    assert.ok(page.includes('未处理'))
+    assert.doesNotMatch(page, /id="share-btn"[^>]*disabled/)
+    assert.doesNotMatch(page, STUDIO_BANNED)
+
+    // 没有打包好的 exe：导出给人话错误；分享按钮在 state 里是 ready=false
+    let state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.export.ready, false)
+    const noBuild = await postJson(studio.url + 'api/export', {})
+    assert.equal(noBuild.status, 409)
+    assert.equal(noBuild.data.ok, false)
+    assert.match(noBuild.data.message, /还没有打包好的游戏/)
+    assert.match(noBuild.data.message, /发给朋友/)
+
+    // 说一句话 → count + instruction（含工作区路径与按 round brief 改一轮）
+    const said = await postJson(studio.url + 'api/inbox', { text: '怪太多了，少刷一点', kind: 'say' })
+    assert.equal(said.status, 200)
+    assert.equal(said.data.ok, true)
+    assert.equal(said.data.count, 1)
+    assert.equal(said.data.entry.id, 'ib-1')
+    assert.match(said.data.instruction, /按 round brief 改一轮/)
+    assert.ok(said.data.instruction.includes(path.resolve(ws)))
+    state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.inbox_count, 1)
+    assert.match(state.ai_instruction, /按 round brief 改一轮/)
+    assert.equal(buildRoundBrief(ws).inbox.pending_count, 1)
+
+    // 模拟 AI 收尾：标 done + 写新版本 → 刷新 state 后未处理归零、版本号前进
+    markInboxDone(ws, ['ib-1'])
+    await addVersion(ws, { title: '第二版：少刷一点怪', summary: ['前期怪少了一点'] })
+    state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.inbox_count, 0)
+    assert.equal(state.version_number, 2)
+    assert.equal(state.version.title, '第二版：少刷一点怪')
+    const brief = buildRoundBrief(ws)
+    assert.equal(brief.inbox.pending_count, 0)
+    assert.equal(brief.version.seq, 2)
+
+    // sim 状态：pass + fresh，对应内容一改 fresh 就变 false
+    const simHash = simContentHash(ws)
+    const simFile = path.join(ws, '.game-harness', 'sim', 'latest.json')
+    fs.mkdirSync(path.dirname(simFile), { recursive: true })
+    fs.writeFileSync(simFile, JSON.stringify(schema2Sim({ content_hash: simHash })))
+    state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.sim.pass, true)
+    assert.equal(state.sim.fresh, true)
+    assert.match(state.sim.summary, /机器人试跑：达标 · 对应当前内容/)
+    assert.equal(state.sim.result.verdict.pass, true)
+    assert.equal(Object.keys(state.sim.result.bots).length, 3)
+    fs.appendFileSync(contentFile, ' ')
+    state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.sim.pass, true)
+    assert.equal(state.sim.fresh, false)
+    assert.match(state.sim.summary, /已过期/)
+
+    // 有 Windows 包之后导出 zip：exe、数据目录、怎么运行.txt 全在，且能解压回来
+    const buildDir = path.join(ws, 'UnityProject', 'Builds', 'Windows')
+    fs.mkdirSync(path.join(buildDir, 'GameHarness_Data'), { recursive: true })
+    fs.writeFileSync(path.join(buildDir, 'GameHarness.exe'), Buffer.from('MZ-fake-exe'))
+    fs.writeFileSync(path.join(buildDir, 'UnityPlayer.dll'), Buffer.from('fake-unity-player-dll'))
+    fs.writeFileSync(path.join(buildDir, 'GameHarness_Data', 'globalgamemanagers'), Buffer.from('data-bytes'))
+    const exported = await postJson(studio.url + 'api/export', {})
+    assert.equal(exported.status, 200, JSON.stringify(exported.data))
+    assert.equal(exported.data.ok, true)
+    assert.equal(exported.data.seq, 2)
+    assert.match(exported.data.path, /exports[\\/]占位肉鸽-第2版\.zip$/)
+    assert.equal(fs.existsSync(exported.data.path), true)
+    const zipBuf = fs.readFileSync(exported.data.path)
+    assert.equal(zipBuf.readUInt32LE(0), 0x04034b50)
+    const entries = parseZipEntries(zipBuf)
+    assert.ok(entries.has('GameHarness.exe'))
+    assert.ok(entries.has('UnityPlayer.dll'))
+    assert.ok(entries.has('GameHarness_Data/globalgamemanagers'))
+    assert.ok(entries.has('怎么运行.txt'))
+    assert.equal(entries.get('GameHarness.exe').data.toString(), 'MZ-fake-exe')
+    assert.equal(entries.get('GameHarness_Data/globalgamemanagers').data.toString(), 'data-bytes')
+    assert.ok((entries.get('怎么运行.txt').flags & 0x0800) !== 0, '中文文件名要带 UTF-8 标志')
+    assert.match(entries.get('怎么运行.txt').data.toString('utf8'), /双击 GameHarness\.exe/)
+    state = (await fetchJson(studio.url + 'api/state')).data
+    assert.equal(state.export.ready, true)
+    assert.equal(state.export.last.path, exported.data.path)
+    assert.equal(state.export.last.relative, 'exports/占位肉鸽-第2版.zip')
+
+    // zip 小工具边界
+    assert.throws(() => buildZip([{ name: '../evil', data: Buffer.from('x') }]), /不合法/)
+    assert.throws(() => buildZip([{ name: 'a.txt', data: Buffer.from('1') }, { name: 'a.txt', data: Buffer.from('2') }]), /重名/)
+    assert.equal(safeGameName('a/b:c*?'), 'a_b_c__')
+    const tiny = buildZip([{ name: 'a/中文.txt', data: Buffer.from('hello hello hello hello hello') }])
+    assert.equal(parseZipEntries(tiny).get('a/中文.txt').data.toString(), 'hello hello hello hello hello')
+  } finally {
+    await studio.close()
+  }
 })
 
 // ===== 第 8 步：C 无 Node 下载校验安装（mock 单测） =====

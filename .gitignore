@@ -22,3 +22,6 @@ examples/probes/reference-js-analysis/generated/
 **/[Uu]nity[Pp]roject/*.slnx
 # Generated optional project context snapshots
 **/.game-harness/context/
+# Generated player exports and local example snapshots (large runtime copies)
+examples/survivor-slice/exports/
+examples/survivor-slice/.game-harness/snapshots/
