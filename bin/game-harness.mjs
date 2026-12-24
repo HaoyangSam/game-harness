@@ -11,7 +11,8 @@ import { createSnapshot, listSnapshots, restoreSnapshot, formatSnapshotList, for
 import { recordPlaytest, listPlaytests, addVersion, listVersions, diffVersions, formatPlaytest, formatVersion } from '../lib/playtests.mjs'
 import { startStudio } from '../lib/studio.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
-import { runIntent, listIntentVerbsText, INTENT_VERB_NAMES } from '../lib/intents.mjs'
+import { runIntent, listIntentVerbsText, INTENT_VERB_NAMES, TOWER_INTENT_VERB_NAMES } from '../lib/intents.mjs'
+const ALL_INTENT_VERB_NAMES = Array.from(new Set([...INTENT_VERB_NAMES, ...TOWER_INTENT_VERB_NAMES]))
 import { formatSurvivorKnobs } from '../lib/survivor-content.mjs'
 import { runModule } from '../lib/modules.mjs'
 import { runSimulation } from '../lib/sim.mjs'
@@ -457,8 +458,8 @@ export async function runCli(argv = process.argv.slice(2)) {
         console.log(listIntentVerbsText())
         return
       }
-      if (!INTENT_VERB_NAMES.includes(action)) {
-        throw Object.assign(new Error(`未知意图动词：${action}。可选：${INTENT_VERB_NAMES.join(' / ')}（运行 game-harness intent list 看说明）`), { code: 'INVALID_INPUT' })
+      if (!ALL_INTENT_VERB_NAMES.includes(action)) {
+        throw Object.assign(new Error(`未知意图动词：${action}。可选：${ALL_INTENT_VERB_NAMES.join(' / ')}（运行 game-harness intent list 看说明）`), { code: 'INVALID_INPUT' })
       }
       let intentArgs = {}
       if (typeof flags.json === 'string') {

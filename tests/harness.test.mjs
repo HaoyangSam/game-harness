@@ -8238,4 +8238,13 @@ test('tower intents: 测试/打包失败自动回滚，内容逐字节还原；�
   assert.ok(addTowerSchema.properties.slow_factor)
   assert.deepEqual(addTowerSchema.required, ['name'])
   assert.ok(tools.some(item => item.name === 'game_tower_sim'))
+
+  // CLI 入口必须放行塔防动词，再由 runIntent 按底板分派报错
+  const cliTower = spawnSync(process.execPath, [CLI_PATH, 'intent', 'add_tower', '--json', '{"name":"激光塔"}', '--workspace', tower2.ws, '--no-unity', '--no-shot'], { encoding: 'utf8' })
+  assert.equal(cliTower.status, 0, cliTower.stderr || cliTower.stdout)
+  assert.match(cliTower.stdout, /完成 · add_tower/)
+  assert.match(fs.readFileSync(tower2.file, 'utf8'), /"激光塔"/)
+  const cliWrong = spawnSync(process.execPath, [CLI_PATH, 'intent', 'add_tower', '--json', '{"name":"激光塔"}', '--workspace', surv.ws, '--no-unity', '--no-shot'], { encoding: 'utf8' })
+  assert.equal(cliWrong.status, 1)
+  assert.match(cliWrong.stdout + cliWrong.stderr, /割草幸存者底板不能跑 add_tower；可用：tune_wave \/ add_enemy \/ add_upgrade/)
 })

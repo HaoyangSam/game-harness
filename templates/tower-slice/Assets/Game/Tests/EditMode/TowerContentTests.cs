@@ -15,7 +15,7 @@ namespace GameHarness.TowerTests
         }
 
         [Test]
-        public void ContentTemplateParsesWithThreeTowersThreeEnemiesFiveWavesAndPath()
+        public void ContentTemplateParsesWithCoreTowersThreeEnemiesFiveWavesAndPath()
         {
             var content = TowerContent.Parse(ReadTemplate());
             Assert.AreEqual(1, content.SchemaVersion);
@@ -26,7 +26,7 @@ namespace GameHarness.TowerTests
             Assert.Greater(content.PathCellCount, 10, "固定路径应占用多个格子");
             Assert.IsTrue(content.IsPathCell(1, 1));
             Assert.IsFalse(content.IsPathCell(2, 2));
-            Assert.AreEqual(3, content.Towers.Count);
+            Assert.GreaterOrEqual(content.Towers.Count, 3, "至少保留 3 种基础塔；加塔意图会在基础上新增");
             Assert.AreEqual(3, content.Enemies.Count);
             Assert.AreEqual(5, content.Waves.Count);
             Assert.AreEqual(120, content.StartGold);
@@ -41,7 +41,7 @@ namespace GameHarness.TowerTests
 
             Assert.Throws<FormatException>(() => TowerContent.Parse(json.Replace("\"enemyId\": \"runner\"", "\"enemyId\": \"ghost\"")));
 
-            Assert.Throws<FormatException>(() => TowerContent.Parse(json.Replace("{ \"x\": 3, \"y\": 1 }", "{ \"x\": 3, \"y\": 2 }")));
+            Assert.Throws<FormatException>(() => TowerContent.Parse(System.Text.RegularExpressions.Regex.Replace(json, "\"x\":\\s*3,\\s*\"y\":\\s*1", "\"x\": 3, \"y\": 2")));
 
             Assert.Throws<FormatException>(() => TowerContent.Parse(json.Replace("\"cost\": 50", "\"cost\": 5")));
 
