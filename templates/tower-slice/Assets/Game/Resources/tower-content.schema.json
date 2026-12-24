@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "tower-content.schema.json",
+  "title": "塔防切片内容（tower-content.json）",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "title", "map", "run", "towers", "enemies", "waves"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "waypoints"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 6, "maximum": 24 },
+        "height": { "type": "integer", "minimum": 4, "maximum": 16 },
+        "waypoints": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y"],
+            "properties": { "x": { "type": "integer", "minimum": 0 }, "y": { "type": "integer", "minimum": 0 } }
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startGold", "baseHp"],
+      "properties": {
+        "startGold": { "type": "integer", "minimum": 50, "maximum": 1000 },
+        "baseHp": { "type": "integer", "minimum": 1, "maximum": 50 }
+      }
+    },
+    "towers": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "cost", "damage", "range", "cooldown", "slowFactor", "slowSeconds", "color"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+          "cost": { "type": "integer", "minimum": 10, "maximum": 500 },
+          "damage": { "type": "integer", "minimum": 1, "maximum": 999 },
+          "range": { "type": "number", "minimum": 1, "maximum": 12 },
+          "cooldown": { "type": "number", "minimum": 0.1, "maximum": 5 },
+          "slowFactor": { "type": "number", "minimum": 0.1, "maximum": 1 },
+          "slowSeconds": { "type": "number", "minimum": 0, "maximum": 5 },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        }
+      }
+    },
+    "enemies": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "hp", "speed", "reward", "leakDamage", "radius", "color"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+          "hp": { "type": "integer", "minimum": 1, "maximum": 9999 },
+          "speed": { "type": "number", "minimum": 0.2, "maximum": 8 },
+          "reward": { "type": "integer", "minimum": 1, "maximum": 999 },
+          "leakDamage": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "radius": { "type": "number", "minimum": 0.1, "maximum": 1.5 },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        }
+      }
+    },
+    "waves": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "delay", "hpScale", "groups"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 1, "maximum": 20 },
+          "delay": { "type": "number", "minimum": 0, "maximum": 30 },
+          "hpScale": { "type": "number", "minimum": 0.1, "maximum": 20 },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enemyId", "count", "interval", "delay"],
+              "properties": {
+                "enemyId": { "type": "string" },
+                "count": { "type": "integer", "minimum": 1, "maximum": 50 },
+                "interval": { "type": "number", "minimum": 0.05, "maximum": 10 },
+                "delay": { "type": "number", "minimum": 0, "maximum": 120 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

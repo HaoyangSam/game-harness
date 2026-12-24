@@ -42,6 +42,13 @@
         "description": "俯视角自动攻击 + 波次 + 升级三选一，5 分钟一局"
       },
       {
+        "id": "tower",
+        "name": "塔防切片（第二底板）",
+        "version": "1.0.0",
+        "dir": "templates/tower-slice",
+        "description": "俯视 2D 网格塔防：固定路径 + 3 种塔 + 5 波敌人，建塔守基地"
+      },
+      {
         "id": "grid",
         "name": "格子肉鸽（旧夹具，回归用）",
         "version": "0.7.10",

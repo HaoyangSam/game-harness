@@ -43,10 +43,11 @@ import { readPreviewIndex, recordPreview } from '../lib/previews.mjs'
 import { readSimResult, formatSimResult, runSimulation, evaluateSimVerdict, validateSimResult, simContentHash, simIsFresh } from '../lib/sim.mjs'
 import { listInbox, listPendingInbox, appendInboxEntry, markInboxDone } from '../lib/inbox.mjs'
 import { buildRoundBrief, formatRoundBrief } from '../lib/round.mjs'
-import { buildZip, crc32, safeGameName } from '../lib/export.mjs'
+import { buildZip, crc32, safeGameName, exportBuild } from '../lib/export.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
 import { loadManifest, verifySha256, applyMcpConfigs, ensureBoard, readLauncherState, REPO_ROOT, bootstrapNode, nodeBootstrapPlan } from '../launcher/launcher-core.mjs'
 import { validateSurvivorContent, parseSurvivorContent, validateSurvivorContentFile, stringifySurvivorContent, formatSurvivorContentValidation, formatSurvivorKnobs, SURVIVOR_KNOBS, SURVIVOR_UPGRADE_KINDS } from '../lib/survivor-content.mjs'
+import { validateTowerContent, validateTowerContentFile, parseTowerContent, pathCellsFromMap } from '../lib/tower-content.mjs'
 import { INTENT_VERBS, INTENT_VERB_NAMES, runIntent, listIntentVerbsText } from '../lib/intents.mjs'
 import { runModule, loadModuleCatalog, validateModuleManifest, validateModuleParams, applyModuleEffects, undoModuleEffects, compareSemver, detectWorkspaceTemplate, readModuleLedger, formatModuleList, MODULES_DIR } from '../lib/modules.mjs'
 import { callTool } from '../lib/tools.mjs'
@@ -460,6 +461,135 @@ test('survivor flagship template: runtime rules are engine-free and content/sche
   const schema = JSON.parse(fs.readFileSync(path.join(templateDir, 'Game', 'Resources', 'survivor-content.schema.json'), 'utf8'))
   assert.ok(schema.$id.endsWith('survivor-content.schema.json'))
   assert.deepEqual([...schema.required].sort(), Object.keys(content).sort(), 'schema 的 required 字段应该与模板内容顶层字段一致')
+})
+
+test('tower template: runtime is engine-free, content/schema valid with 3 towers/3 enemies/5 waves/path map', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+  const tpl = path.join(root, 'templates', 'tower-slice', 'Assets', 'Game')
+  for (const name of ['TowerContent.cs', 'TowerRun.cs']) {
+    const src = fs.readFileSync(path.join(tpl, 'Runtime', name), 'utf8')
+    assert.doesNotMatch(src, /using\s+UnityEngine|:\s*MonoBehaviour/)
+  }
+  const runtimeAsm = JSON.parse(fs.readFileSync(path.join(tpl, 'Runtime', 'Tower.Runtime.asmdef'), 'utf8'))
+  assert.equal(runtimeAsm.noEngineReferences, true)
+  const testsAsm = JSON.parse(fs.readFileSync(path.join(tpl, 'Tests', 'EditMode', 'Tower.Tests.EditMode.asmdef'), 'utf8'))
+  assert.ok(testsAsm.references.includes('Tower.Runtime'))
+  assert.ok(testsAsm.references.includes('UnityEngine.TestRunner'))
+  const csTests = [
+    fs.readFileSync(path.join(tpl, 'Tests', 'EditMode', 'TowerContentTests.cs'), 'utf8'),
+    fs.readFileSync(path.join(tpl, 'Tests', 'EditMode', 'TowerRunTests.cs'), 'utf8'),
+  ].join('\n')
+  const testCount = (csTests.match(/\[Test\]/g) || []).length
+  assert.ok(testCount >= 10, `塔防 EditMode 测试应 ≥10 条，当前 ${testCount}`)
+  const file = path.join(tpl, 'Resources', 'tower-content.json')
+  const result = validateTowerContentFile(file)
+  assert.equal(result.valid, true, JSON.stringify(result.errors))
+  assert.equal(result.summary.towerCount, 3)
+  assert.equal(result.summary.enemyCount, 3)
+  assert.equal(result.summary.waveCount, 5)
+  assert.equal(result.summary.map.waypointCount, 6)
+  assert.ok(result.summary.pathCells.length > 10)
+  const schema = JSON.parse(fs.readFileSync(path.join(tpl, 'Resources', 'tower-content.schema.json'), 'utf8'))
+  assert.ok(schema.$id.endsWith('tower-content.schema.json'))
+  const app = fs.readFileSync(path.join(tpl, 'Presentation', 'TowerGameApp.cs'), 'utf8')
+  assert.match(app, /\[GameHarness\] tower-smoke-ok/)
+  assert.match(app, /Resources\.Load<TextAsset>/)
+    assert.match(app, /tower-content/)
+})
+
+test('tower content: validator catches duplicate ids, unknown enemy refs, diagonal path and bad ranges', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+  const file = path.join(root, 'templates', 'tower-slice', 'Assets', 'Game', 'Resources', 'tower-content.json')
+  const base = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const clone = () => JSON.parse(JSON.stringify(base))
+  assert.equal(validateTowerContent(base).valid, true)
+
+  const dup = clone(); dup.towers[1].id = dup.towers[0].id
+  assert.equal(validateTowerContent(dup).valid, false)
+  const badRef = clone(); badRef.waves[0].groups[0].enemyId = 'ghost'
+  assert.ok(validateTowerContent(badRef).errors.some(e => /未定义的敌人/.test(e.message)))
+  const diag = clone(); diag.map.waypoints[1] = { x: 2, y: 2 }
+  assert.ok(validateTowerContent(diag).errors.some(e => /水平或垂直/.test(e.message)))
+  const badRange = clone(); badRange.towers[0].cost = 5
+  assert.equal(validateTowerContent(badRange).valid, false)
+  const badWave = clone(); badWave.waves[1].index = 9
+  assert.ok(validateTowerContent(badWave).errors.some(e => /连续递增/.test(e.message)))
+  assert.equal(parseTowerContent('{oops').valid, false)
+  assert.ok(pathCellsFromMap(base.map).some(c => c.x === 1 && c.y === 1))
+})
+
+test('scaffoldUnityProject supports tower template with build scene and keeps survivor as default', () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const fakeEditor = path.join(ws, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(ws, { editor_path: fakeEditor })
+  const result = scaffoldUnityProject(ws, { template: 'tower' })
+  assert.equal(result.alreadyInitialized, false)
+  assert.equal(result.template, 'tower')
+  for (const rel of [
+    ['Assets', 'Game', 'Runtime', 'TowerContent.cs'],
+    ['Assets', 'Game', 'Runtime', 'TowerRun.cs'],
+    ['Assets', 'Game', 'Presentation', 'TowerGameApp.cs'],
+    ['Assets', 'Game', 'Resources', 'tower-content.json'],
+    ['Assets', 'Game', 'Tests', 'EditMode', 'TowerRunTests.cs'],
+    ['Assets', 'Game', 'Editor', 'BuildGame.cs'],
+  ]) assert.ok(fs.existsSync(path.join(result.unityProject, ...rel)), rel.join('/'))
+  const bs = fs.readFileSync(path.join(result.unityProject, 'ProjectSettings', 'EditorBuildSettings.asset'), 'utf8')
+  assert.match(bs, /path: Assets\/Game\/Scenes\/Main\.unity/)
+  assert.match(bs, /enabled: 1/)
+  assert.equal(scaffoldUnityProject(ws, { template: 'tower' }).alreadyInitialized, true)
+  const defaultWs = tempDir()
+  initDemo(defaultWs)
+  assert.equal(scaffoldUnityProject(defaultWs).template, 'survivor', '默认模板仍是 survivor')
+})
+
+test('tower studio + round brief: state fields complete, stage uses tower content hash, brief sim line, inbox/version/playtest/export all work', async () => {
+  const ws = tempDir()
+  initDemo(ws)
+  const fakeEditor = path.join(ws, 'Unity.exe')
+  fs.writeFileSync(fakeEditor, '')
+  updateProject(ws, { editor_path: fakeEditor })
+  scaffoldUnityProject(ws, { template: 'tower' })
+  writeStudioExe(ws)
+  const now = new Date().toISOString()
+  writeFakeJob(ws, { id: 'job-tower-tests', preset: 'unity_editmode_tests', label: 'EditMode 测试', status: 'passed', started_at: now, finished_at: now, tests: { total: 12, passed: 12, failed: 0, result: 'Passed' } })
+  writeFakeJob(ws, { id: 'job-tower-build', preset: 'unity_build_windows', label: 'Windows 打包', status: 'passed', started_at: now, finished_at: now })
+  await addVersion(ws, { title: '第一版', summary: ['塔防能玩了'] })
+  const contentFile = path.join(ws, 'UnityProject', 'Assets', 'Game', 'Resources', 'tower-content.json')
+  let state = buildStudioState(ws, null)
+  assert.equal(state.template, 'tower')
+  assert.equal(state.stage.index, 1, '默认模板内容且无模组时停在「能玩了」')
+  assert.equal(state.stage.label, '能玩了')
+  for (const key of ['version', 'confidence', 'stale', 'shots', 'sim', 'export', 'round', 'facts']) assert.ok(key in state, 'state 缺字段 ' + key)
+  assert.equal(state.sim, null)
+  assert.equal(state.export.ready, true)
+
+  const data = JSON.parse(fs.readFileSync(contentFile, 'utf8'))
+  data.run.startGold = 140
+  fs.writeFileSync(contentFile, JSON.stringify(data, null, 2) + '\n')
+  state = buildStudioState(ws, null)
+  assert.equal(state.stage.index, 2, 'tower-content 与默认模板不同后进入「有内容了」')
+  assert.equal(state.stage.label, '有内容了')
+
+  appendInboxEntry(ws, '第二波太难了', 'say')
+  recordPlaytest(ws, { fun: 4, minutes: 3, stuck: '金币不够', bored: '前期有点慢', wish: '加一种飞行怪', build_label: '第 1 版' })
+  const brief = buildRoundBrief(ws)
+  assert.equal(brief.template, 'tower')
+  assert.equal(brief.inbox.pending_count, 1)
+  assert.equal(brief.latest_playtest.fun, 4)
+  const briefText = formatRoundBrief(brief)
+  assert.match(briefText, /这个底板还没有机器人试跑/)
+  assert.match(briefText, /第二波太难了/)
+  assert.equal(brief.stale.tests, false)
+
+  const zip = exportBuild(ws)
+  assert.equal(zip.ok, true, zip.error || '')
+  assert.ok(fs.existsSync(zip.path))
+  const v2 = await addVersion(ws, { title: '第二版', summary: ['改了金币'] })
+  const snap = createSnapshot(ws, { reason: 'test', summary: 'tower rollback' })
+  const restore = computeRestoreTarget([{ seq: 1, snapshot_id: snap.seq }, { seq: v2.seq, snapshot_id: snap.seq }, { seq: 3, snapshot_id: snap.seq }], listSnapshots(ws))
+  assert.ok(restore && restore.seq === snap.seq)
 })
 
 function reaSampleEvidence() {

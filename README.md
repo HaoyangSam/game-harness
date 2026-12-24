@@ -8,7 +8,7 @@
 
 1. **软件版（独立 CLI + MCP 服务器）**：`bin/game-harness.mjs`，不依赖 DSH，任何能跑命令或支持 MCP 的 AI 都能用；
 2. **DeepSeek Harness 插件**：`index.mjs` + `cordis.patch.yml`，把同一批工具和 `game-harness` 技能注册进 DSH；
-3. **项目模板**：`templates/survivor-slice/`（**默认新旗舰**：俯视角割草幸存者——自动攻击 + 波次 + 升级三选一）、`templates/unity-slice/`（2D 格子肉鸽，旧夹具）与 `templates/rollball-3d/`（3D 物理探针），都是真实可编译、可测试、可构建的 Unity 工程骨架。
+3. **项目模板**：`templates/survivor-slice/`（**默认新旗舰**：俯视角割草幸存者——自动攻击 + 波次 + 升级三选一）、`templates/tower-slice/`（**第二底板**：俯视 2D 网格塔防——固定路径 + 3 种塔 + 5 波）、`templates/unity-slice/`（2D 格子肉鸽，旧夹具）与 `templates/rollball-3d/`（3D 物理探针），都是真实可编译、可测试、可构建的 Unity 工程骨架。
 
 项目源码位于 `C:\Users\admin\Documents\game-harness`。
 
@@ -102,6 +102,10 @@ px sculta-3d@0.4.7`） |
 - **入口**：`examples/first-slice/UnityProject/Builds/Windows/GameHarness.exe`（1280×720，`GameBootstrap` 自动启动）。
 - **账本**：`.game-harness` 的 T1/T2/T3 全部 done 且带 V0.7.10 签名 job；G0/G1/G2/G4 passed，G3（真人试玩 2/5）与 G5 保持 pending，见 `docs/design/GDD.md`、`docs/design/DECISIONS.md`、`docs/qa/PLAYTESTS.md`。
 
+## 第二底板：塔防切片（`tower`）
+
+`templates/tower-slice/` + `examples/tower-slice/`：俯视角 2D 网格塔防（12×8 地图、6 个 waypoint 固定路径、3 种塔、3 种敌人、5 波 37 敌人）。规则层 `TowerRun.cs` 零 UnityEngine 依赖，EditMode 测试 13/13；`-gh-smoke` 输出 `[GameHarness] tower-smoke-ok ... towers=3 enemies=3 waves=5 ...`；Studio `/api/state` 对塔防显示 `template:"tower"` 且默认内容阶段停在「能玩了」，改了 `tower-content.json` 后进入「有内容了」。详见 `docs/tower.md`。
+
 ## 3D 物理模板：RollBall（能力探针）
 
 `examples/probes/roll-ball` 验证 Unity 3D 物理路线，并抽象为 `templates/rollball-3d`：
@@ -139,7 +143,7 @@ node bin/game-harness.mjs status --workspace "D:\MyGame"
 | `doctor [--fix] [--workspace <dir>]` | 探测 Unity Hub / Unity Editor 与项目路径；`--fix` 补齐缺的东西（`~/.game-harness`、docs 目录、编辑器桥/打包脚本、整套默认底板），不改已有文件 |
 | `init --name ... [--mode guided\|free]` | 由用户初始化 `.game-harness`、GDD、范围卡、AGENTS.md；模式后续由用户用 `mode` 切换 |
 | `mode <guided\|free>` | 仅用户：切换项目模式并刷新 `AGENTS.md`；工具不提供代理改模式入口 |
-| `scaffold [--template survivor\|grid\|rollball]` | 套用 Unity 模板（默认 `survivor` 新旗舰；`grid` 旧夹具；含 `HarnessBridge.cs` 与 `BuildGame.cs`，不覆盖已有文件） |
+| `scaffold [--template survivor\|tower\|grid\|rollball]` | 套用 Unity 模板（默认 `survivor` 新旗舰；`tower` 第二底板塔防；`grid` 旧夹具；含 `HarnessBridge.cs` 与 `BuildGame.cs`，不覆盖已有文件） |
 | `inspect` | 只读检查 Unity 工程结构并做静态诊断 |
 | `editor <action> --json '<args>'` | 调用受控 Unity Editor 桥（37 动作：列资源/读层级/场景对象与组件/材质创建与属性读写/网格读取、几何与拓扑/属性与顶点编辑/非可读网格复制与场景引用刷新/预制体资产读取与批处理编辑/动画片段读写/场景与资产预览截图及动画采样/Play Mode 运行态预览/渲染器材质槽读写/预制体/程序化网格/UI 画布与布局构建） |
 | `diagnose [jobId]` | 解析本任务隔离日志、EditMode/PlayMode XML（含平台校验）、内容信号与打包场景为结构化诊断；缺 XML 或平台不符标未验证/未通过 |
@@ -219,7 +223,7 @@ npx -y @deepseek-ai/dsh web
 | `game_project_get` | 读取模式、范围卡、阶段门、任务摘要 |
 | `game_project_update` | 更新 `editor_path`、Unity 工程路径、核心循环（不含 `mode`） |
 | `game_engine_status` | 探测 Unity Hub / Unity Editor（当前不支持 Unreal） |
-| `game_unity_scaffold` | 套用已验证 Unity 模板：`grid` 或 `rollball`（含编辑器桥与构建脚本，不覆盖已有文件） |
+| `game_unity_scaffold` | 套用已验证 Unity 模板：`survivor`（默认）、`tower`（第二底板塔防）、`grid` 或 `rollball`（含编辑器桥与构建脚本，不覆盖已有文件） |
 | `game_unity_inspect` | 只读检查 Unity 版本、包、场景/预制体/材质/脚本、asmdef 与构建场景，并给出静态诊断；二进制资源标未解析不报 0 对象 |
 | `game_unity_editor` | 受控 Editor 桥（37 动作）：场景/对象/批量对象/对象编辑与预制体实例化/组件增删与字段读写/材质创建与属性读写/网格读取、几何与拓扑/属性与顶点编辑/非可读网格复制与场景引用刷新/预制体资产读取与批处理编辑/动画片段读写/场景与资产预览截图及动画采样/Play Mode 运行态预览/渲染器材质槽读写/预制体/程序化网格/UI 画布与布局构建/构建场景 |
 | `game_unity_diagnose` | 解析 job 日志、本任务隔离的 EditMode/PlayMode XML（含 platform 校验）、内容加载信号与打包场景清单；缺 XML、平台不符或 `tests === null` 判未验证/失败 |
@@ -302,6 +306,7 @@ game-harness/
 │  └─ studio-page.mjs        ← studio 单页 HTML（零外部资源）
 ├─ modules/                  ← 首批 6 个内置模组（每个含 module.json + tests/；只作用于 survivor 底板）
 ├─ templates/survivor-slice/ ← 割草幸存者模板（默认新旗舰；含 HarnessBridge 0.7.23、BuildGame、survivor-content 与可选 ui/fx）
+├─ templates/tower-slice/    ← 塔防切片模板（第二底板；俯视 2D 网格塔防 + 固定路径 + 5 波，tower-content）
 ├─ templates/unity-slice/    ← GridRun 2D 模板（含 MetaProgress、HarnessBridge 0.7.23、BuildGame、grid-content）
 ├─ templates/rollball-3d/    ← RollBall 3D 物理模板（含 HarnessBridge 0.7.23、BuildGame、EditMode + PlayMode 测试）
 ├─ templates/sculta-props/   ← 8 个 MIT Sculta 道具模板脚本 + recipes.json + README

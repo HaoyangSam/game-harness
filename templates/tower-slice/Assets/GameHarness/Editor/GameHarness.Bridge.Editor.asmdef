@@ -1,0 +1,22 @@
+{
+  "name": "GameHarness.Bridge.Editor",
+  "rootNamespace": "GameHarness.Bridge",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.ugui",
+      "expression": "1.0.0",
+      "define": "GAME_HARNESS_UGUI"
+    }
+  ],
+  "noEngineReferences": false
+}

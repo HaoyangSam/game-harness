@@ -1,0 +1,16 @@
+{
+  "name": "Tower.Presentation",
+  "rootNamespace": "GameHarness.Presentation",
+  "references": [
+    "Tower.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

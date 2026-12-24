@@ -18,7 +18,7 @@
 2. **检查 Unity**：装过 Unity 就能直接用；没装的话，它会打开官方下载页，你登录 Unity 账号装好 **Unity 6000.7.1f1**，回到窗口输入 `r` 重新检测。
 3. **登录并激活许可**：打开 Unity Hub，登录 Unity 账号，在「许可」页激活免费的 Personal 许可（只需要做一次）。
 4. **接入 AI 工具**：启动器会自动帮你把 Claude Code / Claude Desktop / Cursor 接好（改之前会先备份原来的配置）；用 DeepSeek Harness 的话，窗口里会问你要不要顺手接入。
-5. **选底板**：直接回车就是默认的「割草幸存者」。游戏会建在 `文档\GameHarnessGames\my-survivor-game`。
+5. **选底板**：直接回车就是默认的「割草幸存者」。游戏会建在 `文档\GameHarnessGames\my-survivor-game`。想试第二底板可以输入 `2` 选「塔防切片」（俯视 2D 网格塔防：在固定路径边建塔、挡住 5 波敌人）；也可以用命令行 `node bin\game-harness.mjs scaffold --template tower` 套用。
 6. **打开面板**：会自动弹出浏览器，看到「我的游戏」页面就成了。
 
 > 第一次进游戏前，先跟 AI 说一句「帮我打包一次」，面板上的「▶ 试玩」按钮就能用了。也可以跟 AI 说「跑一次机器人试跑」：不打开游戏窗口，让 3 个机器人各跑 10 个种子（每局 5 分钟），看这一版达不达标。

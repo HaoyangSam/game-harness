@@ -71,7 +71,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness init --name <游戏名> [--genre <类型>] [--core-loop <循环>] [--slice-minutes <5-30>] [--mode guided|free]
   game-harness mode <guided|free> [--workspace <dir>]     仅用户：切换项目运行模式（代理无权切换）
   game-harness status [--workspace <dir>]                 查看项目状态
-  game-harness scaffold [--template survivor|grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板（默认 survivor 新旗舰）
+  game-harness scaffold [--template survivor|tower|grid|rollball] [--editor-path <Unity.exe>]  套用 Unity 模板（默认 survivor 新旗舰；tower 为第二底板塔防）
   game-harness inspect [--workspace <dir>]               只读检查 Unity 工程结构并做静态诊断
   game-harness editor <action> [--workspace <dir>] [--json '<参数JSON>']  调用 Unity Editor 桥动作
   game-harness diagnose [jobId] [--workspace <dir>]      结构化诊断最近的 Unity 后台任务
@@ -80,7 +80,7 @@ const HELP = `Game Harness CLI（也是 MCP 服务器）
   game-harness sculta recipes [--workspace <dir>]       列出内置 Sculta 硬表面道具配方
   game-harness sculta <name> --script-file <file> [--workspace <dir>] [--glb] [--no-import] [--overwrite]  用可选 Sculta 生成硬表面低模
   game-harness sculta [name] --recipe <recipe> [--workspace <dir>] [--glb] [--no-import]  用内置道具配方或脚本生成硬表面低模
-  game-harness content-validate [--file <path>] [--workspace <dir>]  校验内容文件（survivor-content.json / grid-content.json，自动识别）
+  game-harness content-validate [--file <path>] [--workspace <dir>]  校验内容文件（survivor-content.json / tower-content.json / grid-content.json，自动识别）
   game-harness context-export [--max-items 20] [--stdout] [--workspace <dir>]  导出可选项目上下文包
   game-harness reference-study <参考对象> --authorized [--output-dir <dir>]  用 REA/静态扫描拆解 Unity 工程、Unity Mono 构建、JS 应用或 APK（APK 仅只读清点）
   game-harness rea-analyze <参考目录> --authorized [--output-dir <dir>]  用 REA 生成参考 JS 应用的证据摘要

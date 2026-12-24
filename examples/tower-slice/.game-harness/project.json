@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "name": "暮色哨塔",
+  "engine": "unity",
+  "mode": "guided",
+  "mode_policy": "user_only",
+  "genre": "俯视角 2D 网格塔防",
+  "core_loop": "花金币在路边建塔 → 拦住固定路径上的敌人 → 守过 5 波",
+  "art_tier": "placeholder-only",
+  "target_slice_minutes": 12,
+  "unity_project": "UnityProject",
+  "editor_path": "",
+  "scope_limits": {
+    "max_mechanics": 3,
+    "max_p0_in_progress": 1,
+    "placeholder_art_until_gate": "G3"
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "环境就绪",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-24T04:04:27.813Z"
+    },
+    {
+      "id": "G1",
+      "name": "垂直切片定义",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-24T04:04:27.813Z"
+    },
+    {
+      "id": "G2",
+      "name": "核心循环可玩",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-24T04:04:27.813Z"
+    },
+    {
+      "id": "G3",
+      "name": "10 分钟切片",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-24T04:04:27.813Z"
+    },
+    {
+      "id": "G4",
+      "name": "内容管线",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-24T04:04:27.813Z"
+    },
+    {
+      "id": "G5",
+      "name": "发布候选",
+      "status": "pending",
+      "evidence": [],
+      "updated_at": "2026-12-24T04:04:27.813Z"
+    }
+  ],
+  "created_at": "2026-12-24T04:04:27.813Z",
+  "updated_at": "2026-12-24T04:04:27.813Z"
+}

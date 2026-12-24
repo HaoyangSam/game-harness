@@ -25,3 +25,6 @@ examples/probes/reference-js-analysis/generated/
 # Generated player exports and local example snapshots (large runtime copies)
 examples/survivor-slice/exports/
 examples/survivor-slice/.game-harness/snapshots/
+examples/tower-slice/exports/
+examples/tower-slice/.game-harness/snapshots/
+

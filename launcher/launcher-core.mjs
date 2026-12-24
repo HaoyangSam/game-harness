@@ -312,6 +312,12 @@ const BOARD_DEFAULTS = {
     core_loop: '走格子、选升级、打下一层',
     target_slice_minutes: 10,
   },
+  tower: {
+    name: '我的塔防切片',
+    genre: '俯视角 2D 网格塔防',
+    core_loop: '花金币在路边建塔 → 拦住固定路径上的敌人 → 守过 5 波',
+    target_slice_minutes: 10,
+  },
 }
 
 export function ensureBoard({ workspace, template = 'survivor', repoRoot = REPO_ROOT }) {
