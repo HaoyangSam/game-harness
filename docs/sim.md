@@ -64,7 +64,7 @@ Node 侧（`lib/sim.mjs`）读取时会重新做结构校验，并用 `evaluateS
 
 ## 内容调参记录（最多 3 轮，改前 → 改后）
 
-`examples/survivor-slice` 与模板 `templates/survivor-slice` 的 `survivor-content.json` 始终同步。
+调参时 `examples/survivor-slice` 与模板 `templates/survivor-slice` 的默认基线数值保持同步（第 1–3 轮同步修改）。v4 闭环演练后，示例工作区会按收件箱请求继续用 `tune_wave` / 模组改内容，所以示例的 `survivor-content.json` 会与模板默认基线不同；模板始终保留未装模组的默认基线内容，并由 Node 校验与模板内容单测守护。
 
 ### 基线（调参前，原内容）
 
@@ -168,6 +168,23 @@ Node 侧（`lib/sim.mjs`）读取时会重新做结构校验，并用 `evaluateS
 | 机器人 | 胜 | 胜率 | 死亡中位（秒） | 死亡最短–最长（秒） |
 | --- | --- | --- | --- | --- |
 | idle | 0/10 | 0.0 | 48.243 | 13.450–142.243 |
+| normal | 6/10 | 0.6 | 300.000 | 18.117–300.000 |
+| skilled | 10/10 | 1.0 | 300.000 | 300.000–300.000 |
+
+`wave_survival`（9 波，各机器人存活到波结束比例）以 `latest.json` 原文为准。
+
+### 示例后续闭环演练后的当前 latest.json（2026-12-24）
+
+完成 v4 端到端演练（第 2 版把第 3 波史莱姆血量倍率 1.2→1.1；第 3 版装 `menu-pack` 写入菜单文案）后，示例内容 hash 变为 `ac1005d3b25b464dac1a2ce0d03192890f54c59d9ef201de1a2018c023d53ecf`；全量 EditMode 自动跑过矩阵后，又真实执行了两次 `survivor-sim`，当前 `latest.json`：
+
+- 最近一次运行：`job_id` `job-my0xxnqj-c940`；`created_at` 2026-12-24T02:26:58Z
+- 上一次运行：`job_id` `job-my0xqod5-d9e9`；`created_at` 2026-12-24T02:21:32Z
+- `verdict`：`{ pass: true, failed_rules: [] }`
+- 两次 `results_hash` 完全一致：`4f565fc60957a39d24473762373aed584f7dd382eaf6bf3b6e91f627fdaffffc`
+
+| 机器人 | 胜 | 胜率 | 死亡中位（秒） | 死亡最短–最长（秒） |
+| --- | --- | --- | --- | --- |
+| idle | 0/10 | 0.0 | 55.636 | 13.450–188.998 |
 | normal | 6/10 | 0.6 | 300.000 | 18.117–300.000 |
 | skilled | 10/10 | 1.0 | 300.000 | 300.000–300.000 |
 

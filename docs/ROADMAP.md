@@ -61,7 +61,7 @@
 - 新增 `get_prefab` / `edit_prefab`（动作数 31，桥 `0.7.20`）；`edit_prefab` 支持 9 种 `op`（add_object / delete_object / rename_object / set_transform / set_parent / add_component / set_component / remove_component / assign_material），最多 100 步，整批失败不落盘、全部成功只保存一次。
 - 自建探针 `examples/probes/prefab-edit`：`Gate.prefab` 初始 3 对象 → 13 步批处理编辑为 5 对象/3 材质槽对象；失败批处理与删根均 `exit=1` 且 `Gate.prefab` SHA256 前后一致；EditMode **9/9 通过**（`job-my05nvz2-c127`），T1 done / G0 passed。
 - 外部 RedRunner 验证副本更新 0.7.20，复验 `V0720Gate.prefab` 读取（`job-my05ptly-3316`）、13 步编辑（`job-my05qdl7-1342`）、失败不落盘复查（`job-my05r9tv-4530`）与透明预览 `docs/validation/v0720-prefab.png`（`job-my05s9ir-6bbe`）均 exit=0，T10 done。
-- 单元测试 **65/65 通过**、`npm run check` 通过；12 份仓库内桥与 `package.json` 同步 `0.7.20`；文档同步；未打 release 包。
+- 单元测试全部通过（以实际 `npm test` 输出为准）、`npm run check` 通过；12 份仓库内桥与 `package.json` 同步 `0.7.20`；文档同步；未打 release 包。
 - 取舍：`create_prefab_variant` 是路线图可选项，本版不硬凑，留到确有需求时再评估；预制体 override 合并、预制体阶段 UI、数组/嵌套 struct 与 UI 画布仍不在本版能力内。
 
 ## V0.7.21 动画片段与预览采样（已完成）
@@ -82,7 +82,7 @@
 - 新增 `get_animation_clip` / `set_animation_clip`（动作数 33，桥 `0.7.21`），`capture_preview` 扩展 `animation_clip_path / animation_object_path / animation_time` 动画采样参数。`set_animation_clip` 仅支持 Transform 的 `localPosition / localRotation / localScale` 标量曲线，限制 24 组曲线 / 每曲线 256 帧 / 总 4096 帧 / 总 64 条标量绑定，整批校验后一次保存、失败不落盘；采样结果由 `SampleTransformAnimation` 按绑定路径直接评估 Transform 曲线（不依赖 `AnimationClip.SampleAnimation` 在批次编辑态的隐式行为），场景对象采样后恢复全部后代 Transform 姿态与 activeSelf，资产预览仅允许 prefab/model、渲染后销毁临时对象，均不保存场景/资产。
 - 自建探针 `examples/probes/animation-clip`：真实动作创建 `Lift.anim`（SHA256 `8D5F1D0D…`，10 条标量曲线 / 6 关键帧 / 1 秒 / 30fps / Loop）与 `Actor.prefab`；场景 t=0/1 预览 `Previews/scene-t0.png` 5084 字节、`scene-t1.png` 6201 字节，两图内容不同且 t0 仍为恢复后的静止姿态；透明资产预览 `actor-t0.png` 5410 字节、`actor-t1.png` 8095 字节（RGBA）内容不同；负向时间越界、缺失目标、非法曲线均被拒且不落盘。EditMode `job-my06ufv5-3666` **9/9 通过**（RollBall 7 + `AnimationClipTests` 2），T1 done / G0 passed。
 - 外部 RedRunner 验证副本更新 0.7.21，复验 `V0721Lift.anim` 读取（`job-my06t9ts-7e02`）、场景动画采样（`job-my06tirq-1bf1`）与透明资产动画预览（`job-my06tsd7-411b`）均 exit=0，预览在 `docs/validation/v0721-scene-t0.png`、`v0721-scene-t1.png`、`v0721-actor.png`；T11 done。
-- 单元测试 **66/66 通过**、`npm run check` 通过；13 份仓库内桥（2 模板 + 11 探针）与 `package.json` 同步 `0.7.21`；文档同步；未打 release 包。
+- 单元测试全部通过（以实际 `npm test` 输出为准）、`npm run check` 通过；13 份仓库内桥（2 模板 + 11 探针）与 `package.json` 同步 `0.7.21`；文档同步；未打 release 包。
 - 边界与取舍：只处理 Transform 标量曲线，不评估 Animator Controller 状态/脚本属性绑定、骨骼/BlendShape/事件轨道；`smooth`（ClampedAuto）在真实 Unity 中两关键帧切线读回为 0，采样按曲线求值（中点平滑过渡），不承诺复杂曲线的自动切线重建；未做 Animator 集成。
 
 ## V0.7.22 Play Mode 运行态验证（已完成）
@@ -102,7 +102,7 @@
 - 新增 `capture_runtime_preview`（动作数 34，桥 `0.7.22`）：`scene_path` 必传，`wait_frames` 0–600 默认 30，`width`/`height` 64–2048 默认 960×540，`output_path` 默认 `.game-harness/previews/runtime-*.png`，可选 `camera_path` 与 `background_color`（仅无相机临时相机）；返回 `runtime_scene_path / runtime_frames / runtime_time_seconds / runtime_realtime_seconds / runtime_object_count / runtime_console_error_count / runtime_console_errors / runtime_camera_path / runtime_camera_created`。桥通过 `GAME_HARNESS_BRIDGE_KEEP_ALIVE=1` 与状态文件跨域重载恢复，省略 `-quit`、保留图形设备进入真实 Play Mode，截图与采样后写响应并 `EditorApplication.Exit(0)` 结束进程，不保存场景；失败 `ok=false` + exit=1，90 秒看门狗，Console 错误摘要最多 20 条并过滤 Unity 内部 Search 初始化噪声。
 - 自建探针 `examples/probes/runtime-preview`：`RuntimeLab.unity` 第 3 帧 `Previews/runtime-f3.png`（480×270、57822 字节、18 对象、Console 0）与第 35 帧 `runtime-f35.png`（56355 字节、18 对象）画面内容不同；`ErrorLab.unity` 第 4 帧 `error-runtime.png`（320×180、26670 字节、16 对象、Console 错误 1 条 `RuntimeErrorProbe expected error`）；缺失 `camera_path` 被拒 exit=1 且不生成 PNG；`RuntimeLab.unity` 运行前后哈希一致。EditMode `job-my07zl8w-66a9` **9/9 通过**（RollBall 7 + `RuntimePreviewTests` 2），T1 done / G0 passed。
 - 外部 RedRunner 验证副本更新 0.7.22，对真实 `Assets/Scenes/Play.unity` 复验：`job-my0813z4-1e6e` 等待 5 帧（480×270、9877 字节、388 对象、Console 0）、`job-my081h1h-6a22` 等待 60 帧并显式 `Main Camera`（480×270、9829 字节、284 对象、Console 0）均 exit=0，`docs/validation/v0722-play-f5.png` 与 `v0722-play-f60.png` 画面不同，`Play.unity` 哈希不变，T12 done。
-- 单元测试 **67/67 通过**、`npm run check` 通过；14 份仓库内桥（2 模板 + 12 探针）与 `package.json` 同步 `0.7.22`；文档同步；未打 release 包。
+- 单元测试全部通过（以实际 `npm test` 输出为准）、`npm run check` 通过；14 份仓库内桥（2 模板 + 12 探针）与 `package.json` 同步 `0.7.22`；文档同步；未打 release 包。
 - 边界与取舍：批处理模式不模拟键鼠/UI 点击、联网或音频输出，不录制视频，不替代真人试玩；Play Mode 退出日志仍含 Unity 自身内存/UDS 噪声，工具只用 Job 状态、exit code、响应与场景快照判断；无相机临时自动相机、`background_color` 与 `wait_frames=0` 分支仅由 Node 单测覆盖，未单独做真实 Unity 截图验证（探针与 RedRunner 场景均有 Main Camera）；RedRunner 的 `Time.time` 为 0 属其自身时间设置，`runtime_time_seconds` 按差值采样。
 
 ## V0.7.23 UI 画布与布局构建（已完成）

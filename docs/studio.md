@@ -18,9 +18,9 @@
 | 顶部 | 游戏名 + 「第 N 版」+ 五个阶段点（**刚起步 → 能玩了 → 有内容了 → 好玩了 → 可以分享了**，只显示人话，内部编号绝不出现在页面上）+ 上次试玩分数（与再上一次的差值） | `game` / `version_number` / `stage` / `last_playtest` / `playtest_delta` |
 | 中间 | 最新游戏画面大图，右上角按钮切换「看上一版 / 看最新画面」；没有属于这一版的图时显示占位，不拿旧版图冒充 | `shots.latest` / `shots.previous`（`GET /api/shot?which=latest\|previous`） |
 | 右上 | 「这一轮改了什么」≤3 条 | `changes`（最新版本的 `summary`） |
-| 右侧按钮 | `▶ 试玩`（启动打包好的 `Builds/Windows/GameHarness.exe` 并自动计时；这一版还没重新打包时按钮禁用，接口返回 409）、`↩ 回到上一版`、`发给朋友`（占位，点了只有提示） | `launch` / `restore` / `stale` / `rebuild`；`POST /api/launch`、`POST /api/snapshots/restore` |
-| 机器人试跑卡片 | 最近一次无头机器人试跑结果（胜利/失败、用时、击杀、等级、血量、武器与升级、种子、结果文件） | `sim.summary` / `sim.result`（`.game-harness/sim/latest.json`，见 `docs/sim.md`） |
-| 底部 | 一句话输入框 + 4 个快捷词「太难了 / 太简单了 / 加个新东西 / 挺好」，写进 `.game-harness/studio/inbox.jsonl` 交给下一轮 AI | `POST /api/inbox` |
+| 右侧按钮 | `▶ 试玩`（启动打包好的 `Builds/Windows/GameHarness.exe` 并自动计时；这一版还没重新打包时按钮禁用，接口返回 409）、`↩ 回到上一版`、`发给朋友`（把 `Builds/Windows` 打成 zip 到 `exports/<游戏名>-第N版.zip`，下方显示路径和「打开文件夹」按钮；没有包时返回 409 人话） | `launch` / `restore` / `stale` / `rebuild` / `export`；`POST /api/launch`、`POST /api/snapshots/restore`、`POST /api/export`、`POST /api/export/open` |
+| 机器人试跑卡片 | 最近一次无头机器人矩阵试跑：**达标 / 不达标**徽标、是否对应当前内容（`fresh`）、未过门槛逐条列、`idle / normal / skilled` 各自的胜场与死亡中位、种子数与每局秒数；结果过期时显示「已经过期」提示 | `sim.summary` / `sim.result` / `sim.pass` / `sim.fresh`（schema 2，见 `docs/sim.md`） |
+| 底部 | 一句话输入框 + 4 个快捷词「太难了 / 太简单了 / 加个新东西 / 挺好」，写进 `.game-harness/studio/inbox.jsonl`；显示**未处理条数**，并生成可复制的 AI 指令（含工作区绝对路径与「按 round brief 改一轮」）；处理完 inbox 刷新后计数归零 | `POST /api/inbox` → `{ count, entry, instruction }`；state 的 `inbox_count` / `ai_instruction` |
 
 其它两块：
 
@@ -75,13 +75,15 @@ G2/G3 等快照不能顶替真实达标（例如没有编译/测试/打包记录
 | 方法 路径 | 说明 |
 | --- | --- |
 | `GET /` | 单页 HTML（`lib/studio-page.mjs`） |
-| `GET /api/state` | 页面需要的全部状态（含 `stage / stale / rebuild / sim / last_restore_at / facts / shots.from_index`）；先刷新自动重建任务 |
+| `GET /api/state` | 页面需要的全部状态（含 `stage / stale / rebuild / sim{summary,result,pass,fresh} / last_restore_at / facts / shots.from_index / inbox_count / ai_instruction / export{ready,dir,last}`）；先刷新自动重建任务 |
 | `GET /api/snapshots` | `{ snapshots, versions }` 列表 |
 | `POST /api/snapshots/restore` `{ seq }` | 回退前自动存一份当前状态，文件逐字节回到快照，返回 `restored_seq / before_seq / file_count / rebuild_job_id / rebuild_reason / message` |
 | `POST /api/playtests` `{ fun, minutes, stuck, bored, wish, note, build_label }` | 追加试玩记录，返回 `playtest` 与 `compare { fun_before, fun_after, delta }` |
 | `POST /api/launch` | 启动构建好的 exe（单实例；没有包或 `stale.build` 时 409 + 一句人话），进程退出时记录结束时间与分钟数 |
 | `GET /api/doctor` | 4 项人话自检：Node 环境 / Unity 编辑器 / 游戏工程 / 能运行的包 |
-| `POST /api/inbox` `{ text, kind }` | 底部输入框与「让 AI 修」写进 `.game-harness/studio/inbox.jsonl` |
+| `POST /api/inbox` `{ text, kind }` | 底部输入框与「让 AI 修」追加进 `.game-harness/studio/inbox.jsonl`，返回 `{ ok, count, entry, instruction, message }`；未处理计数只算没有 done 标记的条目 |
+| `POST /api/export` | 把当前 `Builds/Windows` 全部文件 + 根目录 `怎么运行.txt` 零依赖打成 zip，写到 `exports/<游戏名>-第N版.zip`，写 `.game-harness/studio/export.json`；没有 `GameHarness.exe` 返回 409 人话 |
+| `POST /api/export/open` | 用系统文件管理器打开 `exports` 文件夹，返回目录路径 |
 | `GET /api/shot?which=latest\|previous` | 截图原图（`image/png`）；按归属与回退时间过滤，不满足返回 404 |
 
 ## 状态怎么算（都在 `lib/studio.mjs`）
@@ -90,7 +92,9 @@ G2/G3 等快照不能顶替真实达标（例如没有编译/测试/打包记录
 - **已确认**：只看正式预设 `unity_compile / unity_editmode_tests / unity_playmode_tests / unity_build_windows` 的记录（编辑器桥的临时动作不算），按时间取最新；测试要求 `total > 0 / failed = 0 / passed = total`，四项都要求晚于最近一次回退。最新一次失败/超时才显示「出错」卡片（自动重新打包失败用专门文案）。
 - **截图**：见上「截图归属」。
 - **回到上一版**：见上「回退后过期」。
-- **机器人试跑**：读 `.game-harness/sim/latest.json` 用 `formatSimResult` 生成四行摘要；文件缺失或格式不认识时 `sim=null`，页面显示「还没跑过机器人试跑」。
+- **机器人试跑**：读 `.game-harness/sim/latest.json`（schema 2）用 `formatSimResult` 生成摘要，并给出 `pass`（`verdict.pass`）与 `fresh`（`content_hash` 是否等于当前 `survivor-content.json` 字节 SHA256）；文件缺失或格式不认识时 `sim=null`，页面显示「还没跑过机器人试跑」。
+- **收件箱与 AI 指令**：`inbox_count` 只算未标 done 的条目；`ai_instruction` 是含工作区绝对路径与「按 round brief 改一轮」的固定指令；AI 收尾用 `game_inbox_done` 或 `round done <id>` 追加 done 标记（不删原记录），刷新页面后 `inbox_count` 归零并显示新版本。
+- **导出**：`export.ready` 看当前有没有 `Builds/Windows/GameHarness.exe`；`export.last` 读 `.game-harness/studio/export.json`（文件不存在时为 `null`）。
 
 ## 真实检查（`examples/survivor-slice`，2026-12-24）
 
@@ -98,15 +102,19 @@ G2/G3 等快照不能顶替真实达标（例如没有编译/测试/打包记录
 $ node bin/game-harness.mjs studio --workspace examples\survivor-slice --no-open
 studio 已启动：http://127.0.0.1:<端口>/
 
-GET /api/state（节选，真实返回）
-stage: 1「能玩了」
-facts: { exe_exists: true, content_ready: true, content_count: 27, enabled_modules: 0, tests: 14/14, compile_ok: true, build_ok: true, shot_count: 3, last_restore_at: 0 }
+GET /api/state（节选，2026-12-24 v4 端到端演练后的真实返回）
+version: 3「装上模组：开始/结算菜单文案包」
+stage: 2「有内容了」（enabled_modules: 1）
+facts: { exe_exists: true, content_ready: true, content_count: 27, enabled_modules: 1, tests: 14/14, compile_ok: true, build_ok: true, shot_count: 6, last_restore_at: 0 }
 stale: { build: false, tests: false, shots: false }
-shots: { count: 3, from_index: false }  // 该示例尚无 previews/index.json，退回 mtime
-restore: null                          // 只有 1 个版本，不再拿第二份快照兜底
-sim: 机器人试跑：胜利 · 用时 300.0 秒 ...（见 docs/sim.md）
+inbox_count: 0
+sim: { pass: true, fresh: true, summary: '机器人试跑：达标 · 对应当前内容 · 30 局（3 个机器人 × 10 个种子 × 300 秒）…' }
+shots: { count: 6, from_index: true, latest: '/api/shot?which=latest&v=…', previous: '/api/shot?which=previous&v=…' }
+export: { ready: true, last: { relative: 'exports/割草幸存者·第一切片-第3版.zip', seq: 3, bytes: 38010385 } }
 ```
 
+- `.game-harness/previews/index.json` 现有 3 条版本绑定：v1（第 3 波史莱姆血量 1.2→1.1 的意图截图）、v2（第 5 波蝙蝠血量 1.25→1.2 的意图截图）、v3（装 `menu-pack` 的模组截图，`snapshot_seq: 7`）。`selectStudioShots(ws, 3)` 的 `latest` 是 `version_seq: 3` 的模组截图，`previous` 是 `version_seq: 2` 的意图截图，`from_index: true`；`GET /api/shot?which=latest|previous` 均返回 200 `image/png`（33675 / 32755 字节）。
+- v4 闭环实测：`POST /api/inbox` 写入 `ib-1` → `round brief` 读到未处理 1 条与旧版摘要 → 真跑 `intent tune_wave`（`job-my0xlom4-ee96` 14/14、`job-my0xlxof-d038` 打包）→ `version add` 第 2 版 → `round done ib-1`（原始两条记录保留，追加 done 标记）→ `/api/state` 刷新为第 2 版、`inbox_count: 0`、`sim.pass/fresh: true` → `POST /api/playtests` 记录 4 问 → `POST /api/export` 导出第 2 版 zip（38010106 字节、171 个文件），解压到临时目录后跑 `GameHarness.exe -gh-smoke` 退出 0 且日志有 `survivor-smoke-ok`；随后导出第 3 版 zip（38010385 字节）并同样解压 smoke 通过。逐条三态见 `docs/e2e-run.md`。
 - 已用临时副本跑过：回退后 `stale.build/tests/shots` 全为 true、四项可信度全 false、`/api/launch` 返回 409、旧截图 `/api/shot` 返回 404；补齐回退后的新测试/打包/截图记录后三项 stale 清除、阶段回到「能玩了」。
 - 阶段阈值单测覆盖：内容 27 且 0 模组时停在阶段 1；内容加到 30 或装 1 个模组到阶段 2；当前版本 3 条 `fun ≥ 3` 试玩到阶段 3（`fun < 3` 与旧版本试玩不算）；G2/G3 快照不能顶替真实记录；G4/G5 规则按表生效。
 - 截图归属单测覆盖：即使旧版文件 mtime 更新，index 仍把 `latest` 绑定当前版本、`previous` 绑定上一版本；当前版本无归属截图时 `latest=null`；无 index 时退回 mtime；意图动词与模组的成功截图会写入 index 并带 `version_seq/snapshot_seq`。
@@ -116,7 +124,7 @@ sim: 机器人试跑：胜利 · 用时 300.0 秒 ...（见 docs/sim.md）
 ## 验证
 
 ```powershell
-npm run check   # 含 lib/studio.mjs、lib/studio-page.mjs、lib/previews.mjs、lib/sim.mjs
+npm run check   # 含 lib/studio.mjs、lib/studio-page.mjs、lib/previews.mjs、lib/sim.mjs、lib/inbox.mjs、lib/round.mjs、lib/export.mjs
 npm test        # 以实际输出为准（本轮含新增回退 stale/阶段/截图归属/机器人/启动器单测）
 ```
 
@@ -141,8 +149,7 @@ npm test        # 以实际输出为准（本轮含新增回退 stale/阶段/截
 ## 边界（仍未做/未验证）
 
 - 自动重新打包在真实 Unity 工程上完整从回退到新截图入索引的端到端流程未在测试中运行（单测用注入的 job 与截图函数；真实 Unity 重建链路需要本机 Unity 且耗时长）。
-- `发给朋友` 只是占位按钮；底部输入与「让 AI 修」只写收件箱文件，studio 本身不含 AI，由下一轮代理读取。
-- 试玩固定启动 `UnityProject/Builds/Windows/GameHarness.exe`，不支持自定义路径/多平台；同一时间只跑一局。
-- 服务只监听 127.0.0.1、无登录；回退/试玩只应单人在本机使用。
-- 真人多轮试玩（≥3 人 × 10 分钟）仍未验证；机器人试跑只能说明规则层能打完，不代表真人体验。
-- 页面新卡片与回退提示只做了 DOM/接口/文案单测，没有重新做无头浏览器肉眼截图复核。
+- 试玩固定启动 `UnityProject/Builds/Windows/GameHarness.exe`，不支持自定义路径/多平台；同一时间只跑一局。端到端演练用 `POST /api/playtests` 提交了 4 问记录，没有通过页面点「▶ 试玩」并真人玩满 10 分钟（见 `docs/e2e-run.md`）。
+- 服务只监听 127.0.0.1、无登录；回退/试玩/导出只应单人在本机使用。`/api/export/open` 只调用系统文件管理器打开固定的 `exports` 目录。
+- 真人多轮试玩（≥3 人 × 10 分钟）仍未验证；机器人试跑只能说明规则层能达标，不代表真人体验。
+- 页面新卡片（达标/不达标、过期提示、AI 指令框、导出路径与打开文件夹）只做了接口/DOM/文案单测，没有重新做无头浏览器肉眼截图复核。

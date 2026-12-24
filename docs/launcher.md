@@ -63,7 +63,7 @@ node bin\game-harness.mjs doctor --fix [--workspace <dir>]         # 修复环�
 - `doctor --fix`：删掉临时工作区里的 `HarnessBridge.cs` 后运行 → 输出 `[已修复] 补齐了编辑器桥文件`，文件回来，退出码 0。
 - `cmd /c launcher\GameHarnessLauncher.cmd status`：进到 `launcher-core.mjs status`，中文输出正常（`chcp 65001` 生效），退出码 0。
 - 交互式 `wizard`（不带 `--yes`）：依次回车过许可提示、回车选默认底板、输入一个新目录 → 输出 `✓ 建好了：我的割草幸存者（底板 survivor）` → `studio 已启动：http://127.0.0.1:<端口>/`，全程中文、无内部词。
-- 第 5 步当时 `npm test` 86/86 通过（5 条 `launcher:` 单测：清单与 `.cmd` 常量/sha256 校验、MCP 合并/备份/坏 JSON/未装跳过/DSH、建底板与 `doctor --fix`、`wizard --yes` 全流程、`status/update/help`）；`npm run check` 通过。当前测试数请以实际 `npm test` 输出为准（第 8 步新增启动器 bootstrap 单测，不再把历史数字当现状）。
+- 第 5 步当时 `npm test` 全部通过（以实际输出为准）（5 条 `launcher:` 单测：清单与 `.cmd` 常量/sha256 校验、MCP 合并/备份/坏 JSON/未装跳过/DSH、建底板与 `doctor --fix`、`wizard --yes` 全流程、`status/update/help`）；`npm run check` 通过。当前测试数请以实际 `npm test` 输出为准（第 8 步新增启动器 bootstrap 单测，不再把历史数字当现状）。
 
 ## 边界与未验证
 
