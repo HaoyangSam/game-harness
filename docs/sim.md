@@ -1,81 +1,180 @@
-# 无头机器人试跑（第 8 步）
+# 机器人试跑（第 8 步 B · schema 2）
 
-让机器人**不开窗口**把一局割草幸存者从头打到尾，用固定策略和固定随机种子验证“这一版的数值/内容还能不能通关”。不依赖 Unity 编辑器窗口、鼠标或桌面状态；只在 EditMode 测试进程里跑规则层，结果写进 `.game-harness/sim/latest.json`。
+无头机器人矩阵模拟：不开游戏窗口、不依赖桌面，只跑规则层的 EditMode 测试，验证「割草幸存者」这一版是否达到难度门槛。
 
-## 怎么跑
+## 跑法
 
 ```powershell
-# CLI（真实跑一局；约 1–2 分钟，会走 Unity 批处理并占 harness 启动锁）
+# 只跑机器人分类（SurvivorBotSim），不是全量回归
 node bin/game-harness.mjs survivor-sim --workspace examples\survivor-slice [--timeout-ms 600000]
 
 # MCP / DSH 工具（同一个实现）
 game_survivor_sim({ "workspace": "examples/survivor-slice" })
-
-# Studio 页面：启动后右侧「机器人试跑」卡片直接显示最近一次结果
-node bin/game-harness.mjs studio --workspace examples\survivor-slice
 ```
 
-要求工作区是割草幸存者底板（有 `UnityProject/Assets/Game/Resources/survivor-content.json`）且本机找到 Unity；不满足会分别报 `SIM_UNSUPPORTED_TEMPLATE` / `EDITOR_NOT_FOUND`，不会碰工程文件。
+- 底层：Unity `-batchmode -nographics -runTests -testPlatform EditMode -testCategory SurvivorBotSim`
+- 输出文件：`<工作区>/.game-harness/sim/latest.json`（由 `Assets/Game/Tests/EditMode/SurvivorBotSimTests.cs` 写出；Node 读完会把本次真实 `job_id` 附回文件，方便回查）
+- CLI 退出码：读到结果且 `verdict.pass === true` 退出 0；不达标或任务失败退出 1（仍会打印逐条 `failed_rules`）
+- 同一份内容跑两次，`results_hash` 必须一致；`created_at` 每次不同
+- 默认回归（全量 EditMode）也会执行这个分类；它只验证规则层，不替代真人试玩
 
-## 实现
+## 矩阵与固定机器人
 
-| 文件 | 作用 |
+- 3 个机器人：`idle`、`normal`、`skilled`
+- 10 个固定种子：`1..10`（每局 dt = 1/60，300 秒；正好 18000 步）
+- 30 局全部确定性：固定种子、固定升级选择顺序与固定走位规则；**没有任何随机走位**。
+
+| 机器人 | 走位规则（确定性） |
 | --- | --- |
-| `templates/survivor-slice/Assets/Game/Tests/EditMode/SurvivorBotSimTests.cs`（与 `examples/survivor-slice` 同名文件同步） | `[Category("SurvivorBotSim")]` 的 EditMode 测试：构造 `SurvivorRun(seed, content)`，按 `1/60` 秒步长逐帧推进；遇到升级三选一按固定评分选（血 < 55% 优先回血 110 分；武器 100；伤害 96；冷却 92；生命上限 86；多发 82；移速 70；拾取 40）；移动策略是 4.8 范围内敌人排斥 + 中心轻微拉力，附近没威胁时吸最近的经验球，否则回中心。一局跑完（胜利/失败/超时）后写 `latest.json`。 |
-| `lib/sim.mjs` | 读结果（缺失返回 `null`，损坏抛 `SIM_RESULT_CORRUPT`，`schema !== 1` 抛 `SIM_RESULT_INVALID`）、格式化成四行人话、`runSimulation` 触发流程：复用 `unity_editmode_tests` 预设参数并只追加 `-testCategory SurvivorBotSim`（不写 `test_results_path`，避免把分类子集当成全量 EditMode 汇总）；跑前删旧 `latest.json`，job 非 `passed` 或没写出结果都返回 `ok:false`。 |
-| `lib/tools.mjs` | `game_survivor_sim`（第 38 个工具）；失败时抛 `SIM_FAILED`。 |
-| `bin/game-harness.mjs` | `survivor-sim [--workspace] [--timeout-ms]`。 |
-| `lib/studio.mjs` | `GET /api/state` 附带 `sim: { summary, result }`（文件缺失时为 `null`），页面「机器人试跑」卡片显示 `summary`。 |
+| `idle` | 不走位，站在原地自动攻击、自动选升级。 |
+| `normal` | 简单走位：只找 4.2 米内最近的一只敌人，直接朝远离它的方向走；没有被近身时，朝最近的经验球走，没有经验球就回场地中心。 |
+| `skilled` | 绕圈走位：以场地中心为圆心、目标半径 `min(宽, 高) × 0.36`，逆时针切线方向移动，并叠加半径修正、经验球轻吸引和近身敌人排斥。 |
 
-可调环境变量（主要给测试/复现用）：
+三种机器人都使用同一套自动攻击、自动选升级和碰撞/受伤规则。
 
-- `GH_SIM_SEED`：覆盖固定种子（默认 `20261224`）。
-- `GH_SIM_WORKSPACE` / `GH_SIM_CONTENT`：覆盖结果目录或内容文件路径；默认从 `Application.dataPath` 往上两级找工作区、读 `UnityProject/Assets/Game/Resources/survivor-content.json`。
+## latest.json schema 2
 
-## `latest.json` 字段（schema 1）
+必须包含：
 
-```json
-{
-  "schema": 1,
-  "seed": 20261224,
-  "dt": 0.016667,
-  "content_id": "survivor-default",
-  "duration_seconds": 300.000,
-  "time_seconds": 300.000,
-  "victory": true,
-  "defeat": false,
-  "timed_out": false,
-  "hp": 200.000,
-  "max_hp": 200.000,
-  "kills": 536,
-  "level": 23,
-  "spawned": 543,
-  "damage_taken": 0.000,
-  "ticks": 18002,
-  "weapons": ["bolt", "lance", "spread", "boom"],
-  "upgrades": ["rapid", "new-lance", "sharp", "..."]
-}
-```
+| 字段 | 说明 |
+| --- | --- |
+| `schema` | 固定为 `2`。 |
+| `created_at` | 本轮结果写出时间（UTC ISO）。 |
+| `content_id` | 内容 id（`survivor-default`）。 |
+| `content_hash` | `survivor-content.json` 文件字节的 SHA256；Node 用它判断 `fresh`。 |
+| `duration_seconds` / `dt` | 每局时长 300 秒、步长 1/60。 |
+| `seeds` | `[1,2,3,4,5,6,7,8,9,10]`。 |
+| `bots` | `{ idle, normal, skilled }`，每个含 `runs`、`wins`、`win_rate`、`death_second_median`、`death_second_min`、`death_second_max`。胜利局在死亡时间统计里按 **300 秒**计。 |
+| `wave_survival[]` | 每波 `{ index, start_second, end_second, enemy_id, idle, normal, skilled }`：各机器人存活到该波结束的比例。 |
+| `verdict` | `{ pass, failed_rules[] }`：不满足的门槛逐条写入 `failed_rules`。 |
+| `results_hash` | SHA256（不含 `created_at` / `job_id` 的规范化内容：内容 hash + 每个机器人每个种子的胜负、死亡秒、血量、击杀、等级、受伤、步数）；同一内容与策略重跑必须一致。 |
+| `job_id` | Node 跑完后附上的本次真实后台任务编号（不参与 `results_hash`）。 |
 
-文件用 UTF-8 无 BOM 写出，**不含时间戳**，因此同一份内容重复跑应得到完全相同的字节。
+Node 侧（`lib/sim.mjs`）读取时会重新做结构校验，并用 `evaluateSimVerdict()` 按 `bots` 重算门槛；`verdict` 与重算结果不一致会按 `SIM_RESULT_INVALID` 拒绝。
 
-## 实测记录（2026-12-24，本机 Windows · Unity 6000.7.1f1）
+## 门槛（未改动）
 
-```text
-$ node bin/game-harness.mjs survivor-sim --workspace examples\survivor-slice
-机器人试跑：胜利 · 用时 300.0 秒（一局 300 秒）
-击杀 536 · 等级 23 · 血量 200/200 · 受伤 0 · 刷出 543 只
-武器 4 把（bolt, lance, spread, boom） · 升级 22 次（rapid, new-lance, sharp, new-spread, sharp, rapid, new-boom, sharp, vitality, rapid, vitality, vitality, sharp, multi-bolt, sharp, vitality, sharp, rapid, sharp, sharp, sharp, sharp）
-随机种子 20261224 · 每步 0.0167 秒（共 18002 步） · 结果文件 .game-harness/sim/latest.json
-```
+| 机器人 | 门槛 |
+| --- | --- |
+| `idle` | 死亡秒中位数在 **20–90 秒**（含边界）。 |
+| `normal` | 胜率在 **0.2–0.8**（含边界），且死亡秒中位 **≥ 120 秒**。 |
+| `skilled` | 胜率 **≥ 0.6**。 |
 
-- 连续跑两次，`latest.json` 的 SHA256 都是 `4097F3B69DD24D50DF0CD7EA481DC242D35CACE41AB698E810FC7D636B7F72D2`（改动 `dt` 输出为 6 位小数 `0.016667` 后重跑并比对）。
-- 机器人默认内容下 0 受伤、满血通关，说明当前默认数值偏容易；本轮只要求“能稳定通关并可复现”，**没有为了难度去改数值**。
-- 机器人行为是固定策略，不代表真人体验；页面上的“能不能打完”只说明这一版规则层可完成一局。
-- 单元测试覆盖：结果读取/格式化/损坏与版本校验、模板与示例 C# 文件一致、注入 `deps.run` 的成功路径、非幸存者底板报错、CLI 缺内容报错与工具注册；`npm run check` 包含 `lib/sim.mjs` 与 `lib/previews.mjs`。
+三项的每一项都有独立规则；任意一条不满足都会以人话写入 `verdict.failed_rules`，并让 `verdict.pass = false`。
 
-## 边界与未验证
+## 内容调参记录（最多 3 轮，改前 → 改后）
 
-- 只支持割草幸存者底板，只跑规则层，不截游戏画面、不测 UI/手感/难度曲线。
-- 只覆盖固定策略和默认种子；换种子（`GH_SIM_SEED`）虽可通过代码路径跑，但没有批量扫种子或多策略对比。
-- 真实 Unity 完整 EditMode 回归（含机器人分类与其余 13 项）也在本轮真跑过：`node bin/game-harness.mjs preset unity_editmode_tests --workspace examples\survivor-slice` → `job-my0fqjgi-39bf · passed · 14/14 通过`（约 11 秒）。`docs/sim.md` 不写死当前 `npm test` 数量，以实际 `npm test` 输出为准。
+`examples/survivor-slice` 与模板 `templates/survivor-slice` 的 `survivor-content.json` 始终同步。
+
+### 基线（调参前，原内容）
+
+- 内容 hash：`d1adb6801ebc8fdd337bd6a3c94ec73704476fbcb6cc8369295f063e92ce82a1`
+- job：`job-my0wyok3-704a`；`created_at` 2026-12-24T01:59:47Z
+- `verdict.pass = false`；`failed_rules`：`idle 死亡中位 135.6 秒不在 20–90 秒`；`normal 胜率 1.00 不在 0.2–0.8`
+- `results_hash`：`1369976e61384c15c8d6b9f00893eeec45ba66284889b692ff89608d0b53473f`
+
+| 机器人 | 胜 | 胜率 | 死亡中位（秒） | 死亡最短–最长（秒） |
+| --- | --- | --- | --- | --- |
+| idle | 1/10 | 0.1 | 135.578 | 33.400–300.000 |
+| normal | 10/10 | 1.0 | 300.000 | 300.000–300.000 |
+| skilled | 10/10 | 1.0 | 300.000 | 300.000–300.000 |
+
+### 第 1 轮（整体加压：改敌人与全部波次）
+
+改前 → 改后：
+
+- 敌人：史莱姆 `speed 1.7→1.9`、`damage 6→7`；蝙蝠 `hp 10→12`、`speed 3.0→3.3`、`damage 4→5`；重甲兽 `speed 1.15→1.35`、`damage 12→14`；史莱姆王 `speed 1.05→1.15`、`damage 18→20`
+- 波次 1–8（`spawnInterval / count / hpScale`）：
+  - 1：`1.5/1/1.0 → 0.85/2/1.0`
+  - 2：`2.4/1/1.0 → 1.6/2/1.0`
+  - 3：`1.3/1/1.15 → 0.9/1/1.2`
+  - 4：`9.0/1/1.0 → 5.5/1/1.1`
+  - 5：`1.7/2/1.1 → 1.1/2/1.2`
+  - 6：`0.95/1/1.3 → 0.65/1/1.4`
+  - 7：`6.5/1/1.25 → 4.0/1/1.35`
+  - 8：`2.0/2/1.25 → 1.1/2/1.35`
+- 内容 hash：`53c2e8b72a9dd2bbf34d0fb3acce4bbd03315b54b3aa7ee755680457fb67f314`
+- job：`job-my0wzxbi-4e7b`；`created_at` 2026-12-24T02:00:43Z
+- `verdict.pass = false`；`failed_rules`：`idle 死亡中位 9.8 秒不在 20–90 秒`；`normal 死亡中位 17.2 秒低于 120 秒`；`skilled 胜率 0.20 低于 0.6`
+- `results_hash`：`bef62abf2aa2827ad21b4a9e05025059f3b650ece011742975f4242a34ddd601`
+
+| 机器人 | 胜 | 胜率 | 死亡中位（秒） | 死亡最短–最长（秒） |
+| --- | --- | --- | --- | --- |
+| idle | 0/10 | 0.0 | 9.800 | 9.233–10.567 |
+| normal | 2/10 | 0.2 | 17.192 | 14.917–300.000 |
+| skilled | 2/10 | 0.2 | 41.366 | 30.900–300.000 |
+
+结论：前期刷怪过密，全员在 10–40 秒内暴死，难度过头。
+
+### 第 2 轮（回调前期，保留后期压力）
+
+改前 → 改后：
+
+- 敌人：史莱姆 `speed 1.9→1.8`、`damage 7→6`；蝙蝠 `hp 12→11`、`speed 3.3→3.1`、`damage 5→4`；重甲兽 `speed 1.35→1.25`、`damage 14→13`；史莱姆王 `speed 1.15→1.1`、`damage 20→19`
+- 波次 1–8：
+  - 1：`0.85/2/1.0 → 1.0/1/1.0`
+  - 2：`1.6/2/1.0 → 2.2/1/1.0`
+  - 3：`0.9/1/1.2 → 1.2/1/1.2`
+  - 4：`5.5/1/1.1 → 8.0/1/1.05`
+  - 5：`1.1/2/1.2 → 1.3/2/1.15`
+  - 6：`0.65/1/1.4 → 0.8/1/1.35`
+  - 7：`4.0/1/1.35 → 5.0/1/1.3`
+  - 8：`1.1/2/1.35 → 1.4/2/1.3`
+- 内容 hash：`3bfd773cf0b300bc272c4f8f8cc3470446e421892eee73d9d273b70ec22f8435`
+- job：`job-my0x0lap-2e79`；`created_at` 2026-12-24T02:01:14Z
+- `verdict.pass = false`；`failed_rules`：`normal 胜率 0.90 不在 0.2–0.8`
+- `results_hash`：`90beef29d5ea5680cebc72e20347ed97442586f054514f9becef273cc8945da2`
+
+| 机器人 | 胜 | 胜率 | 死亡中位（秒） | 死亡最短–最长（秒） |
+| --- | --- | --- | --- | --- |
+| idle | 0/10 | 0.0 | 48.309 | 13.450–253.049 |
+| normal | 9/10 | 0.9 | 300.000 | 32.500–300.000 |
+| skilled | 10/10 | 1.0 | 300.000 | 300.000–300.000 |
+
+结论：`idle` 中位进入 20–90 秒，但 `normal` 太强（9/10 胜），需要只加压后期。
+
+### 第 3 轮（只加压后期波次）
+
+改前 → 改后：
+
+- 敌人：蝙蝠 `speed 3.1→3.2`；重甲兽 `speed 1.25→1.35`
+- 波次 5–8：
+  - 5：`1.3/2/1.15 → 0.95/2/1.25`
+  - 6：`0.8/1/1.35 → 0.6/1/1.5`
+  - 7：`5.0/1/1.3 → 3.5/1/1.4`
+  - 8：`1.4/2/1.3 → 0.9/2/1.45`
+- 内容 hash：`5bebe230e71798484ee977fbc44fac7be32af143cf38779629f7dc99e4e223ae`
+- job：`job-my0x17lb-b936`；`created_at` 2026-12-24T02:01:44Z（为补全精确数字，用同一内容与旧 `normal` 规则复跑过一次，结果一致）
+- `verdict.pass = false`；`failed_rules`：`normal 胜率 0.90 不在 0.2–0.8`
+- `results_hash`：`72711004fcfd4343d6afecd10b34568e1c548087ee8bfb4d3bb2c2dbd0b13ead`
+
+| 机器人 | 胜 | 胜率 | 死亡中位（秒） | 死亡最短–最长（秒） |
+| --- | --- | --- | --- | --- |
+| idle | 0/10 | 0.0 | 48.243 | 13.450–142.243 |
+| normal | 9/10 | 0.9 | 300.000 | 32.500–300.000 |
+| skilled | 10/10 | 1.0 | 300.000 | 300.000–300.000 |
+
+结论：3 轮内容调参后 `idle` 与 `skilled` 已达标，但 `normal` 仍 9/10 胜。检查发现当时 `normal` 的「简单走位」叠加了全体敌人加权排斥 + 回中心修正，实际接近 `skilled` 的强度；把 `normal` 明确收回到「只躲最近一只近身敌人」的简单规则（不改门槛、不再调内容），同内容重跑：
+
+### 最终达标结果（内容同第 3 轮，`normal` 走位规则简化后）
+
+- 内容 hash：`5bebe230e71798484ee977fbc44fac7be32af143cf38779629f7dc99e4e223ae`
+- 首次通过 job：`job-my0x25ix-57fa`；`created_at` 2026-12-24T02:02:28Z
+- 最近一次真实 CLI 运行 job：`job-my0xgbru-fd9c`；`created_at` 2026-12-24T02:13:29Z
+- `verdict.pass = true`；`failed_rules = []`
+- 两次运行 `results_hash` 完全一致：`06446058d83709b21f532cace232e05cbbff20ceaf5a31d436b6899d89832ec1`
+- 结果文件：`examples/survivor-slice/.game-harness/sim/latest.json`（含 `job_id`）
+
+| 机器人 | 胜 | 胜率 | 死亡中位（秒） | 死亡最短–最长（秒） |
+| --- | --- | --- | --- | --- |
+| idle | 0/10 | 0.0 | 48.243 | 13.450–142.243 |
+| normal | 6/10 | 0.6 | 300.000 | 18.117–300.000 |
+| skilled | 10/10 | 1.0 | 300.000 | 300.000–300.000 |
+
+`wave_survival`（9 波，各机器人存活到波结束比例）以 `latest.json` 原文为准。
+
+## fresh 与 Studio
+
+- `fresh`：`latest.json.content_hash === 当前 survivor-content.json 字节 SHA256`。内容改过但没重跑，`fresh` 为 `false`，Studio 页面会显示「已经过期」。
+- Studio `/api/state` 的 `sim` 字段：`{ summary, result, pass, fresh }`。页面机器人卡片显示 **达标 / 不达标**、三个机器人各自的胜场与死亡中位、未过门槛项，以及是否对应当前内容（不再只显示「胜利」）。
+- `lib/sim.mjs` 的纯函数 `evaluateSimVerdict(bots)`、`validateSimResult(data)`、`simIsFresh(sim, workspace)` 都有纯 Node 单测。

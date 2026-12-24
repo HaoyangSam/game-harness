@@ -1,20 +1,135 @@
 {
-  "schema": 1,
-  "seed": 20261224,
-  "dt": 0.016667,
+  "schema": 2,
+  "created_at": "2026-12-24T02:13:29Z",
   "content_id": "survivor-default",
-  "duration_seconds": 300.000,
-  "time_seconds": 300.000,
-  "victory": true,
-  "defeat": false,
-  "timed_out": false,
-  "hp": 200.000,
-  "max_hp": 200.000,
-  "kills": 536,
-  "level": 23,
-  "spawned": 543,
-  "damage_taken": 0.000,
-  "ticks": 18002,
-  "weapons": ["bolt", "lance", "spread", "boom"],
-  "upgrades": ["rapid", "new-lance", "sharp", "new-spread", "sharp", "rapid", "new-boom", "sharp", "vitality", "rapid", "vitality", "vitality", "sharp", "multi-bolt", "sharp", "vitality", "sharp", "rapid", "sharp", "sharp", "sharp", "sharp"]
+  "content_hash": "5bebe230e71798484ee977fbc44fac7be32af143cf38779629f7dc99e4e223ae",
+  "duration_seconds": 300,
+  "dt": 0.016667,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "bots": {
+    "idle": {
+      "runs": 10,
+      "wins": 0,
+      "win_rate": 0,
+      "death_second_median": 48.243,
+      "death_second_min": 13.45,
+      "death_second_max": 142.243
+    },
+    "normal": {
+      "runs": 10,
+      "wins": 6,
+      "win_rate": 0.6,
+      "death_second_median": 300,
+      "death_second_min": 18.117,
+      "death_second_max": 300
+    },
+    "skilled": {
+      "runs": 10,
+      "wins": 10,
+      "win_rate": 1,
+      "death_second_median": 300,
+      "death_second_min": 300,
+      "death_second_max": 300
+    }
+  },
+  "wave_survival": [
+    {
+      "index": 1,
+      "start_second": 0,
+      "end_second": 60,
+      "enemy_id": "slime",
+      "idle": 0.5,
+      "normal": 0.6,
+      "skilled": 1
+    },
+    {
+      "index": 2,
+      "start_second": 45,
+      "end_second": 130,
+      "enemy_id": "bat",
+      "idle": 0.1,
+      "normal": 0.6,
+      "skilled": 1
+    },
+    {
+      "index": 3,
+      "start_second": 60,
+      "end_second": 180,
+      "enemy_id": "slime",
+      "idle": 0,
+      "normal": 0.6,
+      "skilled": 1
+    },
+    {
+      "index": 4,
+      "start_second": 70,
+      "end_second": 300,
+      "enemy_id": "brute",
+      "idle": 0,
+      "normal": 0.6,
+      "skilled": 1
+    },
+    {
+      "index": 5,
+      "start_second": 120,
+      "end_second": 240,
+      "enemy_id": "bat",
+      "idle": 0,
+      "normal": 0.6,
+      "skilled": 1
+    },
+    {
+      "index": 6,
+      "start_second": 180,
+      "end_second": 300,
+      "enemy_id": "slime",
+      "idle": 0,
+      "normal": 0.6,
+      "skilled": 1
+    },
+    {
+      "index": 7,
+      "start_second": 200,
+      "end_second": 300,
+      "enemy_id": "brute",
+      "idle": 0,
+      "normal": 0.6,
+      "skilled": 1
+    },
+    {
+      "index": 8,
+      "start_second": 240,
+      "end_second": 300,
+      "enemy_id": "bat",
+      "idle": 0,
+      "normal": 0.6,
+      "skilled": 1
+    },
+    {
+      "index": 9,
+      "start_second": 240,
+      "end_second": 241,
+      "enemy_id": "king",
+      "idle": 0,
+      "normal": 0.6,
+      "skilled": 1
+    }
+  ],
+  "verdict": {
+    "pass": true,
+    "failed_rules": []
+  },
+  "results_hash": "06446058d83709b21f532cace232e05cbbff20ceaf5a31d436b6899d89832ec1",
+  "job_id": "job-my0xgbru-fd9c"
 }
