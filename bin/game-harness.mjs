@@ -4,6 +4,7 @@
  * Shares the exact tool catalog used by the DeepSeek Harness plugin.
  */
 import fs from 'node:fs'
+import readline from 'node:readline'
 import { callTool, tools } from '../lib/tools.mjs'
 import { startMcpStdio } from '../lib/mcp.mjs'
 import { formatScultaRecipes } from '../lib/sculta.mjs'
@@ -19,7 +20,7 @@ import { markInboxDone } from '../lib/inbox.mjs'
 import { readProject } from '../lib/harness.mjs'
 import { buildPresetCommand } from '../lib/engines.mjs'
 import { startJob, waitForJob } from '../lib/jobs.mjs'
-import { runSetup, formatSetupReport, setupExitCode } from '../lib/setup.mjs'
+import { runSetupWithConfirmation, formatSetupReport } from '../lib/setup.mjs'
 
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
@@ -169,16 +170,45 @@ export async function runCli(argv = process.argv.slice(2)) {
       if (flags.workspace !== undefined && (typeof flags.workspace !== 'string' || !flags.workspace)) {
         throw Object.assign(new Error('--workspace 需要一个目录参数。下一步：例如 game-harness setup --workspace "C:\\Games\\MyGame"。'), { code: 'INVALID_INPUT' })
       }
-      const report = await runSetup({
-        check: flags.check === true,
-        dryRun: flags['dry-run'] === true,
-        yes: flags.yes === true,
-        json: flags.json === true,
-        workspace: typeof flags.workspace === 'string' ? flags.workspace : null,
-      })
+      const planStream = flags.json === true ? process.stderr : process.stdout
+      let rl = null
+      const onPlan = (lines) => {
+        for (const line of lines) planStream.write(`${line}\n`)
+      }
+      const ask = async (question) => {
+        rl = readline.createInterface({ input: process.stdin, output: planStream })
+        try {
+          return await new Promise(resolve => rl.question(`${question} `, resolve))
+        } finally {
+          rl.close()
+          rl = null
+        }
+      }
+      let outcome
+      try {
+        outcome = await runSetupWithConfirmation({
+          check: flags.check === true,
+          dryRun: flags['dry-run'] === true,
+          yes: flags.yes === true,
+          json: flags.json === true,
+          workspace: typeof flags.workspace === 'string' ? flags.workspace : null,
+          isTTY: !!process.stdin.isTTY,
+          onPlan,
+          ask,
+        })
+      } finally {
+        if (rl) rl.close()
+      }
+      if (outcome.blocked === 'non_tty' || outcome.cancelled) {
+        if (flags.json === true) console.log(JSON.stringify(outcome.report, null, 2))
+        else console.log(outcome.message)
+        process.exitCode = 2
+        return
+      }
+      const report = outcome.report
       if (flags.json === true) console.log(JSON.stringify(report, null, 2))
       else console.log(formatSetupReport(report))
-      const code = setupExitCode(report)
+      const code = outcome.exitCode
       if (code === 1) {
         const failed = report.actions.find(action => action.status === 'failed')
         const detail = failed ? `${failed.id}：${failed.detail}` : '组件准备失败'

@@ -27,13 +27,20 @@ node bin/game-harness.mjs setup
 
 ```powershell
 node bin/game-harness.mjs setup --check        # 只检测，不改机器
-node bin/game-harness.mjs setup --dry-run      # 只打印将执行的命令（含下载 URL 与 sha256），不执行
-node bin/game-harness.mjs setup --json         # stdout 只输出 JSON
-node bin/game-harness.mjs setup --yes          # 非交互（当前默认即非交互）
+node bin/game-harness.mjs setup --dry-run      # 只打印计划（actions 带 planned: true），不执行、不询问
+node bin/game-harness.mjs setup --json         # stdout 只输出 JSON（交互提示走 stderr）
+node bin/game-harness.mjs setup --yes          # 非交互执行：跳过确认（脚本、CI 与非 TTY 环境必填）
 node bin/game-harness.mjs setup --workspace "D:\Games\MyGame"   # 写入 MCP 配置时带上 --workspace
 ```
 
-默认等于 `--fix`：先检测，能自动的自动处理，不能的列在「还需你手动」里。退出码：`0` 表示必需项全部就绪；`2` 表示还有需要人工处理的项；`1` 表示有失败项或参数错误。已就绪时重复执行不会重装、也不会改写已有配置。
+默认等于 `--fix`，确认语义如下：
+
+- **交互终端（stdin 是 TTY）**：先检测并逐项打印将执行的变更清单（每项一行，命令或 MCP 配置路径），然后只问一次 `确认执行以上 N 项变更？[y/N]`（默认 `N`）。输入 `y` / `yes` 才执行；直接回车或 `N` 不做任何变更、退出码 `2`，并提示「加 --yes 可跳过确认」。没有变更时直接报告就绪，不询问。
+- **非 TTY 且未加 `--yes`**：不做任何变更，退出码 `2`，输出「非交互环境需要 --yes」；`--json` 时仍输出可解析 JSON（含 `confirmation_required: true` 与 `message`）。
+- **加 `--yes`**：不询问、不打印变更清单，直接执行（可用于脚本与自动化）。
+- **`--check` / `--dry-run`**：只检测或只打印计划，不询问、不执行、不修改机器或配置；`--dry-run` 的 actions 带 `planned: true`。
+
+`--fix` 先检测，能自动的自动处理，不能的列在「还需你手动」里。退出码：`0` 表示必需项全部就绪（`ok` / `installed` / `fixed`）；`2` 表示有 `manual` 项、必需项被跳过，或确认被取消 / 非 TTY 缺 `--yes`（需人工，不算失败）；`1` 表示有失败项或参数错误。已就绪时重复执行不会重装、也不会改写已有配置。
 
 手动步骤通常包括：
 

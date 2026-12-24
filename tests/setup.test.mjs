@@ -8,7 +8,7 @@ import {
   CLI_PATH, REPO_ROOT, tempDir, loadManifest, spawnSync,
 } from './helpers.mjs'
 import {
-  runSetup, setupExitCode, formatSetupReport, detectMachine, queryUnityChangeset,
+  runSetup, runSetupWithConfirmation, setupChangeLines, setupExitCode, formatSetupReport, detectMachine, queryUnityChangeset,
   unityHubInstallArgs, nodeBootstrapPlan, SETUP_ACTION_STATUSES, REQUIRED_SETUP_ACTIONS,
   WINGET_HUB_ARGS,
 } from '../lib/setup.mjs'
@@ -294,11 +294,13 @@ test('setup: --dry-run prints commands including download URL and sha256 without
   assert.equal(fetcher.calls.length, 0, '--dry-run 不能下载安装包')
   const node = action(report, 'node')
   assert.equal(node.status, 'skipped')
+  assert.equal(node.planned, true, 'dry-run 计划动作必须有 planned: true')
   assert.ok(node.detail.includes('https://nodejs.org/dist/v22.9.9/node-v22.9.9-x64.msi'))
   assert.ok(node.detail.includes(NODE_SHA))
   assert.match(node.detail, /msiexec \/i/)
   const editor = action(report, 'unity_editor')
   assert.equal(editor.status, 'skipped')
+  assert.equal(editor.planned, true, 'dry-run 计划动作必须有 planned: true')
   assert.match(editor.detail, /--headless install --version 6000\.7\.1f1 --changeset feedface1234/)
   const text = formatSetupReport(report)
   assert.match(text, /组件 \| 状态 \| 版本\/路径\/说明/)
@@ -307,6 +309,168 @@ test('setup: --dry-run prints commands including download URL and sha256 without
   assert.ok(text.includes('https://nodejs.org/dist/v22.9.9/node-v22.9.9-x64.msi'))
   assert.equal(fs.existsSync(path.join(base.tempDir, 'node-v22.9.9-x64.msi')), false)
   assert.equal(setupExitCode(report), 2)
+})
+
+test('setup confirm: TTY answer y prints planned changes once and executes them', async () => {
+  const spy = spawnSpy({ status: 0 })
+  const fetcher = fetchSpy(() => nodePayloadResponse())
+  const home = path.join(tempDir('gh-setup-confirm-'), 'home')
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
+  const configFile = path.join(home, '.claude.json')
+  fs.writeFileSync(configFile, JSON.stringify({ theme: 'dark', mcpServers: {} }, null, 2))
+  const base = makeBase({ nodeVersion: 'v20.1.0', spawn: spy.fn, fetchImpl: fetcher.fn, home, workspace: '/tmp/game-confirm' })
+  const plans = []
+  const questions = []
+  const outcome = await runSetupWithConfirmation({
+    ...base,
+    isTTY: true,
+    onPlan: lines => { plans.push(...lines) },
+    ask: async question => { questions.push(question); return 'y' },
+  })
+  assert.deepEqual(questions, ['确认执行以上 2 项变更？[y/N]'])
+  assert.equal(plans.length, 2)
+  assert.ok(plans.some(line => /msiexec \/i/.test(line)))
+  assert.ok(plans.some(line => line.includes(`MCP 配置：${configFile}`)))
+  assert.equal(outcome.confirmed, true)
+  assert.equal(outcome.exitCode, 0)
+  assert.equal(spy.calls.length, 1)
+  assert.equal(fetcher.calls.length, 1)
+  assert.equal(action(outcome.report, 'node').status, 'installed')
+  assert.equal(action(outcome.report, 'ai_claude_code').status, 'fixed')
+  const written = JSON.parse(fs.readFileSync(configFile, 'utf8'))
+  assert.equal(written.theme, 'dark')
+  assert.ok(written.mcpServers['game-harness'])
+})
+
+test('setup confirm: TTY answer N or empty defaults to N, makes no changes and exits 2', async () => {
+  for (const answer of ['N', '']) {
+    const spy = spawnSpy({ status: 0 })
+    const fetcher = fetchSpy(() => nodePayloadResponse())
+    const home = path.join(tempDir('gh-setup-cancel-'), 'home')
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
+    const configFile = path.join(home, '.claude.json')
+    const original = JSON.stringify({ theme: 'dark', mcpServers: {} }, null, 2)
+    fs.writeFileSync(configFile, original)
+    const base = makeBase({ nodeVersion: 'v20.1.0', spawn: spy.fn, fetchImpl: fetcher.fn, home, workspace: '/tmp/game-cancel' })
+    const plans = []
+    const outcome = await runSetupWithConfirmation({
+      ...base,
+      isTTY: true,
+      onPlan: lines => { plans.push(...lines) },
+      ask: async () => answer,
+    })
+    assert.equal(outcome.cancelled, true)
+    assert.equal(outcome.confirmed, undefined)
+    assert.equal(outcome.exitCode, 2)
+    assert.equal(spy.calls.length, 0, '取消时不能调用安装器')
+    assert.equal(fetcher.calls.length, 0, '取消时不能下载')
+    assert.equal(fs.readFileSync(configFile, 'utf8'), original, '取消时不能写配置')
+    assert.equal(fs.readdirSync(home).filter(name => name.startsWith('.claude.json.bak-')).length, 0)
+    assert.equal(plans.length, 2)
+    assert.match(outcome.message, /加 --yes 可跳过确认/)
+    assert.equal(outcome.report.confirmation_required, true)
+    assert.equal(outcome.report.cancelled, true)
+    assert.equal(outcome.report.ok, false)
+    assert.doesNotThrow(() => JSON.parse(JSON.stringify(outcome.report)))
+  }
+})
+
+test('setup confirm: non-TTY without --yes blocks with exit 2, no spawn, no config write, JSON parseable', async () => {
+  const spy = spawnSpy({ status: 0 })
+  const fetcher = fetchSpy(() => nodePayloadResponse())
+  const home = path.join(tempDir('gh-setup-nontty-'), 'home')
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
+  const configFile = path.join(home, '.claude.json')
+  const original = JSON.stringify({ theme: 'dark', mcpServers: {} }, null, 2)
+  fs.writeFileSync(configFile, original)
+  const base = makeBase({ nodeVersion: 'v20.1.0', spawn: spy.fn, fetchImpl: fetcher.fn, home, workspace: '/tmp/game-nontty' })
+  const outcome = await runSetupWithConfirmation({
+    ...base,
+    isTTY: false,
+    onPlan: () => { throw new Error('非 TTY 不应打印计划清单') },
+    ask: () => { throw new Error('非 TTY 不应询问') },
+  })
+  assert.equal(outcome.blocked, 'non_tty')
+  assert.equal(outcome.exitCode, 2)
+  assert.equal(outcome.message, '非交互环境需要 --yes')
+  assert.equal(spy.calls.length, 0)
+  assert.equal(fetcher.calls.length, 0)
+  assert.equal(fs.readFileSync(configFile, 'utf8'), original)
+  assert.equal(action(outcome.report, 'node').planned, true)
+  assert.equal(action(outcome.report, 'ai_claude_code').planned, true)
+  assert.equal(outcome.report.confirmation_required, true)
+  assert.equal(outcome.report.ok, false)
+  const parsed = JSON.parse(JSON.stringify(outcome.report))
+  assert.equal(parsed.message, '非交互环境需要 --yes')
+  assert.ok(Array.isArray(parsed.actions))
+  assert.ok(parsed.machine)
+
+  const readySpy = spawnSpy({ status: 0 })
+  const ready = await runSetupWithConfirmation({ ...makeBase({ spawn: readySpy.fn, fetchImpl: fetchSpy(() => nodePayloadResponse()).fn }), isTTY: false })
+  assert.equal(ready.blocked, 'non_tty')
+  assert.equal(ready.exitCode, 2, '全就绪但没有 --yes 的非交互调用也必须提示 --yes')
+  assert.equal(ready.message, '非交互环境需要 --yes')
+  assert.equal(readySpy.calls.length, 0)
+})
+
+test('setup confirm: --yes executes directly without printing plan or asking', async () => {
+  const spy = spawnSpy({ status: 0 })
+  const fetcher = fetchSpy(() => nodePayloadResponse())
+  const home = path.join(tempDir('gh-setup-yes-'), 'home')
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
+  const configFile = path.join(home, '.claude.json')
+  fs.writeFileSync(configFile, JSON.stringify({ theme: 'dark', mcpServers: {} }, null, 2))
+  const base = makeBase({ nodeVersion: 'v20.1.0', spawn: spy.fn, fetchImpl: fetcher.fn, home, workspace: '/tmp/game-yes' })
+  let planned = 0
+  let asked = 0
+  const outcome = await runSetupWithConfirmation({
+    ...base,
+    yes: true,
+    isTTY: false,
+    onPlan: () => { planned += 1 },
+    ask: () => { asked += 1; return 'N' },
+  })
+  assert.equal(planned, 0)
+  assert.equal(asked, 0)
+  assert.equal(outcome.confirmed, true)
+  assert.equal(outcome.exitCode, 0)
+  assert.equal(spy.calls.length, 1)
+  assert.equal(fetcher.calls.length, 1)
+  const written = JSON.parse(fs.readFileSync(configFile, 'utf8'))
+  assert.ok(written.mcpServers['game-harness'])
+})
+
+test('setup: dry-run marks all planned actions and change lines carry commands and MCP paths', async () => {
+  const spy = spawnSpy({ status: 0 })
+  const sandbox = tempDir('gh-setup-dry-plan-')
+  const binDir = path.join(sandbox, 'bin')
+  writeFile(path.join(binDir, 'winget.exe'))
+  const home = path.join(sandbox, 'home')
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
+  const configFile = path.join(home, '.claude.json')
+  fs.writeFileSync(configFile, JSON.stringify({ mcpServers: {} }, null, 2))
+  const base = makeBase({
+    nodeVersion: 'v20.1.0',
+    hubPaths: [],
+    editorRoots: [],
+    wingetPath: undefined,
+    env: { PATH: binDir, LOCALAPPDATA: path.join(sandbox, 'local') },
+    home,
+    workspace: '/tmp/game-dry',
+    spawn: spy.fn,
+    fetchImpl: fetchSpy(() => nodePayloadResponse()).fn,
+  })
+  const report = await runSetup({ ...base, dryRun: true })
+  assert.equal(spy.calls.length, 0)
+  assert.equal(action(report, 'node').planned, true)
+  assert.equal(action(report, 'unity_hub').planned, true)
+  assert.equal(action(report, 'ai_claude_code').planned, true)
+  assert.equal(action(report, 'unity_editor').planned, undefined, '没有计划执行的动作不能带 planned')
+  const lines = setupChangeLines(report)
+  assert.equal(lines.length, 3)
+  assert.ok(lines.some(line => /msiexec \/i/.test(line)))
+  assert.ok(lines.some(line => /^winget install --id Unity\.UnityHub --exact/.test(line)))
+  assert.ok(lines.some(line => line.includes(`MCP 配置：${configFile}`)))
 })
 
 test('setup: JSON report has fixed top-level keys, machine keys and status enum', async () => {

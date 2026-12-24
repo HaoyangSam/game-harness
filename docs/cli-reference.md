@@ -8,7 +8,7 @@
 
 | 分组 | 命令 | 作用 |
 | --- | --- | --- |
-| 环境 | `game-harness setup` | 检测并准备机器组件：`[--check] [--fix] [--dry-run] [--json] [--yes] [--workspace <dir>]`，默认 `--fix` |
+| 环境 | `game-harness setup` | 检测并准备机器组件：`[--check] [--fix] [--dry-run] [--json] [--yes] [--workspace <dir>]`，默认 `--fix`（交互终端先列变更清单并确认，`--yes` 跳过确认） |
 | 环境 | `game-harness doctor` | 检查 Unity、Hub、工程与目录；`--fix` 自动修复可修复项 |
 | 环境 | `game-harness mode` | 仅用户可执行：`game-harness mode guided|free` 切换项目运行模式 |
 | 环境 | `game-harness status` | 查看当前项目状态摘要 |
@@ -48,7 +48,16 @@ node bin/game-harness.mjs setup --dry-run
 node bin/game-harness.mjs setup --check --json
 ```
 
-`setup` 管理机器级组件；`doctor` 管理当前项目/工作区。默认 `--fix`：检测 Node ≥ 22、Unity Hub、Unity Editor 6000.7.1f1、Unity 许可提示、AI 客户端接入（Claude Code CLI / Claude Desktop / Cursor / DeepSeek Harness）与 `templates/` 下 4 个模板；能自动处理的直接安装或配置，不能的列在「还需你手动」。`--check` 只检测，`--dry-run` 只打印命令（含下载 URL 与 sha256），`--json` 的 stdout 只输出 JSON：
+`setup` 管理机器级组件；`doctor` 管理当前项目/工作区。默认 `--fix`：检测 Node ≥ 22、Unity Hub、Unity Editor 6000.7.1f1、Unity 许可提示、AI 客户端接入（Claude Code CLI / Claude Desktop / Cursor / DeepSeek Harness）与 `templates/` 下 4 个模板；能自动处理的直接安装或配置，不能的列在「还需你手动」。
+
+确认语义：
+
+- `--fix`（默认）且 stdin 是 TTY：先逐项打印将执行的变更清单（每项一行：命令或 MCP 配置路径），问一次 `确认执行以上 N 项变更？[y/N]`（默认 `N`）；只有 `y` / `yes` 才执行。选 `N` / 直接回车：不做任何变更、退出码 `2`，提示「加 --yes 可跳过确认」。没有待执行变更时不询问。
+- `--fix`（默认）且 stdin 非 TTY、未给 `--yes`：不做任何变更、退出码 `2`，输出「非交互环境需要 --yes」；加 `--json` 时 stdout 仍是可解析 JSON（含 `confirmation_required: true`、`message`）。
+- `--yes`：非交互跳过确认，直接执行（`--json` 的 stdout 只有 JSON，交互提示若存在则写 stderr）。
+- `--check` 只检测；`--dry-run` 只打印将执行的命令（含下载 URL 与 sha256），不询问、不执行；`--dry-run` 的计划动作带 `planned: true`。
+
+`--json` 的 stdout 只输出 JSON：
 
 ```json
 {
@@ -58,7 +67,9 @@ node bin/game-harness.mjs setup --check --json
 }
 ```
 
-`action.status` 固定枚举：`ok` / `installed` / `fixed` / `manual` / `skipped` / `failed`。退出码：`0` 必需项全部 `ok`/`installed`/`fixed`；`2` 有 `manual` 项或必需项被跳过（需人工，不算失败）；`1` 有 `failed` 或参数错误。已就绪再跑不重装、不改配置。`--workspace <dir>` 会写入 AI 客户端的 MCP 配置（改前备份、幂等）；不自动安装 AI 客户端本体与 git，不处理 Unity 许可，不镜像。
+`--dry-run` 的计划动作示例：`{ "id": "ai_claude_code", "status": "skipped", "detail": "MCP 配置：...", "planned": true }`。确认被取消或非 TTY 缺 `--yes` 时 `ok: false`，并附 `confirmation_required: true` 与 `message`（取消时还有 `cancelled: true`，`message` 含「加 --yes 可跳过确认」）。
+
+`action.status` 固定枚举：`ok` / `installed` / `fixed` / `manual` / `skipped` / `failed`。退出码：`0` 必需项全部 `ok`/`installed`/`fixed`；`2` 有 `manual` 项、必需项被跳过，或确认被取消 / 非 TTY 缺 `--yes`（需人工，不算失败）；`1` 有 `failed` 或参数错误。已就绪再跑不重装、不改配置。`--workspace <dir>` 会写入 AI 客户端的 MCP 配置（改前备份、幂等）；不自动安装 AI 客户端本体与 git，不处理 Unity 许可，不镜像。
 
 ## 常用参数说明
 

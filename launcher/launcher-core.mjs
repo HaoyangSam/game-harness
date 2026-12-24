@@ -265,7 +265,7 @@ export async function runWizard(options = {}) {
 
   // [4/6] 接入 AI 工具
   log('[4/6] 接入 AI 工具（自动写好配置；改之前会先备份）')
-  const mcpResults = applyMcpConfigs({ repoRoot, workspace: plannedWorkspace, home, env: options.env || process.env, manifest })
+  const mcpResults = applyMcpConfigs({ repoRoot, workspace: plannedWorkspace, home, env: options.env || process.env, manifest, yes: true })
   for (const result of mcpResults) {
     log(`  ${STATUS_ICON[result.status] || '·'} ${result.name}：${describeMcpResult(result)}`)
   }
@@ -278,7 +278,7 @@ export async function runWizard(options = {}) {
     }
     if (runDsh) {
       log('  正在执行 DSH 官方插件命令……')
-      const res = installDshPlugin({ repoRoot, home, manifest })
+      const res = installDshPlugin({ repoRoot, home, manifest, yes: true })
       log(res.ok ? `  ✓ 已接入 DSH${res.backups.length ? `（先备份了 ${res.backups.length} 个配置文件）` : ''}` : `  ✗ DSH 接入没成功（不影响其它功能）：${res.output.slice(0, 400)}`)
       if (res.output) log('    ' + res.output.split(/\r?\n/).slice(-4).join('\n    '))
     } else {
