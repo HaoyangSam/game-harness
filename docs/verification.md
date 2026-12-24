@@ -1,6 +1,24 @@
 # 验证说明
 
-## 0.9.0 验证范围
+## 0.9.1 验证范围
+
+0.9.1 修复 `setup` 确认语义，补齐真实 Claude Code MCP 端到端验证、MCP 协议级测试、10 个高频工具契约、4 个模板上手 README、错误码表，并同步 0.9.1 版本与编辑器桥。本轮验证以 Node 测试、静态检查、本机只读实跑与真实 Claude Code 临时环境实跑为主：
+
+- `npm run check` 退出码 0；`npm test` 实测 **153 条全部通过**（145 条行为测试 + 8 条文档守护测试）：较 0.9.0 的 145 条新增 8 条 —— `tests/setup.test.mjs` +5（TTY 答 y 执行、TTY 答 N/空串取消、非 TTY 无 `--yes` 阻止、`--yes` 直接执行、`--dry-run` 的 `planned` 标记），`tests/mcp.test.mjs` +1（stdio `initialize` / `tools/list` 40 工具对拍 / `tools/call` 状态与初始化 / 内容工具 `skip_unity`），`tests/docs.test.mjs` +2（高频工具契约必填参数对拍、4 个模板 README 行数与章节及链接检查）。`tests/setup.test.mjs` 合计 23 条，全 mock，不执行真实安装。
+- `setup` 确认语义本机实跑（只读检测 / 不真安装）：`setup --dry-run` 退出码 2，不询问、不调用 spawn/安装器，表格中计划项标记为「计划（skipped）」；`cmd /c "echo. | node bin/game-harness.mjs setup"` 非 TTY 场景不做变更、退出码 2、输出「非交互环境需要 --yes」；真实 `C:\Users\admin\.claude.json` 运行前后 SHA-256 一致（见下方实跑记录）。
+- **真实 MCP 客户端端到端（已验证）**：Claude Code 2.1.337 在临时 HOME 下由 `setup --fix --yes --json` 写入 MCP 配置（`ai_claude_code: fixed`，再次运行为 `ok` 幂等）；真实 headless 会话的 `system/init` 显示 `game-harness` MCP 为 `connected` 且加载 40 个 MCP 工具；三次真实工具调用 `game_project_get`、`game_content_validate`、`game_unity_inspect` 成功（4132 ms，退出码 0）；在 `examples/tower-slice` 临时副本上经 `game_tune_wave` 把第 1 波数量从 5 改为 4，内容校验通过（4746 ms，退出码 0），按参数跳过 Unity 测试/打包/截图。详细命令、时间、输出摘要与边界见 [e2e-mcp.md](e2e-mcp.md)。
+- **真实配置保护**：全程优先使用临时 HOME/临时 `.claude.json`；真实 `C:\Users\admin\.claude.json` 在运行前、运行后与清理后 SHA-256 均为 `0DDE3B12ECB32A8891B848CCFDA2F8DF7340525E0B9CDD743483ABFAB93C2876`，未备份替换亦未改动；临时沙箱、runner 与探针目录已清理，无残留后台会话。
+- 版本与桥：`package.json`、`runtime/manifest.json`、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 与 19 份模板/探针/活工程 `HarnessBridge.cs` 均为 `0.9.1`，活桥唯一 SHA-256 为 `91778B3A121BAC626A8305FC10F40F3295668A4D3BA4071E62870B4E7E5D0AA1`；`examples/**/.game-harness/snapshots/` 的 21 份历史副本保持 `0.7.23` 未改动；工具数保持 40，编辑器桥 37 个动作未改。
+- 文档守护：10 个高频工具契约的「必填参数」与 `tools.mjs` 的 `inputSchema.required` 自动对拍通过；4 个模板 `README.md` 均不超过 25 行并包含「怎么跑 / 关键文件 / 想改玩法先看哪里」，且已纳入 `docs.test.mjs` 扫描；`docs/troubleshooting.md` 顶部错误码表覆盖源码中实际出现的 89 个错误码（脚本比对无遗漏、无多出）。
+
+### 0.9.1 未验证 / 没做
+
+- **已实现未实测**：干净 Windows（无 Node / 无 Unity）实测、真实 `winget` 安装 Unity Hub、Unity Hub 无头安装真实执行、Cursor / Claude Desktop 的真实配置写入与连接；本机不为测试真实装卸 Unity，需负责人提供 VM 或管理员环境后补测。
+- **只验证到工具调用成功，未做 Unity 重打包**：真实 Claude Code 的 `game_tune_wave` 步骤按参数跳过 Unity EditMode 测试、Windows 打包与截图（详见 [e2e-mcp.md](e2e-mcp.md)），不能据此宣称 Unity 侧已验证。
+- `claude mcp list` 在临时 HOME + 非交互环境因文件夹未信任只显示 `Not checked`；已用 headless `system/init` 的 `game-harness: connected` 与 40 个 MCP 工具作为等价证据记录，未在真实用户交互客户端中手工点击信任复验。
+- 未打 release 包、未推送远端（仓库无远端）。
+
+## 0.9.0 验证范围（历史）
 
 0.9.0 新增 `game-harness setup` 机器级组件引导，与启动器向导共用 `lib/setup.mjs`；同时修复 CLI 帮助分组与 `intent list` 描述、同步 0.9.0 版本与编辑器桥。本轮验证以 Node 测试、静态检查与本机只读实跑为主：
 
@@ -45,7 +63,7 @@ node bin/game-harness.mjs tools
 
 - `npm run check`：对 `lib/`、`bin/`、`launcher/`、`scripts/` 等源码做 `node --check` 语法检查，并运行模板同步检查。
 - `npm test`：使用 Node 内置测试运行器执行 `tests/*.test.mjs`。0.8.0 将原单文件测试拆分为 9 个领域文件与共享 helper，并新增文档守护测试；实测 **127 条全部通过**（121 条行为测试 + 6 条文档守护测试），`npm run check` 退出码 0。
-- `tests/docs.test.mjs`：检查文档中的 CLI 命令与 `game_*` 工具名都真实存在，检查 README/QUICKSTART/docs 与工具描述/Studio 页面不含已清理的旧词与已移除系统标识，并检查文档链接目标存在。
+- `tests/docs.test.mjs`：检查文档中的 CLI 命令与 `game_*` 工具名都真实存在，检查 README/QUICKSTART/docs/4 个模板 README 与工具描述/Studio 页面不含已清理的旧词与已移除系统标识，检查文档链接目标存在，并对 10 个高频工具契约的必填参数与 `tools.mjs` schema 自动对拍。
 
 ### 测试文件划分
 
@@ -59,9 +77,10 @@ node bin/game-harness.mjs tools
 | `tests/content-context-sculta.test.mjs` | 内容校验、内容操作、上下文导出、模板同步 |
 | `tests/snapshots-studio.test.mjs` | 快照回退、版本差异、试玩记录、Studio 页面与 API、预览索引 |
 | `tests/launcher-intents.test.mjs` | 启动器清单/配置合并/向导、内容操作、CLI 与工具入口、模板探测 |
-| `tests/setup.test.mjs` | setup 组件检测/计划/执行、Node 下载与哈希校验、Hub/Editor 安装分支、JSON 契约与退出码（18 条，全 mock） |
+| `tests/setup.test.mjs` | setup 组件检测/计划/执行、Node 下载与哈希校验、Hub/Editor 安装分支、JSON 契约、退出码与确认语义（23 条，全 mock） |
+| `tests/mcp.test.mjs` | MCP stdio 协议：initialize、tools/list 40 工具对拍、tools/call 状态/初始化与内容工具 `skip_unity`（1 条） |
 | `tests/studio-round.test.mjs` | 收件箱、round brief、AI 回合成功/部分/超时/并发/缺失 CLI、导出 zip |
-| `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接守护（6 条） |
+| `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接、高频工具契约必填参数对拍、模板 README（8 条） |
 
 ### 0.8.0 移除的测试用例
 

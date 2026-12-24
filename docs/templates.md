@@ -23,14 +23,14 @@ node bin/game-harness.mjs init --name "我的塔防" --genre tower --core-loop "
 
 ## 模板内容
 
-- `Assets/GameHarness/Editor/HarnessBridge.cs`：0.9.0 编辑器桥（37 动作），与全部探针/示例活工程副本哈希一致。
+- `Assets/GameHarness/Editor/HarnessBridge.cs`：0.9.1 编辑器桥（37 动作），与全部探针/示例活工程副本哈希一致。
 - `Assets/GameHarness/Editor/BuildGame.cs`：Windows 构建脚本，只构建 enabled 且存在的场景，输出到 `Builds/Windows/GameHarness.exe`。
 - 各模板的规则代码与 EditMode 测试；`rollball` 另带 PlayMode 示例。
 - `survivor` 与 `tower` 内容数据文件支持内容校验与内容操作；`grid` 作为回归模板保留只读内容校验与 `context-export` 摘要。
 
 ## 示例项目
 
-- `examples/survivor-slice/`：割草幸存者活工程示例，包含版本、快照、试玩、截图索引与 Studio 数据；历史快照保持原样，其桥版本可能低于 0.9.0。
+- `examples/survivor-slice/`：割草幸存者活工程示例，包含版本、快照、试玩、截图索引与 Studio 数据；历史快照保持原样，其桥版本可能低于 0.9.1。
 - `examples/tower-slice/`：塔防活工程示例。
 - `examples/first-slice/`：GridRun 格子肉鸽示例与账本。
 - `examples/probes/*`：各能力探针工程，含编辑器桥副本与对应 EditMode/PlayMode 用例。

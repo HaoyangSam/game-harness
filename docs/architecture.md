@@ -80,7 +80,7 @@ Builds/Windows/          构建输出
 
 - `lib/content.mjs`、`lib/survivor-content.mjs`、`lib/tower-content.mjs` 校验数据文件并与 C# 运行规则保持一致。
 - `lib/intents.mjs` 执行内容操作固定流程：操作前快照 → 写入数据 → 校验 → EditMode 测试 → Windows 构建 → 截图；任一步失败自动回滚。
-- 模板与示例中的 `HarnessBridge.cs` 版本与哈希由测试守护；当前活工程副本统一为 `0.9.0`。
+- 模板与示例中的 `HarnessBridge.cs` 版本与哈希由测试守护；当前活工程副本统一为 `0.9.1`。
 
 ## 边界
 

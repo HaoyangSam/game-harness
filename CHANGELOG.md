@@ -1,5 +1,15 @@
 # 更新日志
 
+## 0.9.1（2026-12-24）
+
+MCP 端到端验证与工具契约版本（本地基线，未打 release 包）：
+
+- 修复 `setup` 确认语义：`--fix`（默认）在交互终端先逐项打印变更清单并询问一次 `确认执行以上 N 项变更？[y/N]`（默认 `N`），只有 `y` / `yes` 才执行；取消则不做变更并退出 2。非 TTY 且未加 `--yes` 时不做任何变更、退出 2 并输出「非交互环境需要 --yes」（`--json` 仍输出可解析 JSON）。`--yes` 跳过确认直接执行；`--check` / `--dry-run` 不询问、不执行，`--dry-run` 的计划动作带 `planned: true`。启动器向导保持逐步交互，调用执行时传 `yes: true`，不会卡在确认问句。
+- 在临时 HOME 下完成真实 Claude Code（2.1.337）MCP 端到端实跑：`setup` 写入配置并幂等；headless 会话成功调用 `game_project_get`、`game_content_validate`、`game_unity_inspect`，并确认 40 个 MCP 工具加载；在 `examples/tower-slice` 临时副本上经 `game_tune_wave` 改动第 1 波出怪数量（5 → 4）且校验通过；真实 `~/.claude.json` 前后哈希一致。过程与边界记录在 `docs/e2e-mcp.md`。
+- 新增 `tests/mcp.test.mjs` 协议级测试：直接 spawn `mcp` 服务，stdio 走 `initialize` → `tools/list`（40 个工具与 `tools.mjs` 对拍）→ `tools/call` 状态/初始化/内容改动；内容工具 `game_tune_wave`、`game_add_enemy`、`game_add_upgrade`、`game_add_tower` 增加可选 `skip_unity` / `skip_screenshot` 参数（默认 false，等价 CLI `--no-unity` / `--no-shot`，工具数保持 40）。
+- 文档：`docs/mcp-reference.md` 增加 10 个高频工具完整契约（用途、必填/可选参数、返回关键字段、相关错误码与最小调用示例），其余 30 个保留一行摘要；4 个模板目录各加 `README.md`；`docs/troubleshooting.md` 顶部增加错误码表；`docs/cli-reference.md` 与 `docs/getting-started.md` 写明确认语义。
+- 版本与 19 份活工程 `HarnessBridge.cs`、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 同步到 0.9.1（活桥唯一 SHA-256 `91778B3A121BAC626A8305FC10F40F3295668A4D3BA4071E62870B4E7E5D0AA1`），历史快照不变，编辑器桥 37 个动作不变；`docs/verification.md` 与 README 验证状态补充真实 MCP E2E 与未验证边界。
+
 ## 0.9.0（2026-12-24）
 
 组件引导版本（本地基线，未打 release 包）：

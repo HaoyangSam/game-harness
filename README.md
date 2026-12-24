@@ -2,7 +2,7 @@
 
 Game Harness 是面向会 vibe coding 的开发者与 AI 编程代理的 Unity 游戏开发工具层（CLI + MCP + 编辑器桥）。你写提示词让 AI 改游戏，它负责把改动落到真实 Unity 工程里，提供编译、测试、构建、预览、快照回退、证据与组件引导。低使用成本不等于迁就用户：命令少而清楚、文档只讲怎么用、报错给出下一步；不评价游戏好不好玩，不做玩法内容生态。
 
-当前版本 **0.9.0**。本仓库是本地工程，暂无远端仓库与 npm 发布记录；版本号仅表示本地代码状态。
+当前版本 **0.9.1**。本仓库是本地工程，暂无远端仓库与 npm 发布记录；版本号仅表示本地代码状态。
 
 ## 能力概览
 
@@ -23,7 +23,7 @@ node bin/game-harness.mjs setup
 node bin/game-harness.mjs doctor
 ```
 
-`setup` 管理机器级组件（Node、Unity Hub、Unity Editor、Unity 许可提示、AI 客户端接入与模板）；`doctor` 管理当前项目/工作区，二者职责不重叠。仓库无第三方运行时依赖，无需 `npm install`。首次配置也可双击 `launcher/GameHarnessLauncher.cmd` 按向导准备环境，详见 [QUICKSTART.md](QUICKSTART.md)。
+`setup` 管理机器级组件（Node、Unity Hub、Unity Editor、Unity 许可提示、AI 客户端接入与模板）；`doctor` 管理当前项目/工作区，二者职责不重叠。交互终端下 `setup` 会先列出变更清单并确认（只有 `y` 才执行），脚本或非交互环境加 `--yes`；`--check` / `--dry-run` 只检测或只打印计划。仓库无第三方运行时依赖，无需 `npm install`。首次配置也可双击 `launcher/GameHarnessLauncher.cmd` 按向导准备环境，详见 [QUICKSTART.md](QUICKSTART.md)。
 
 ## 5 分钟上手
 
@@ -66,6 +66,7 @@ node bin/game-harness.mjs studio
 | [docs/content-operations.md](docs/content-operations.md) | 内容操作、字段表与数据校验 |
 | [docs/studio.md](docs/studio.md) | Studio 页面、API、AI 回合与导出 |
 | [docs/verification.md](docs/verification.md) | 验证范围、三态口径、账本证据与测试记录 |
+| [docs/e2e-mcp.md](docs/e2e-mcp.md) | 真实 Claude Code 接入与 MCP 端到端验证记录 |
 | [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md) | 跨项目与外部工程验证摘要 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障与排查 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 本地开发与提交约定 |
@@ -84,7 +85,7 @@ node bin/game-harness.mjs studio
 
 ## 验证状态
 
-0.9.0 的组件引导、自动检查、测试记录与未验证项见 [docs/verification.md](docs/verification.md)；外部开源工程与自建探针的历史验证摘要见 [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md)。
+0.9.1 的测试记录、真实 Claude Code MCP 端到端验证与未验证项见 [docs/verification.md](docs/verification.md) 与 [docs/e2e-mcp.md](docs/e2e-mcp.md)；组件引导与自动检查说明见 [docs/cli-reference.md](docs/cli-reference.md)；外部开源工程与自建探针的历史验证摘要见 [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md)。
 
 ## License
 

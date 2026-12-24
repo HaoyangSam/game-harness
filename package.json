@@ -1,6 +1,6 @@
 {
   "name": "dsh-game-harness",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Game Harness: Unity game development execution loop for AI agents. Ships as a standalone CLI + MCP stdio server (software edition) and a DeepSeek Harness plugin adapter over one shared core.",
   "type": "module",
   "main": "./index.mjs",

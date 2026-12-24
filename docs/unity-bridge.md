@@ -1,6 +1,6 @@
 # Unity 编辑器桥参考
 
-`game_unity_editor` 通过批处理模式启动 Unity，读取请求 JSON 并写回响应 JSON，提供 37 个受控动作。当前桥版本为 **0.9.0**；模板、探针与活工程示例中的 19 份 `HarnessBridge.cs` 哈希一致（SHA-256 `8E960B069C7AA068249943F570498D8891869607E2B1F7FC02D5DEA79C18B6EB`）。
+`game_unity_editor` 通过批处理模式启动 Unity，读取请求 JSON 并写回响应 JSON，提供 37 个受控动作。当前桥版本为 **0.9.1**；模板、探针与活工程示例中的 19 份 `HarnessBridge.cs` 哈希一致（SHA-256 `91778B3A121BAC626A8305FC10F40F3295668A4D3BA4071E62870B4E7E5D0AA1`）。
 
 ## 调用方式
 
@@ -8,7 +8,7 @@
 node bin/game-harness.mjs editor get_hierarchy --json '{"scene_path":"Assets/Scenes/Main.unity"}'
 ```
 
-MCP 调用 `game_unity_editor({ action, ...参数 })`。每次动作返回结构化结果与 job id；失败时返回错误码或 `ok: false`。启动前会检查工作区桥的 `BridgeVersion` 与动作是否存在，缺少常量、版本低于 0.9.0 或缺少动作时报 `BRIDGE_OUTDATED`，不会启动 Unity。
+MCP 调用 `game_unity_editor({ action, ...参数 })`。每次动作返回结构化结果与 job id；失败时返回错误码或 `ok: false`。启动前会检查工作区桥的 `BridgeVersion` 与动作是否存在，缺少常量、版本低于 0.9.1 或缺少动作时报 `BRIDGE_OUTDATED`，不会启动 Unity。
 
 ## 动作列表
 
