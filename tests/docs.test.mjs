@@ -22,6 +22,9 @@ function markdownFiles() {
   for (const name of fs.readdirSync(path.join(REPO_ROOT, 'docs', 'advanced'))) {
     if (name.endsWith('.md')) files.push(path.join('docs', 'advanced', name))
   }
+  for (const name of ['survivor-slice', 'tower-slice', 'unity-slice', 'rollball-3d']) {
+    files.push(path.join('templates', name, 'README.md'))
+  }
   return files
 }
 
@@ -134,4 +137,57 @@ test('docs: archive keeps historical records and points to current docs', () => 
   assert.match(index, /\.\.\/README\.md/)
   const archivedReadme = fs.readFileSync(path.join(archiveDir, 'README-v0.7.23.md'), 'utf8')
   assert.match(archivedReadme, /V0\.7\.23/)
+})
+
+test('docs: high-frequency MCP tool contracts match tools.mjs required parameters', () => {
+  const reference = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'mcp-reference.md'), 'utf8')
+  const start = reference.indexOf('## 高频工具契约（10 个）')
+  const end = reference.indexOf('## 其余 30 个工具摘要')
+  assert.ok(start >= 0 && end > start, 'mcp-reference.md must contain the contract section and summary section')
+  const contractText = reference.slice(start, end)
+  const sections = [...contractText.matchAll(/^### `(game_[a-z0-9_]+)`\s*$/gm)]
+  const expectedTools = [
+    'game_project_init', 'game_project_get', 'game_unity_inspect', 'game_unity_editor', 'game_preset_run',
+    'game_custom_run', 'game_job_wait', 'game_content_validate', 'game_version_add', 'game_round_brief',
+  ]
+  assert.deepEqual(sections.map(match => match[1]), expectedTools, 'contract sections must cover exactly the 10 high-frequency tools')
+  for (let i = 0; i < sections.length; i += 1) {
+    const name = sections[i][1]
+    const body = contractText.slice(sections[i].index + sections[i][0].length, i + 1 < sections.length ? sections[i + 1].index : contractText.length)
+    for (const field of ['用途', '必填参数', '可选参数', '返回关键字段', '相关错误码', '最小调用示例']) {
+      assert.ok(body.includes(`- ${field}：`) || body.includes(`- ${field}`), `${name} contract missing ${field}`)
+    }
+    const requiredLine = body.match(/^- 必填参数：(.+)$/m)
+    assert.ok(requiredLine, `${name} contract missing 必填参数 line`)
+    const documented = requiredLine[1].includes('无') ? [] : [...requiredLine[1].matchAll(/`([^`]+)`/g)].map(match => match[1])
+    const actual = tools.find(tool => tool.name === name)
+    assert.ok(actual, `unknown tool in contract: ${name}`)
+    assert.deepEqual([...documented].sort(), [...(actual.inputSchema.required || [])].sort(), `${name} documented required params must equal inputSchema.required`)
+  }
+  const summaryText = reference.slice(end)
+  for (const tool of tools) {
+    assert.match(reference, new RegExp('`' + tool.name + '`'), `mcp-reference.md must mention ${tool.name}`)
+    if (!expectedTools.includes(tool.name)) {
+      assert.ok(summaryText.includes('`' + tool.name + '`'), `${tool.name} must stay in the 30-tool one-line summary`)
+    }
+  }
+})
+
+test('docs: template READMEs exist, stay within 25 lines and cover onboarding sections', () => {
+  const templates = ['survivor-slice', 'tower-slice', 'unity-slice', 'rollball-3d']
+  for (const name of templates) {
+    const rel = path.join('templates', name, 'README.md')
+    const file = path.join(REPO_ROOT, rel)
+    assert.ok(fs.existsSync(file), `missing ${rel}`)
+    const text = fs.readFileSync(file, 'utf8')
+    const lines = text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length
+    assert.ok(lines <= 25, `${rel} must stay within 25 lines, got ${lines}`)
+    for (const field of ['怎么跑', '关键文件', '想改玩法先看哪里']) {
+      assert.ok(text.includes(field), `${rel} missing section: ${field}`)
+    }
+  }
+  const templatesDoc = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'templates.md'), 'utf8')
+  for (const name of templates) {
+    assert.ok(templatesDoc.includes(`../templates/${name}/README.md`), `docs/templates.md must link ${name}/README.md`)
+  }
 })
