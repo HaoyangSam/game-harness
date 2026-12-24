@@ -2,7 +2,7 @@
 
 Game Harness 是面向会 vibe coding 的开发者与 AI 编程代理的 Unity 游戏开发工具层（CLI + MCP + 编辑器桥）。你写提示词让 AI 改游戏，它负责把改动落到真实 Unity 工程里，提供编译、测试、构建、预览、快照回退、证据与组件引导。低使用成本不等于迁就用户：命令少而清楚、文档只讲怎么用、报错给出下一步；不评价游戏好不好玩，不做玩法内容生态。
 
-当前版本 **0.8.0**（v0.8.0 基线）。本仓库是本地工程，暂无远端仓库与 npm 发布记录；版本号仅表示本地代码状态。
+当前版本 **0.9.0**。本仓库是本地工程，暂无远端仓库与 npm 发布记录；版本号仅表示本地代码状态。
 
 ## 能力概览
 
@@ -15,20 +15,22 @@ Game Harness 是面向会 vibe coding 的开发者与 AI 编程代理的 Unity �
 
 ## 安装
 
-需要 Node.js ≥ 22、Windows 10/11；真实 Unity 工程操作另需 Unity 6000.7.1f1 与已激活许可。
+需要 Node.js ≥ 22、Windows 10/11；真实 Unity 工程操作另需 Unity Hub、Unity 6000.7.1f1 与已激活许可。
 
 ```powershell
 cd C:\Users\admin\Documents\game-harness
+node bin/game-harness.mjs setup
 node bin/game-harness.mjs doctor
 ```
 
-仓库无第三方运行时依赖，无需 `npm install`。首次配置也可双击 `launcher/GameHarnessLauncher.cmd` 按向导准备环境，详见 [QUICKSTART.md](QUICKSTART.md)。
+`setup` 管理机器级组件（Node、Unity Hub、Unity Editor、Unity 许可提示、AI 客户端接入与模板）；`doctor` 管理当前项目/工作区，二者职责不重叠。仓库无第三方运行时依赖，无需 `npm install`。首次配置也可双击 `launcher/GameHarnessLauncher.cmd` 按向导准备环境，详见 [QUICKSTART.md](QUICKSTART.md)。
 
 ## 5 分钟上手
 
 以下命令均为当前版本真实入口：
 
 ```powershell
+node bin/game-harness.mjs setup
 node bin/game-harness.mjs doctor
 node bin/game-harness.mjs init --name "我的游戏" --genre survivor --core-loop "自动攻击与升级" --slice-minutes 12
 node bin/game-harness.mjs scaffold --template survivor
@@ -39,14 +41,14 @@ node bin/game-harness.mjs preset unity_build_windows
 node bin/game-harness.mjs studio
 ```
 
-- 配置 MCP：在客户端配置中加入 `mcpServers["game-harness"]`，命令为 `node bin/game-harness.mjs mcp --workspace <项目目录>`，详见 [docs/mcp-reference.md](docs/mcp-reference.md)。
+- 配置 MCP：在客户端配置中加入 `mcpServers["game-harness"]`，命令为 `node <仓库绝对路径>\bin\game-harness.mjs mcp --workspace <项目目录>`，详见 [docs/mcp-reference.md](docs/mcp-reference.md)。
 - DeepSeek Harness 插件：仓库根目录的 `index.mjs` 与 `cordis.patch.yml` 注册同一批工具与资源技能。
 - 构建完成后在 Studio 点击 **导出构建** 生成可分发 zip；详细步骤见 [docs/getting-started.md](docs/getting-started.md) 与 [docs/studio.md](docs/studio.md)。
 
 ## CLI 与 MCP 入口
 
 - CLI：`node bin/game-harness.mjs --help`、`node bin/game-harness.mjs tools`、`node bin/game-harness.mjs tool <工具名> --json '<参数>'`。
-- MCP：`node bin/game-harness.mjs mcp --workspace <目录>` 暴露 40 个 `game_*` 工具、资源 `game-harness://skill/game-harness` 与提示词 `game-harness-workflow`。
+- MCP：`node <仓库绝对路径>\bin\game-harness.mjs mcp --workspace <项目目录>` 暴露 40 个 `game_*` 工具、资源 `game-harness://skill/game-harness` 与提示词 `game-harness-workflow`。
 - 命令参数见 [docs/cli-reference.md](docs/cli-reference.md)；工具与关键参数见 [docs/mcp-reference.md](docs/mcp-reference.md)。
 
 ## 文档索引
@@ -74,15 +76,15 @@ node bin/game-harness.mjs studio
 ## 边界与非目标
 
 - 不评价游戏好不好玩，不做玩法内容生态；不提供模组或插件市场。
-- setup 组件引导属于下一轮 P1，当前版本未提供；现有向导与 Studio 不包含该功能。
-- 本版本已在 Windows 10/11 + Node 22.23.2 + Unity 6000.7.1f1 验证；其他 Node 22 小版本与其他 Unity 6 版本未系统验证，干净 Windows（无 Node、无 Unity）安装流程未验证。
+- `setup` 只做官方安装与配置：不镜像、不绕过 Unity 许可、不自动安装 AI 客户端与 git；已就绪再跑不重装、不改配置。
+- 本版本 Node 测试与静态检查已通过；干净 Windows（无 Node、无 Unity）安装流程与 Unity Hub 无头安装真实执行尚未实测。
 - Unreal 尚未支持；仓库与工具文案不宣称支持 Unreal。
 - `game_unity_editor` 的 37 个动作是固定原语集合，复杂逻辑通过 `game_custom_run` 或直接修改工程代码完成。
 - 机器人试跑、试玩评分、模组系统与 Studio 阶段徽章已在 0.8.0 移除；默认不打 release 包，不编造 GitHub 地址或 npm 发布信息。
 
 ## 验证状态
 
-0.8.0 的自动检查、测试文件划分与未验证项见 [docs/verification.md](docs/verification.md)；外部开源工程与自建探针的历史验证摘要见 [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md)。
+0.9.0 的组件引导、自动检查、测试记录与未验证项见 [docs/verification.md](docs/verification.md)；外部开源工程与自建探针的历史验证摘要见 [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md)。
 
 ## License
 

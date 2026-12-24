@@ -1,6 +1,17 @@
 # 验证说明
 
-## 0.8.0 验证范围
+## 0.9.0 验证范围
+
+0.9.0 新增 `game-harness setup` 机器级组件引导，与启动器向导共用 `lib/setup.mjs`；同时修复 CLI 帮助分组与 `intent list` 描述、同步 0.9.0 版本与编辑器桥。本轮验证以 Node 测试、静态检查与本机只读实跑为主：
+
+- `npm run check` 退出码 0；`npm test` 实测 **145 条全部通过**（139 条行为测试 + 6 条文档守护测试），其中新增 `tests/setup.test.mjs` 18 条，全部使用注入的 env/fs/spawn/fetch/detectEngines 替身，不执行任何真实安装。
+- 本机只读实跑 `node bin/game-harness.mjs setup --check` 退出码 2：Node/Hub/Editor/模板为 ok，Unity 许可与 DSH 为 manual（需人工，不算失败）；表格与「还需你手动」「下一步」输出完整。
+- `node bin/game-harness.mjs setup --check --json` 退出码 2，stdout 只有合法 JSON，`machine` 6 个键齐全、`actions` 9 条且状态均在固定枚举内。
+- `node bin/game-harness.mjs setup --dry-run` 退出码 2，未调用安装/配置写入，`~/.claude.json` 文件哈希前后一致；`node launcher/launcher-core.mjs status --json` 退出码 0，字段结构未回归。
+- 版本与桥：`package.json`、`runtime/manifest.json`、`MIN_BRIDGE_VERSION` 与 19 份模板/探针/活工程 `HarnessBridge.cs` 均为 `0.9.0`，活桥唯一 SHA-256 为 `8E960B069C7AA068249943F570498D8891869607E2B1F7FC02D5DEA79C18B6EB`；`examples/**/.game-harness/snapshots/` 的 21 份历史副本保持 `0.7.23` 未改动。
+- **已实现未实测**：干净 Windows（无 Node / 无 Unity）实测与 Unity Hub 无头安装的真实执行；本机无可用 VM 或管理员测试环境，需在目标环境补测。本机未运行 `setup --fix`，以免改写本机客户端配置。
+
+## 0.8.0 验证范围（历史）
 
 0.8.0 是代码清理、文档重写与工程卫生版本。本轮验证以 Node 测试与静态检查为主，真实 Unity 工程验证沿用此前记录（见归档文档与 [CROSS_PROJECT_VALIDATION.md](CROSS_PROJECT_VALIDATION.md)），本轮未重新启动 Unity 执行编译/构建/探针。
 
@@ -48,6 +59,7 @@ node bin/game-harness.mjs tools
 | `tests/content-context-sculta.test.mjs` | 内容校验、内容操作、上下文导出、模板同步 |
 | `tests/snapshots-studio.test.mjs` | 快照回退、版本差异、试玩记录、Studio 页面与 API、预览索引 |
 | `tests/launcher-intents.test.mjs` | 启动器清单/配置合并/向导、内容操作、CLI 与工具入口、模板探测 |
+| `tests/setup.test.mjs` | setup 组件检测/计划/执行、Node 下载与哈希校验、Hub/Editor 安装分支、JSON 契约与退出码（18 条，全 mock） |
 | `tests/studio-round.test.mjs` | 收件箱、round brief、AI 回合成功/部分/超时/并发/缺失 CLI、导出 zip |
 | `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接守护（6 条） |
 

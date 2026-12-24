@@ -4,37 +4,61 @@
 
 ## 顶层命令
 
-| 命令 | 作用 |
-| --- | --- |
-| `game-harness doctor` | 检查 Unity、Hub、工程与目录；`--fix` 自动修复可修复项 |
-| `game-harness mode` | 仅用户可执行：`game-harness mode guided|free` 切换项目运行模式 |
-| `game-harness status` | 查看当前项目状态摘要 |
-| `game-harness init` | 初始化项目：`--name <游戏名>`、`--genre`、`--core-loop`、`--slice-minutes 5-30`、`--mode` |
-| `game-harness scaffold` | 套用模板：`--template survivor|tower|grid|rollball`、`--editor-path <Unity.exe>` |
-| `game-harness inspect` | 只读检查 Unity 工程结构与静态诊断 |
-| `game-harness content-validate` | 校验内容文件：`--file <path>` 或 `--workspace <dir>`，自动识别 survivor / tower / grid |
-| `game-harness context-export` | 导出可选项目上下文包：`--max-items 20`、`--stdout` |
-| `game-harness art-inspect` | 检查 3D、贴图、音频资产与导入队列：`--incoming-dir <dir>` |
-| `game-harness sculta` | 可选外部 Sculta 建模：`game-harness sculta status` / `recipes` / `<name> --recipe <recipe>` / `<name> --script-file <file>` |
-| `game-harness reference-study` | 参考工程拆解：`<参考对象> --authorized [--output-dir <dir>]` |
-| `game-harness rea-analyze` | 用 REA 分析本地 JS 应用：`<参考目录> --authorized [--output-dir <dir>]` |
-| `game-harness editor` | 调用 Unity 编辑器桥：`<action> [--json '<参数JSON>']` |
-| `game-harness preset` | 启动后台任务：`<预设名>`（编译/测试/构建/打开 Unity） |
-| `game-harness wait` | 等待后台任务：`<jobId> [--timeout-ms 120000]` |
-| `game-harness cancel` | 取消运行中的后台任务：`<jobId>` |
-| `game-harness jobs` | 列出最近后台任务：`[--limit 20]` |
-| `game-harness diagnose` | 结构化诊断后台任务：`[jobId]` |
-| `game-harness playtest` | 试玩记录：`game-harness playtest add` 或 `game-harness playtest list` |
-| `game-harness round` | 开工输入包：`game-harness round brief` / `game-harness round done <id...>` |
-| `game-harness snapshot` | 快照：`game-harness snapshot create` / `list` / `latest` / `restore <seq> [--rebuild]` |
-| `game-harness version` | 版本摘要：`game-harness version add` / `list` / `show [seq]` |
-| `game-harness intent` | 内容操作：`game-harness intent list` / `game-harness intent <tune_wave|add_enemy|add_upgrade|add_tower> --json '<参数JSON>'` |
-| `game-harness knobs` | 列出 `survivor-content.json` 字段、取值范围与默认值：`[--json]` |
-| `game-harness studio` | 打开本地网页控制台：`[--port <端口>] [--no-open] [--timeout-ms <毫秒>]` |
-| `game-harness mcp` | 启动 MCP stdio 服务器 |
-| `game-harness tool` | 调用任意工具：`<工具名> [--json '<参数JSON>']`（也可从 stdin 读取 JSON） |
-| `game-harness tools` | 列出全部工具名 |
-| `game-harness help` | 显示帮助 |
+按 `--help` 分组排列：
+
+| 分组 | 命令 | 作用 |
+| --- | --- | --- |
+| 环境 | `game-harness setup` | 检测并准备机器组件：`[--check] [--fix] [--dry-run] [--json] [--yes] [--workspace <dir>]`，默认 `--fix` |
+| 环境 | `game-harness doctor` | 检查 Unity、Hub、工程与目录；`--fix` 自动修复可修复项 |
+| 环境 | `game-harness mode` | 仅用户可执行：`game-harness mode guided|free` 切换项目运行模式 |
+| 环境 | `game-harness status` | 查看当前项目状态摘要 |
+| 工程 | `game-harness init` | 初始化项目：`--name <游戏名>`、`--genre`、`--core-loop`、`--slice-minutes 5-30`、`--mode` |
+| 工程 | `game-harness scaffold` | 套用模板：`--template survivor|tower|grid|rollball`、`--editor-path <Unity.exe>` |
+| 工程 | `game-harness inspect` | 只读检查 Unity 工程结构与静态诊断 |
+| 工程 | `game-harness content-validate` | 校验内容文件：`--file <path>` 或 `--workspace <dir>`，自动识别 survivor / tower / grid |
+| 工程 | `game-harness context-export` | 导出可选项目上下文包：`--max-items 20`、`--stdout` |
+| 工程 | `game-harness art-inspect` | 检查 3D、贴图、音频资产与导入队列：`--incoming-dir <dir>` |
+| 工程 | `game-harness sculta` | 可选外部 Sculta 建模：`game-harness sculta status` / `recipes` / `<name> --recipe <recipe>` / `<name> --script-file <file>` |
+| 工程 | `game-harness reference-study` | 参考工程拆解：`<参考对象> --authorized [--output-dir <dir>]` |
+| 工程 | `game-harness rea-analyze` | 用 REA 分析本地 JS 应用：`<参考目录> --authorized [--output-dir <dir>]` |
+| Unity 与构建 | `game-harness editor` | 调用 Unity 编辑器桥：`<action> [--json '<参数JSON>']` |
+| Unity 与构建 | `game-harness preset` | 启动后台任务：`<预设名>`（编译/测试/构建/打开 Unity） |
+| 任务 | `game-harness wait` | 等待后台任务：`<jobId> [--timeout-ms 120000]` |
+| 任务 | `game-harness cancel` | 取消运行中的后台任务：`<jobId>` |
+| 任务 | `game-harness jobs` | 列出最近后台任务：`[--limit 20]` |
+| 任务 | `game-harness diagnose` | 结构化诊断后台任务：`[jobId]` |
+| 快照与版本 | `game-harness snapshot` | 快照：`game-harness snapshot create` / `list` / `latest` / `restore <seq> [--rebuild]` |
+| 快照与版本 | `game-harness version` | 版本摘要：`game-harness version add` / `list` / `show [seq]` |
+| 快照与版本 | `game-harness playtest` | 试玩记录：`game-harness playtest add` 或 `game-harness playtest list` |
+| 内容操作 | `game-harness intent` | 内容操作：`game-harness intent list` / `game-harness intent <tune_wave|add_enemy|add_upgrade|add_tower> --json '<参数JSON>'` |
+| 内容操作 | `game-harness knobs` | 列出 `survivor-content.json` 字段、取值范围与默认值：`[--json]` |
+| AI 协作 | `game-harness studio` | 打开本地网页控制台：`[--port <端口>] [--no-open] [--timeout-ms <毫秒>]` |
+| AI 协作 | `game-harness mcp` | 启动 MCP stdio 服务器 |
+| AI 协作 | `game-harness round` | 开工输入包：`game-harness round brief` / `game-harness round done <id...>` |
+| 其它 | `game-harness tool` | 调用任意工具：`<工具名> [--json '<参数JSON>']`（也可从 stdin 读取 JSON） |
+| 其它 | `game-harness tools` | 列出全部工具名 |
+| 其它 | `game-harness help` | 显示帮助 |
+
+### 组件引导（setup）
+
+```powershell
+node bin/game-harness.mjs setup
+node bin/game-harness.mjs setup --check
+node bin/game-harness.mjs setup --dry-run
+node bin/game-harness.mjs setup --check --json
+```
+
+`setup` 管理机器级组件；`doctor` 管理当前项目/工作区。默认 `--fix`：检测 Node ≥ 22、Unity Hub、Unity Editor 6000.7.1f1、Unity 许可提示、AI 客户端接入（Claude Code CLI / Claude Desktop / Cursor / DeepSeek Harness）与 `templates/` 下 4 个模板；能自动处理的直接安装或配置，不能的列在「还需你手动」。`--check` 只检测，`--dry-run` 只打印命令（含下载 URL 与 sha256），`--json` 的 stdout 只输出 JSON：
+
+```json
+{
+  "ok": true,
+  "machine": { "node": {}, "unity_hub": {}, "unity_editor": {}, "unity_license": {}, "ai_clients": [], "templates": {} },
+  "actions": [{ "id": "node", "status": "ok", "detail": "..." }]
+}
+```
+
+`action.status` 固定枚举：`ok` / `installed` / `fixed` / `manual` / `skipped` / `failed`。退出码：`0` 必需项全部 `ok`/`installed`/`fixed`；`2` 有 `manual` 项或必需项被跳过（需人工，不算失败）；`1` 有 `failed` 或参数错误。已就绪再跑不重装、不改配置。`--workspace <dir>` 会写入 AI 客户端的 MCP 配置（改前备份、幂等）；不自动安装 AI 客户端本体与 git，不处理 Unity 许可，不镜像。
 
 ## 常用参数说明
 

@@ -14,6 +14,14 @@
 - **构建失败提示没有启用场景**：先调用 `game_unity_editor` 的 `set_build_scenes` 设置 enabled 且磁盘存在的场景；`unity_build_windows` 不再自动发现场景或创建占位场景。
 - **`tests === null` 或测试平台不匹配**：确认对应预设生成了 `test-results/editmode-<jobId>.xml` 或 `playmode-<jobId>.xml`；缺 XML 与平台不符都会判未验证/失败，不能复用旧 job。
 
+## 组件引导（setup）
+
+- **`setup` 找不到 winget**：`winget` 不可用时 `setup` 不会下载第三方安装器，而是输出官方 Unity Hub 下载链接与手动步骤。打开 `https://unity.com/download` 安装 Unity Hub 后重新运行 `game-harness setup --check`。
+- **Unity Hub 无头安装失败**：`"<Unity Hub.exe>" -- --headless install --version 6000.7.1f1 --changeset <changeset>` 可能因未登录、网络波动或 Hub 版本过旧而失败。先打开 Unity Hub 登录 Unity 账号并更新 Hub，再重试 `setup`；也可在 Installs → Install Editor 手动安装 6000.7.1f1。如果清单与 Unity 官方 Release API 都拿不到 changeset，`setup` 会直接转为手动步骤，不会拼接下载地址。
+- **许可未激活**：`setup` 只检测许可证文件，不自动登录或绕过许可。打开 Unity Hub 登录 Unity 账号，在 许可/Licenses 页激活免费的 Personal 许可，再运行 `game-harness setup --check`。
+- **没有外网/下载失败**：`setup` 需要访问 Node 官方站点、Unity 官方 Release API、winget 源或 Unity Hub 在线安装。断网时使用 `--dry-run` 查看将要执行的动作，联网后重跑；也不要在未校验 SHA-256 的情况下安装来源不明的安装包（`setup` 在哈希不符时会终止且不调用安装器）。
+- **`setup --check` 退出码为 2**：表示还有需要人工处理的项（例如许可未激活或 DSH 插件接入提示）；查看表格后的「还需你手动」与「下一步」。退出码 `1` 表示有失败动作或参数错误。
+
 ## 内容操作
 
 - **报“内容操作只支持割草幸存者模板（survivor）和塔防模板（tower）”**：当前工作区没有 `survivor-content.json` 或 `tower-content.json`；`grid` 与 `rollball` 模板不支持内容操作。

@@ -1,12 +1,12 @@
 # 文档索引
 
-当前文档以 0.8.0 契约为准。
+当前文档以 0.9.0 契约为准。
 
 ## 入门
 
 - [../README.md](../README.md)：项目概览、能力、安装、上手、边界与许可。
 - [../QUICKSTART.md](../QUICKSTART.md)：通过启动器完成第一次环境准备与项目创建。
-- [getting-started.md](getting-started.md)：开发者环境准备、手动初始化与接入 AI 工具。
+- [getting-started.md](getting-started.md)：组件引导（setup）、项目初始化与接入 AI 工具。
 
 ## 参考
 
@@ -24,7 +24,7 @@
 
 ## 验证报告
 
-- [verification.md](verification.md)：0.8.0 验证范围、三态口径、账本与证据回查方法、测试文件划分与未验证项。
+- [verification.md](verification.md)：0.9.0 验证范围、三态口径、账本与证据回查方法、测试文件划分与未验证项。
 - [CROSS_PROJECT_VALIDATION.md](CROSS_PROJECT_VALIDATION.md)：外部开源工程与自建探针验证摘要；完整历史记录原样归档在 `docs/archive/CROSS_PROJECT_VALIDATION-v0.7.23.md`。
 
 ## 高级主题

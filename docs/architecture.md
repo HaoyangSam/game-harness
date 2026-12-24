@@ -23,7 +23,7 @@ lib/reference.mjs + rea.mjs + apk.mjs ── 参考拆解与只读清点
 lib/assets.mjs + sculta.mjs ── 美术管线与可选 Sculta 外部进程
 ```
 
-`lib/templates.mjs` 负责识别工作区模板；`lib/doctor.mjs`、`lib/context.mjs`、`lib/scaffold.mjs`、`lib/engines.mjs` 提供环境、上下文与工程支撑。0.8.0 起不再包含机器人试跑、试玩评分、模组系统与 Studio 阶段逻辑。
+`lib/templates.mjs` 负责识别工作区模板；`lib/doctor.mjs`、`lib/context.mjs`、`lib/scaffold.mjs`、`lib/engines.mjs` 提供环境、上下文与工程支撑；`lib/setup.mjs` 负责机器级组件检测、计划与执行，启动器向导、状态与 Node 引导复用同一实现。0.8.0 起不再包含机器人试跑、试玩评分、模组系统与 Studio 阶段逻辑。
 
 ## 工作区数据
 
@@ -80,7 +80,7 @@ Builds/Windows/          构建输出
 
 - `lib/content.mjs`、`lib/survivor-content.mjs`、`lib/tower-content.mjs` 校验数据文件并与 C# 运行规则保持一致。
 - `lib/intents.mjs` 执行内容操作固定流程：操作前快照 → 写入数据 → 校验 → EditMode 测试 → Windows 构建 → 截图；任一步失败自动回滚。
-- 模板与示例中的 `HarnessBridge.cs` 版本与哈希由测试守护；当前活工程副本统一为 `0.8.0`。
+- 模板与示例中的 `HarnessBridge.cs` 版本与哈希由测试守护；当前活工程副本统一为 `0.9.0`。
 
 ## 边界
 

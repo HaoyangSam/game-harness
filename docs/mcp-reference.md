@@ -5,7 +5,7 @@
 ## 启动与配置
 
 ```powershell
-node "C:\Users\admin\Documents\game-harness\bin\game-harness.mjs" mcp --workspace "D:\MyGame"
+node <仓库绝对路径>\bin\game-harness.mjs mcp --workspace <项目目录>
 ```
 
 通用客户端配置（Claude Desktop / Claude Code / Cursor / Codex 等）：
@@ -16,10 +16,10 @@ node "C:\Users\admin\Documents\game-harness\bin\game-harness.mjs" mcp --workspac
     "game-harness": {
       "command": "node",
       "args": [
-        "C:\\Users\\admin\\Documents\\game-harness\\bin\\game-harness.mjs",
+        "<仓库绝对路径>\\bin\\game-harness.mjs",
         "mcp",
         "--workspace",
-        "D:\\MyGame"
+        "<项目目录>"
       ]
     }
   }
@@ -29,7 +29,7 @@ node "C:\Users\admin\Documents\game-harness\bin\game-harness.mjs" mcp --workspac
 `--workspace` 是默认工作目录；每次调用工具时也可以传 `workspace` 覆盖。Claude Code 可使用：
 
 ```powershell
-claude mcp add game-harness -- node "C:\Users\admin\Documents\game-harness\bin\game-harness.mjs" mcp --workspace "D:\MyGame"
+claude mcp add game-harness -- node "<仓库绝对路径>\bin\game-harness.mjs" mcp --workspace "<项目目录>"
 ```
 
 连接自检：手动启动服务后应保持静默等待 JSON-RPC 行输入；输入 `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` 应得到一行 JSON 响应。

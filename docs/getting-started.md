@@ -1,62 +1,91 @@
-# 快速上手（开发者）
+# 快速上手
 
-## 环境要求
+本指南按三步完成第一次使用：**1) 组件引导（setup）→ 2) 项目初始化 → 3) 接入 AI 工具**。
 
-- 操作系统：Windows 10/11（本仓库验证环境为 Windows 10 IoT 企业版 LTSC 21H2）。
-- Node.js 22（验证版本 22.23.2）；仓库零第三方运行时依赖。
-- Unity **6000.7.1f1**，使用 Unity Hub 安装并激活 Personal 许可即可；Windows Build Support 随 Windows 版编辑器提供。
-- 可选：Python/REA 工具链仅在使用参考拆解时需要；Sculta 为可选外部工具，不安装不影响其他功能。
+## 1. 组件引导（setup）
 
-推荐配置见 `runtime/manifest.json`。首次安装可用启动器自动下载并校验 Node 安装包、写入 MCP 配置；Unity 需手动安装并登录。
-
-## 通过启动器初始化
-
-1. 双击 `launcher/GameHarnessLauncher.cmd`。
-2. 按向导依次检查 Node、Unity 与许可，接入已安装的 AI 客户端。
-3. 选择起手模板并创建游戏目录（默认 `文档\GameHarnessGames\my-survivor-game`）。
-4. 向导结束后浏览器打开 `http://127.0.0.1:<端口>/` 的 Studio 页面。
-
-命令行等价入口：
+在仓库根目录执行：
 
 ```powershell
-node launcher/launcher-core.mjs wizard
-node launcher/launcher-core.mjs status
-node launcher/launcher-core.mjs fix
-node launcher/launcher-core.mjs update
+node bin/game-harness.mjs setup
 ```
 
-## 手动初始化
+也可以双击 `launcher/GameHarnessLauncher.cmd`，按 6 步向导准备环境；启动器与 `setup` 共用 `lib/setup.mjs` 的同一套检测与配置实现。
+
+`setup` 只负责**机器级组件**；当前项目/工作区检查由 `doctor` 负责。
+
+| 组件 | 检测与处理 |
+| --- | --- |
+| Node ≥ 22 | 检查当前进程版本；缺失或低于 22 时按 `runtime/manifest.json` 的官方 MSI 地址下载，校验 SHA-256 后调用 `msiexec /i ... /qb /norestart` |
+| Unity Hub | 检查常见安装路径、PATH 与 Windows 注册表；缺失时有 `winget` 则执行 `winget install --id Unity.UnityHub --exact --accept-package-agreements --accept-source-agreements`，否则给出官方下载链接与手动步骤 |
+| Unity Editor 6000.7.1f1 | 复用 `lib/engines.mjs` 的检测结果；缺失且已找到 Unity Hub 时执行 `"<Unity Hub.exe>" -- --headless install --version 6000.7.1f1 --changeset <changeset>`（changeset 取 `runtime/manifest.json`，为空则查询 Unity 官方 Release API；查不到就转手动步骤） |
+| Unity 许可 | 只检测许可证文件并提示手动激活，不自动处理 |
+| AI 客户端接入 | 检测 Claude Code CLI、Claude Desktop、Cursor、DeepSeek Harness；复用现有 MCP 配置写入（改前备份、幂等），不自动安装客户端本体；DeepSeek Harness 只给官方插件接入提示 |
+| 模板 | 检查 `templates/` 下 4 个模板目录是否存在；缺失只报告，不自动下载 |
+
+常用参数：
 
 ```powershell
-cd C:\Users\admin\Documents\game-harness
+node bin/game-harness.mjs setup --check        # 只检测，不改机器
+node bin/game-harness.mjs setup --dry-run      # 只打印将执行的命令（含下载 URL 与 sha256），不执行
+node bin/game-harness.mjs setup --json         # stdout 只输出 JSON
+node bin/game-harness.mjs setup --yes          # 非交互（当前默认即非交互）
+node bin/game-harness.mjs setup --workspace "D:\Games\MyGame"   # 写入 MCP 配置时带上 --workspace
+```
+
+默认等于 `--fix`：先检测，能自动的自动处理，不能的列在「还需你手动」里。退出码：`0` 表示必需项全部就绪；`2` 表示还有需要人工处理的项；`1` 表示有失败项或参数错误。已就绪时重复执行不会重装、也不会改写已有配置。
+
+手动步骤通常包括：
+
+- **安装 Unity Hub**：打开 `https://unity.com/download` 下载官方安装包。
+- **登录并激活许可**：打开 Unity Hub 登录 Unity 账号，在 许可/Licenses 页激活免费的 Personal 许可。
+- **安装编辑器**：在 Unity Hub 的 Installs → Install Editor 中选择 6000.7.1f1。
+- **接入 DeepSeek Harness**：在终端运行 `setup` 输出中给出的官方插件命令。
+
+完成后重新检查：
+
+```powershell
+node bin/game-harness.mjs setup --check
+```
+
+## 2. 项目初始化
+
+先检查机器组件，再检查/初始化项目工作区：
+
+```powershell
 node bin/game-harness.mjs doctor
 node bin/game-harness.mjs init --name "我的游戏" --genre survivor --core-loop "自动攻击与升级" --slice-minutes 12
 node bin/game-harness.mjs scaffold --template survivor
-node bin/game-harness.mjs studio
 ```
 
-`init` 在当前目录或 `--workspace` 指定目录写入项目配置、设计文档与 AGENTS 规则；`scaffold` 把模板复制到 `UnityProject/`，不覆盖已有文件。模板选择与差异见 [templates.md](templates.md)。
-
-## 开发检查
+`doctor` 只检查当前工作区与 Unity 项目环境，不安装机器级组件。需要自动修复工作区可修复项时使用：
 
 ```powershell
-npm test
-npm run check
-node bin/game-harness.mjs --version
-node bin/game-harness.mjs tools
+node bin/game-harness.mjs doctor --fix
 ```
 
-`npm test` 运行全部 Node 测试（Windows 下使用 glob `tests/*.test.mjs`）；`npm run check` 对全部源码模块做语法检查，并核对模板与示例同步性。
+初始化后可用后台任务执行编译、测试、构建：
 
-## 接入 AI 工具
+```powershell
+node bin/game-harness.mjs preset unity_compile
+node bin/game-harness.mjs preset unity_editmode_tests
+node bin/game-harness.mjs preset unity_build_windows
+```
 
-- MCP 客户端（Claude Code / Claude Desktop / Cursor 等）配置方式见 [mcp-reference.md](mcp-reference.md)。
-- DeepSeek Harness：`index.mjs` 与 `cordis.patch.yml` 注册同一批工具与 `game-harness` 资源技能。
-- 在会话开始时让代理调用 `game_project_get` 与 `game_round_brief`，按 [workflow.md](workflow.md) 推进。
+也可以直接打开本地控制台：
 
-## 下一步
+```powershell
+node bin/game-harness.mjs studio --workspace "D:\Games\MyGame"
+```
 
-- 了解工具与模块：[architecture.md](architecture.md)
-- 查看命令与工具：[cli-reference.md](cli-reference.md)、[mcp-reference.md](mcp-reference.md)
-- 了解 Studio：[studio.md](studio.md)
-- 遇到问题：[troubleshooting.md](troubleshooting.md)
+## 3. 接入 AI 工具
+
+`setup` 会为检测到的 Claude Code、Claude Desktop、Cursor 写入 MCP 配置并保留改前备份；已有一致配置不会重复写入。DeepSeek Harness 按输出的官方插件命令手动接入，`setup` 不会自动执行。MCP 配置也可手动添加：
+
+```text
+node <仓库绝对路径>\bin\game-harness.mjs mcp --workspace <项目目录>
+```
+
+配置细节、各客户端 JSON 示例与 40 个 `game_*` 工具的说明见 [mcp-reference.md](mcp-reference.md)。
+
+接入后在 AI 客户端里让代理先读取项目上下文、再改工程；推荐流程与检查点见 [workflow.md](workflow.md)。常见问题见 [troubleshooting.md](troubleshooting.md)。
