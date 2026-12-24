@@ -1,5 +1,16 @@
 # 更新日志
 
+## 0.9.0（2026-12-24）
+
+组件引导版本（本地基线，未打 release 包）：
+
+- 新增 `game-harness setup [--check] [--fix] [--dry-run] [--json] [--yes] [--workspace <dir>]`，检测并准备机器级组件（Node、Unity Hub、Unity Editor 6000.7.1f1、Unity 许可提示、AI 客户端接入与模板），默认 `--fix`；退出码 0 / 2 / 1 对应就绪 / 需人工 / 失败或参数错误。
+- 新建 `lib/setup.mjs` 统一检测、计划与执行；`launcher/launcher-core.mjs` 的向导、状态与 Node 引导改为复用该实现，`GameHarnessLauncher.cmd` 的无 Node 自举逻辑保持不变。
+- Node ≥ 22：复用 `runtime/manifest.json` 官方 MSI 下载与 SHA-256 校验，哈希不符立即终止且不调用安装器；Unity Hub：优先 `winget` 官方安装，否则给出官方下载链接与手动步骤；Unity Editor：有 Hub 时执行官方无头安装，changeset 取清单或 Unity 官方 Release API，查询失败转手动步骤且不拼接下载地址。
+- Unity 许可只检测提示，不自动登录或绕过；AI 客户端复用现有 MCP 配置写入（改前备份、幂等），不安装客户端本体，DeepSeek Harness 只给官方插件提示；模板检查只报告缺失，不自动下载。
+- 修复 P0 遗留：`playtest add/list` 移入帮助的「快照与版本」组，`round brief/done` 移入「AI 协作」组，`intent list` 描述改为按模板列出内容操作；README 与 `docs/mcp-reference.md` 的 MCP 启动命令改用仓库绝对路径占位写法。
+- 文档新增组件引导流程与故障排查；`docs/getting-started.md` 重写为组件引导 → 项目初始化 → 接入 AI 工具；版本与 19 份活工程 `HarnessBridge.cs` 同步到 0.9.0，编辑器桥 37 个动作不变。
+
 ## 0.8.0（2026-12-24）
 
 破坏性清理版本（本地基线，未打 release 包）：

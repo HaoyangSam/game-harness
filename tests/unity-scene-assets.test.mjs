@@ -672,7 +672,7 @@ test('buildRequestPayload validates material actions, properties, keywords and o
   assert.equal(typeof editorTool.parameters.properties.properties.items.properties.offset, 'object')
   assert.match(skill.content, /get_material/)
   assert.match(skill.content, /set_material/)
-  assert.match(skill.content, /版本低于 0\.8\.0/)
+  assert.match(skill.content, /版本低于 0\.9\.0/)
 })
 
 test('buildRequestPayload validates mesh actions, geometry flags and output formatting', () => {
@@ -819,7 +819,7 @@ test('buildRequestPayload validates mesh actions, geometry flags and output form
   }
   assert.match(skill.content, /get_mesh/)
   assert.match(skill.content, /set_mesh/)
-  assert.match(skill.content, /版本低于 0\.8\.0/)
+  assert.match(skill.content, /版本低于 0\.9\.0/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -989,7 +989,7 @@ test('buildRequestPayload validates mesh attribute and vertex replacement action
     for (const fragment of ['SetMeshAttributes(', 'SetMeshVertices(', 'ValidateSubmeshSpecs(', 'MaxMeshVertices', 'mesh.Clear(false)', 'mesh_normals', 'mesh_tangents', 'mesh_uvs', 'mesh_colors', 'dropped_attributes', 'RequireFinite(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /BridgeVersion = "0\.8\.0"/)
+    assert.match(bridge, /BridgeVersion = "0\.9\.0"/)
   }
 
   const probeRoot = path.join(root, 'examples', 'probes', 'mesh-edit')
@@ -1253,7 +1253,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
   assert.match(skill.content, /capture_preview/)
   assert.match(skill.content, /camera_position/)
   assert.match(skill.content, /transparent_background/)
-  assert.match(skill.content, /版本低于 0\.8\.0/)
+  assert.match(skill.content, /版本低于 0\.9\.0/)
 
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
@@ -1263,7 +1263,7 @@ test('buildRequestPayload validates mesh topology and preview capture actions', 
     for (const fragment of ['SetMeshTopology(', 'CapturePreview(', 'CaptureAssetPreview(', 'CaptureScenePreview(', 'RenderCameraToPng(', 'TryGetObjectRendererBounds(', 'ParsePreviewBackground(', 'ParsePreviewSettings(', 'ApplyExplicitPreviewCamera(', 'ApplySceneCameraOverrides(', 'ComputePreviewOrthoSize(', 'MaxMeshTopologySubmeshes', 'MaxMeshTopologyIndices', 'MinPreviewSize', 'MaxPreviewSize', 'preview_transparent', 'transparent_background', 'renderer.sharedMaterials = previewMaterials', 'mesh.SetIndices(']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
-    assert.match(bridge, /public const string BridgeVersion = "0\.8\.0"/)
+    assert.match(bridge, /public const string BridgeVersion = "0\.9\.0"/)
   }
 
   const wsCmd = tempDir()

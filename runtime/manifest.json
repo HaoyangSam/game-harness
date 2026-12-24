@@ -3,7 +3,7 @@
   "name": "Game Harness 启动清单",
   "updated_at": "2026-12-24",
   "harness": {
-    "version": "0.8.0",
+    "version": "0.9.0",
     "min_node": "22",
     "cli": "bin/game-harness.mjs",
     "studio_args": ["studio"],
@@ -25,11 +25,12 @@
   },
   "unity": {
     "recommended": "6000.7.1f1",
+    "changeset": "",
     "needs_login": true,
     "auto_download": false,
     "hub_download_url": "https://unity.com/download",
     "archive_url": "https://unity.com/releases/editor/archive",
-    "note": "Unity 本体不镜像、不静默安装（要账号和许可）：只做检测 + 打开官方下载页/拉起 Unity Hub + 提示用户登录激活"
+    "note": "Unity 本体不镜像、不绕过许可、不自动激活许可：有 Unity Hub 时通过 Hub 官方无头安装指定版本（changeset 取本清单或 Unity 官方 Release API）；否则给出官方下载页与手动步骤"
   },
   "templates": {
     "default": "survivor",
