@@ -52,7 +52,7 @@ test('docs: README/QUICKSTART/CONTRIBUTING stay within line limits and README ma
   assert.ok(contributing.split(/\r?\n/).length <= 40, 'CONTRIBUTING must stay within 40 lines')
   assert.ok(quickstart.includes('GameHarnessLauncher.cmd'))
   assert.doesNotMatch(readme, /\bjob-/)
-  assert.doesNotMatch(readme, /https?:\/\/(?:github\.com|www\.npmjs\.com|npmjs\.com)|registry\.npmjs\.org/)
+  assert.doesNotMatch(readme, /https?:\/\/(?:www\.npmjs\.com|npmjs\.com)|registry\.npmjs\.org/)
 })
 
 test('docs: every game-harness command mentioned in current docs exists in CLI help', () => {
@@ -123,20 +123,31 @@ test('docs: local markdown links resolve to existing files', () => {
   assert.deepEqual(broken, [], 'broken local links:\n' + broken.join('\n'))
 })
 
-test('docs: archive keeps historical records and points to current docs', () => {
-  const archiveDir = path.join(REPO_ROOT, 'docs', 'archive')
-  const must = [
-    'README.md', 'README-v0.7.23.md', 'PLAN.md', 'ROADMAP.md', 'e2e-run.md', 'tower.md', 'flagship.md',
-    'baseline.md', 'baseline-runs.json', 'intents.md', 'modules.md', 'sim.md',
-    'e2e-launcher-interactive.log', 'e2e-launcher-wizard.log', 'e2e-screenshots',
-    'ENGINE_SETUP.md', 'MCP_SETUP.md', 'WORKFLOW.md', 'ART_PIPELINE.md', 'launcher.md',
-    'studio-v0.7.23.md', 'CROSS_PROJECT_VALIDATION-v0.7.23.md',
-  ]
-  for (const name of must) assert.ok(fs.existsSync(path.join(archiveDir, name)), 'missing archive entry: ' + name)
-  const index = fs.readFileSync(path.join(archiveDir, 'README.md'), 'utf8')
-  assert.match(index, /\.\.\/README\.md/)
-  const archivedReadme = fs.readFileSync(path.join(archiveDir, 'README-v0.7.23.md'), 'utf8')
-  assert.match(archivedReadme, /V0\.7\.23/)
+test('docs: archive directory is excluded from the public tree and current docs do not reference it', () => {
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'docs', 'archive')), false, 'docs/archive must not be in the public tree')
+  const refs = []
+  for (const rel of markdownFiles()) {
+    const text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8')
+    if (/docs\/archive|\(archive\/|\.\.\/archive\//.test(text)) refs.push(rel)
+  }
+  assert.deepEqual(refs, [], 'current docs must not reference removed docs/archive:\n' + refs.join('\n'))
+})
+
+test('docs: connect-agent.md and agent-quickstart.md exist and are linked from README', () => {
+  const readme = fs.readFileSync(path.join(REPO_ROOT, 'README.md'), 'utf8')
+  for (const name of ['connect-agent.md', 'agent-quickstart.md']) {
+    const file = path.join(REPO_ROOT, 'docs', name)
+    assert.ok(fs.existsSync(file), `missing docs/${name}`)
+    assert.match(readme, new RegExp('docs/' + name.replace('.', '\\.')), `README must link docs/${name}`)
+  }
+  const connect = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'connect-agent.md'), 'utf8')
+  assert.match(connect, /Claude Code 2\.1\.337/)
+  assert.match(connect, /e2e-mcp\.md/)
+  assert.match(connect, /WorkBuddy/)
+  const quickstart = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'agent-quickstart.md'), 'utf8')
+  for (const cmd of ['round brief', 'tool game_project_get', 'status', 'doctor', 'preset', 'wait', 'jobs', 'diagnose', 'intent', 'snapshot', 'version add', 'playtest add', 'connect']) {
+    assert.ok(quickstart.includes('`' + cmd + '`'), `agent-quickstart.md missing command row: ${cmd}`)
+  }
 })
 
 test('docs: high-frequency MCP tool contracts match tools.mjs required parameters', () => {
@@ -196,7 +207,10 @@ test('docs: docs/studio.md API table covers every /api/ route string in studio.m
   const source = fs.readFileSync(path.join(REPO_ROOT, 'lib', 'studio.mjs'), 'utf8')
   const routes = new Set()
   for (const match of source.matchAll(/['"`](\/api\/[A-Za-z0-9_/-]+)/g)) routes.add(match[1])
-  assert.ok(routes.size >= 23, `expected at least 23 /api/ routes in studio.mjs, got ${routes.size}`)
+  assert.ok(routes.size >= 19, `expected at least 19 /api/ routes in studio.mjs, got ${routes.size}`)
+  for (const removed of ['/api/round/run', '/api/rounds', '/api/settings/ai', '/api/settings/ai/test', '/api/ai/bind']) {
+    assert.equal(routes.has(removed), false, `removed route must not exist in studio.mjs: ${removed}`)
+  }
   const doc = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'studio.md'), 'utf8')
   const start = doc.indexOf('## HTTP API')
   assert.ok(start >= 0, 'docs/studio.md must contain an HTTP API section')

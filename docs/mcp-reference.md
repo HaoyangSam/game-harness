@@ -46,11 +46,11 @@ claude mcp add game-harness -- node "<仓库绝对路径>\bin\game-harness.mjs" 
 
 ### `game_project_init`
 
-- 用途：在 workspace 初始化 Game Harness 项目配置、设计/范围/决策/素材/试玩文档与 AGENTS 规则。
+- 用途：在 workspace 初始化 Game Harness 项目配置、设计/范围/决策/素材/试玩文档、AGENTS 规则（开头含 CLI 兜底段）与 CLAUDE.md 别名（只有 `@AGENTS.md` 一行）。不会覆盖已有用户文档；已有项目重复调用幂等返回原项目。
 - 必填参数：`name`（项目名称）。
 - 可选参数：`workspace`；`engine`（当前仅 `unity`）；`mode`（`guided` 默认 / `free`；代理调用 `free` 会被拒绝，模式只能由用户在终端初始化或 `game-harness mode` 修改）；`genre`；`core_loop`；`art_tier`（默认 `placeholder-only`）；`target_slice_minutes`（5–30，默认 12）。
-- 返回关键字段：初始化成功提示、项目摘要（项目名、引擎与模式、类型、核心循环、目标切片、检查点）、初始化文件清单（`.game-harness/project.json`、文档与 AGENTS 规则）。
-- 相关错误码：`MODE_USER_ONLY`、`INVALID_INPUT`、`ALREADY_EXISTS`、`CORRUPT`。
+- 返回关键字段：初始化成功提示、项目摘要（项目名、引擎与模式、类型、核心循环、目标切片、检查点）、初始化文件清单（`.game-harness/project.json`、文档、`AGENTS.md` 与 `CLAUDE.md`）。
+- 相关错误码：`MODE_USER_ONLY`、`INVALID_INPUT`、`CORRUPT`。
 - 最小调用示例：
 
 ```json

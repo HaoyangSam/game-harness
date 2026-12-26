@@ -1,6 +1,19 @@
 # 验证说明
 
-## 1.1.0 验证范围
+## 1.2.0 验证范围
+
+1.2.0 把 Game Harness 定位收紧为通用工具层（不是 Agent 调度器）：Studio 不再内嵌或调用任何 AI，不保存 AI 命令、不执行 AI 回合、不绑定某个 Agent；新增通用 `connect` CLI 与两类 Agent 接入文档（支持 MCP 的客户端、只会跑命令的 Agent）；`AGENTS.md` 增加 CLI 兜底段并生成 `CLAUDE.md` 别名；README 按「获取 / 安装三层」重写；早期内部过程记录目录已从公开树移除；GitHub 公开仓库已创建并推送。本轮不碰编辑器桥 37 个动作、模板玩法、内容操作、REA、Sculta、导出逻辑，桥只同步 `BridgeVersion` 字符串。
+
+- **自动检查**：`npm run check` 退出码 0；`npm test` 实测 **168 条全部通过**（157 条行为测试 + 11 条文档守护测试；上一轮 1.1.0 为 165 条 = 155 行为 + 10 文档）。变化：`tests/studio-round.test.mjs` 7 → 3 条（删 5 条 AI 回合用例，新增 1 条 v6：5 个已删路由 404、页面不含 `claude -p` / `AI 命令` / `运行回合`、`handoff_instruction` 结构、`docs/studio.md` API 表与 `studio.mjs` 路由一致）；`tests/studio-app.test.mjs` 保持 10 条（删除 AI bind 与 settings AI 往返，改为 `GET /api/connect` 结构/越界与只读 settings 用例，并把新建项目的 `UNITY_EDITOR` 固定到临时假可执行文件，避免 CI 因未装 Unity 缺 `ProjectVersion.txt` 而误报）；新增 `tests/connect.test.mjs` 6 条（`buildConnectInfo` / `formatConnectInfo` / CLI `--json` 与 Windows 转义 / 无 `--workspace` 用 cwd / 非法 workspace 与未知 flag / `AGENTS.md` CLI 兜底与 `CLAUDE.md` 缺失才建、已有不覆盖、重复 init 幂等）；`tests/docs.test.mjs` 10 → 11 条（原归档目录守护改为公开树无内部过程记录目录且当前文档不引用；新增 `connect-agent.md` / `agent-quickstart.md` 存在且 README 链接；Studio API 表覆盖守护要求 ≥19 个路由且 5 个已删路由不在源码）；`tests/core.test.mjs`、`tests/snapshots-studio.test.mjs`、`tests/setup.test.mjs` 同步 init 幂等、`state` 字段与「Agent 接入」帮助分组断言；桥版本断言同步到 1.2.0。
+- **版本与桥**：`package.json`、`runtime/manifest.json`（`harness.version`）、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 与 19 份模板/探针/活工程 `HarnessBridge.cs` 全部为 `1.2.0`（桥只改 `BridgeVersion` 字符串）；19 份活桥唯一 SHA-256 为 `E3ADBB5FA8614BD95928408E4B4CE3C574656B1F7816A5AFEA68521C166A58C7`；21 份历史快照保持 `0.7.23`；工具数保持 40，编辑器桥 37 个动作未改。
+- **纯 CLI 流程实跑（已实测通过，临时目录 `%TEMP%\gh-v12-cli-b1af59b4`，无 MCP、不启动 Studio）**：`init --workspace <tmp> --name 验收项目 --genre survivor --core-loop 自动攻击与升级 --slice-minutes 12` 退出码 0（生成 `.game-harness/project.json`、`AGENTS.md`、`CLAUDE.md`（`@AGENTS.md` 单行）等）；`round brief --workspace <tmp> --json` 退出码 0（输出 `schema` / `version_number: 0` / `inbox.pending_count: 0` / `instruction`）；`tool game_project_get --workspace <tmp>` 退出码 0（输出项目、模式、检查点、任务统计）；`version add --workspace <tmp> --title 第 1 版 --summary 完成纯 CLI 初始化与首版记录` 退出码 0（记录第 1 版并自动存为第 1 版快照）。
+- **`connect --json` 实跑（已实测通过，同一临时项目）**：退出码 0；顶层键 `mcp,prompt,cli_prompt,cli_steps,workspace`；`mcp.server_name=game-harness`、`mcp.entry={"command":"node","args":["C:\\Users\\admin\\Documents\\game-harness\\bin\\game-harness.mjs","mcp","--workspace","<tmp>"]}`（stdout 为合法 JSON，Windows 反斜杠已转义）；`prompt` 含 `game_project_get` / `game_round_brief` / `AGENTS.md` / `job 证据` / `不评价游戏`；`cli_prompt` 指向仓库 `docs/agent-quickstart.md` 与项目内 `AGENTS.md`；`cli_steps` 7 条、首条为 `node "<repo>\\bin\\game-harness.mjs" doctor --workspace "<tmp>"`。非法 workspace（不存在的目录）：`connect --workspace <tmp>\\not-a-project --json` 退出码 1，输出 `Game Harness error [NOT_FOUND]: workspace 目录不存在：<路径>`。
+- **Studio 实跑（已实测通过，临时 HOME + 临时 root，结束后已清理 `cleaned: true`）**：`studio --no-open --port 0 --root <tmp>`（无 workspace）：`GET /` 200（69,987 字节），`data-nav` 7 个且「总览 / 预览 / 版本 / 试玩与反馈 / 交接指令 / 构建与导出 / 环境与设置」全部出现；页面不含 `claude -p`、`AI 命令`、`运行回合`、`必须先装 Claude Code`、`AI 任务`、`把当前项目写入 MCP 配置`、`AI_UNAVAILABLE_TEXT`，含允许示例句「Claude Code、Cursor、Codex 等支持 MCP 的客户端，以及只会跑命令的 Agent 都能接」；`GET /api/projects` 200（`root` 为临时 root、`projects: []`、`templates: [survivor,tower,grid,rollball]`）。`POST /api/projects` 新建 tower 项目「验收塔防」返回 201，实际生成 `.game-harness/project.json`、`.game-harness/tasks.json`、`AGENTS.md`、`CLAUDE.md`（内容 `@AGENTS.md\n`）、`docs/`、`UnityProject/Assets/Game/Resources/tower-content.json`、`UnityProject/Assets/GameHarness/Editor/HarnessBridge.cs`（`BridgeVersion = "1.2.0"`）等；本机装有 Unity，`ProjectVersion.txt` 按检测结果生成（CI 用临时 `UNITY_EDITOR` 断言同一路径）；再次 `GET /api/projects` 列出 1 个项目且 `name=验收塔防`、`template=tower`、`template_label=塔防`、`recent=true`、`version_number=0`。`GET /api/state?ws=<新项目>` 200：`handoff_instruction` 含「先调 game_round_brief / game_project_get 再动手」，响应无 `round`、无 `ai_instruction`；`GET /api/connect?ws=<新项目>` 200：`mcp.server_name=game-harness`、`mcp.entry.args` 指向仓库与项目绝对路径、`cli_steps=7`、`cli_prompt` 含 `agent-quickstart.md`；越界 `ws` 的 `/api/connect` 403 `WS_FORBIDDEN`。5 个已删路由 `POST /api/round/run`、`GET /api/rounds`、`POST /api/settings/ai`、`POST /api/settings/ai/test`、`POST /api/ai/bind` 均返回 404 `{ok:false}`；`.game-harness/studio/ai.json` 与 `.game-harness/studio/rounds/` 均未生成。
+- **残留扫描（已实测通过）**：对 `lib/`、`bin/`、`launcher/`、`scripts/` 的跟踪源码执行 `Select-String -Pattern 'claude -p|ai\\.json|round/run|/api/rounds|GH_AI_CMD|DEFAULT_AI_COMMAND|/api/ai/bind|settings/ai'` 零命中（并已删除会 spawn `claude` 的历史脚本 `scripts/baseline-trial.mjs` 及 `npm run check` 中对应行）；其余 `spawn` 调用分别属于后台 job runner、preview 截图、REA/Sculta 外部工具、打开 exports/浏览器与 setup 安装，不属于 Studio AI 执行。`docs/` 中描述已删除路由、历史验证与接入说明的 `ai.json` / `round/run` 字样、`tests/` 中断言禁词与 404 的字样属合理保留。
+- **公开仓库与 CI**：公开仓库 `https://github.com/HaoyangSam/game-harness`（public，owner `HaoyangSam`，未建 release、未打新 tag，本地保留 `v1.0.0` tag）。早期内部过程记录目录已从跟踪树移除并保留 git 历史；推送前检查见下文。GitHub Actions 首跑结果：见本节末尾「CI 首跑记录」。
+- **未验证 / 没做（1.2.0）**：真人浏览器点击 E2E（仅以页面 HTML、脚本 `new Function` 与 API 实跑覆盖）；干净 Windows（无 Node / 无 Unity）实测；Cursor / Claude Desktop / DeepSeek Harness 的真实 MCP 接入（本轮只确保 `connect` 输出与既有配置写入测试，不逐一实测）；其它支持 MCP 的客户端（Codex 等）真实接入未逐一实测——目前只有 Claude Code 2.1.337 走过真实闭环（见 [e2e-mcp.md](e2e-mcp.md)），文档不宣称覆盖全部客户端；未重跑真实 Unity 编译/测试/构建/截图闭环（沿用 1.0.0 保留的 0.9.1 实跑证据，1.2.0 只改版本字符串与文档/Studio/connect）；1.2.0 未打 release 包，未新增 tag。
+
+## 1.1.0 验证范围（历史）
 
 1.1.0 把 Studio 重做为多项目本地工作台（项目首页 + 新建/打开/切换项目 + 7 个页面），只改产品流程与 Studio 前后端、文档/测试与版本同步；编辑器桥 37 个动作、模板玩法代码与 `examples/**/.game-harness/snapshots/` 历史快照未改。本轮验证以 Node 测试、静态检查、本机临时 HOME/root 实跑与版本/桥同步检查为主；按负责人要求，本轮未重跑 Claude Code 或 Unity 闭环。
 
@@ -32,7 +45,7 @@
 
 - `npm run check` 退出码 0；`npm test` 实测 **154 条全部通过**（145 条行为测试 + 9 条文档守护测试）。较 0.9.1 的 153 条（145 条行为 + 8 条文档）新增 1 条 `tests/docs.test.mjs` CI 工作流守护测试（`tests/docs.test.mjs` 8 → 9 条）；`tests/setup.test.mjs` 保持 23 条，补充 setup 帮助行确认语义与 ≤110 列断言；其余测试同步到 1.0.0 桥版本断言。
 - **真实 Claude Code → MCP → 真实 Unity 完整闭环（已验证，见 [e2e-mcp.md](e2e-mcp.md) 的「真实 AI → Unity 完整闭环（v1.0.0 前）」章节）**：Claude Code 2.1.337 在临时 HOME 下经 `game_tune_wave` 改动 `examples/tower-slice` 临时副本第 2 波 `hpScale` 1.1 → 1.3（不带 skip 参数）；EditMode `job-my1mjz9v-6adf` **13/13 通过**（exit 0，53,235 ms），Windows 构建 `job-my1ml4h8-5ced` passed（exit 0，48,880 ms，生成 `GameHarness.exe`），截图落盘 `tower-tune_wave-2026-12-24T13-57-41-845Z.png`（53,024 字节），随后 `game_version_add` 记录第 4 版（快照 10，2 条摘要）；Claude 退出码 0，总耗时 112,598 ms；真实 `C:\Users\admin\.claude.json` 运行前后 SHA-256 均为 `0DDE3B12ECB32A8891B848CCFDA2F8DF7340525E0B9CDD743483ABFAB93C2876`，临时沙箱与进程已清理。该闭环实跑时仓库版本为 0.9.1；随后仅将版本字符串同步到 1.0.0，未重跑 Unity 闭环。
-- `--help` 的 `setup` 行已补充确认语义并控制为 110 列；`grid` 模板与现行文档中的旧称已清理为「2D 格子肉鸽模板」（archive 保持原样）；4 个模板 README、10 个高频工具契约与 `docs/troubleshooting.md` 89 个错误码表保持通过文档守护。
+- `--help` 的 `setup` 行已补充确认语义并控制为 110 列；`grid` 模板与现行文档中的旧称已清理为「2D 格子肉鸽模板」；4 个模板 README、10 个高频工具契约与 `docs/troubleshooting.md` 89 个错误码表保持通过文档守护。
 - 版本与桥：`package.json`、`runtime/manifest.json`、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 与 19 份模板/探针/活工程 `HarnessBridge.cs` 全部为 `1.0.0`，活桥唯一 SHA-256 为 `DED663DB8927B04D586EED3339AC9ADC6A62935A2C305E42D7EA64250CE5AE98`；历史快照保持不变；工具数保持 40，编辑器桥 37 个动作未改；同步测试通过。
 - CI 与决策记录：`.github/workflows/ci.yml` 经本地最小 YAML 子集解析与结构断言通过（`windows-latest`、Node 22、`npm run check`、`npm test` 共 4 步），并由 `tests/docs.test.mjs` 守护；本地 `npm run check` / `npm test` 全绿。GitHub 远端暂未建立，CI 首次远端运行待建库后自动执行；干净 Windows（无 Node / 无 Unity）实测本轮未做（已知边界，不阻塞 1.0.0）。
 
@@ -106,7 +119,7 @@ node bin/game-harness.mjs tools
 ```
 
 - `npm run check`：对 `lib/`、`bin/`、`launcher/`、`scripts/` 等源码做 `node --check` 语法检查，并运行模板同步检查。
-- `npm test`：使用 Node 内置测试运行器执行 `tests/*.test.mjs`；1.1.0 实测 **165 条全部通过**（155 条行为测试 + 10 条文档守护测试），`npm run check` 退出码 0。
+- `npm test`：使用 Node 内置测试运行器执行 `tests/*.test.mjs`；1.2.0 实测 **168 条全部通过**（157 条行为测试 + 11 条文档守护测试），`npm run check` 退出码 0。
 - `tests/docs.test.mjs`：检查文档中的 CLI 命令与 `game_*` 工具名都真实存在，检查 README/QUICKSTART/docs/4 个模板 README 与工具描述/Studio 页面不含已清理的旧词与已移除系统标识，检查文档链接目标存在，对 10 个高频工具契约的必填参数与 `tools.mjs` schema 自动对拍，校验 GitHub Actions CI 工作流基线，并校验 `docs/studio.md` 的 HTTP API 表覆盖 `lib/studio.mjs` 全部 `/api/` 路由。
 
 ### 测试文件划分
@@ -123,9 +136,10 @@ node bin/game-harness.mjs tools
 | `tests/launcher-intents.test.mjs` | 启动器清单/配置合并/向导、内容操作、CLI 与工具入口、模板探测 |
 | `tests/setup.test.mjs` | setup 组件检测/计划/执行、Node 下载与哈希校验、Hub/Editor 安装分支、JSON 契约、退出码与确认语义（23 条，全 mock） |
 | `tests/mcp.test.mjs` | MCP stdio 协议：initialize、tools/list 40 工具对拍、tools/call 状态/初始化与内容工具 `skip_unity`（1 条） |
-| `tests/studio-round.test.mjs` | 收件箱、round brief、AI 回合成功/部分/超时/并发/缺失 CLI、导出 zip |
-| `tests/studio-app.test.mjs` | Studio 多项目工作台：首页与 7 导航、`ws` 校验与越界 403、`--workspace` 旧 API 兼容、项目发现/新建/打开/recent、jobs/rounds/exports 只读端点、AI bind 临时 HOME 备份/幂等、settings 往返与非法 JSON 拒绝（10 条） |
-| `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接、高频工具契约必填参数对拍、模板 README、CI 工作流基线、Studio API 表覆盖守护（10 条） |
+| `tests/studio-round.test.mjs` | 收件箱、round brief、交接指令、已删 AI 执行路由 404、页面无禁用文案、Studio API 表与路由一致、导出 zip（3 条） |
+| `tests/studio-app.test.mjs` | Studio 多项目工作台：首页与 7 导航、`ws` 校验与越界 403、`--workspace` 旧 API 兼容、项目发现/新建/打开/recent、jobs/exports 只读端点、`GET /api/connect` 结构与越界拒绝、settings 只读与 mode 切换、已删 AI 路由 404（10 条） |
+| `tests/connect.test.mjs` | `connect` 通用接入信息/文本/CLI `--json` 与 Windows 转义/无 `--workspace` 用 cwd/非法参数报错；`AGENTS.md` CLI 兜底段与 `CLAUDE.md` 缺失才建、已有不覆盖、重复 init 幂等（6 条） |
+| `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接、高频工具契约必填参数对拍、模板 README、CI 工作流基线、Studio API 表覆盖与已删路由守护、公开树无内部过程记录目录、`connect-agent.md` / `agent-quickstart.md` 存在且 README 链接（11 条） |
 
 ### 0.8.0 移除的测试用例
 
@@ -138,9 +152,9 @@ node bin/game-harness.mjs tools
 - `game_unity_editor` 37 个动作的探针验证（场景/对象/组件/材质/网格/预制体/动画/预览/运行态预览/UI 画布）。
 - 模板与探针的 EditMode 测试、Windows 构建与 `-gh-smoke` / `-gh-shot` 冒烟。
 - 外部 MIT 工程（RoboDash、RedRunner、UnityPlayground、UnitySystemsShowcase）与 Mono 构建的参考拆解、检查、构建与桥动作复验。
-- Studio 的版本、快照回退、试玩、导出 zip 与 AI 回合逻辑（由 Node 测试与历史 E2E 覆盖）。
+- Studio 的版本、快照回退、试玩、导出 zip 与交接指令逻辑（由 Node 测试与历史 E2E 覆盖）；1.2.0 起 Studio 不再内嵌 AI 执行，交接指令仅写入收件箱并复制给外部 Agent。
 
-详细历史记录保存在 `docs/archive/`：`CROSS_PROJECT_VALIDATION-v0.7.23.md`、`baseline.md`、`e2e-run.md`、`ROADMAP.md`、`studio-v0.7.23.md` 等。
+早期过程记录已从公开树移除并保留在 git 历史中，不再随仓库分发；当前验证口径以本文件为准。
 
 ## 0.8.0 未验证（历史）
 

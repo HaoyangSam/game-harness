@@ -15,8 +15,9 @@ lib/jobs.mjs + job-runner.mjs ── 后台任务、超时/取消、启动锁
 lib/ledger.mjs + evidence.mjs ── HMAC 签名与证据回查
 lib/snapshots.mjs     ── 快照、回退与恢复时间
 lib/playtests.mjs     ── 结构化试玩与版本摘要
-lib/studio.mjs + studio-page.mjs ── 本地控制台与单页页面
-lib/round.mjs + round-run.mjs + inbox.mjs ── 开工输入包与 AI 回合
+lib/studio.mjs + studio-page.mjs ── 本地多项目工作台与单页页面
+lib/connect.mjs + CLI connect ── 通用接入信息（MCP 片段、开场提示、CLI 提示词与命令）
+lib/round.mjs + round-run.mjs + inbox.mjs ── 开工输入包、开工指令文本与收件箱
 lib/content.mjs + survivor-content.mjs + tower-content.mjs + intents.mjs ── 数据内容校验与内容操作
 lib/export.mjs + previews.mjs ── 构建导出与截图归属
 lib/reference.mjs + rea.mjs + apk.mjs ── 参考拆解与只读清点
@@ -39,7 +40,6 @@ lib/assets.mjs + sculta.mjs ── 美术管线与可选 Sculta 外部进程
   versions.json          版本摘要与快照关联
   previews/index.json    截图归属索引
   studio/inbox.jsonl     Studio 收件箱（只追加）
-  studio/rounds/<id>/    AI 回合提示词与日志
   context/               可选导出的项目上下文包
 docs/                    设计文档、试玩 Markdown 与交付文档
 UnityProject/            Unity 工程
@@ -70,17 +70,18 @@ Builds/Windows/          构建输出
 - 试玩记录只保存文字反馈（卡住、无聊或太难、最想改的一件事、备注、可选分钟与版本标签），不保存评分字段；旧记录中存在的 `fun` 字段读取时忽略。
 - 回退后 Studio 根据恢复时间计算 `stale.build / stale.tests / stale.shots`，旧截图不再作为当前版本预览；需要重新构建或测试后才能恢复确认状态。
 
-## Studio 与 AI 回合
+## Studio 与通用接入
 
-- `lib/studio.mjs` 启动仅监听 `127.0.0.1` 的本地 HTTP 服务，提供多项目工作台：项目发现/新建/打开/最近列表（项目首页）与项目内状态、快照、试玩、启动、收件箱、回合、构建导出、设置与 AI 客户端接入 API；全局路由不带 `ws`，项目内 API 统一用 `?ws=<绝对路径>` 并在后端校验项目归属（绑定项目、最近列表或根目录下有效项目）。
-- 页面由 `lib/studio-page.mjs` 生成单页 HTML，零外部资源；hash 路由 `#/` 为项目首页，`#/p/<absPath>/overview|preview|versions|playtest|ai|builds|settings` 为项目内 7 页（总览 / 预览 / 版本 / 试玩与反馈 / AI 任务 / 构建与导出 / 环境与设置），左侧固定导航 + 主区，无背景画布动画。
-- `POST /api/round/run` 生成提示词并调用用户配置的 AI 命令（优先级：`GH_AI_CMD` > `.game-harness/studio/ai.json` > 默认 Claude Code 命令）；同一时间只允许一个回合，完成后检查版本号递增与未处理收件箱清零。AI 客户端 MCP 配置只在用户点击「把当前项目写入 MCP 配置」后由 `applyMcpConfigs` 写入（改前备份、幂等）。
+- Game Harness 是通用工具层，不是 Agent 调度器：不内嵌也不调用任何 AI，不保存 AI 命令、不运行 AI 回合、不绑定某个客户端。`lib/round-run.mjs` 只保留生成开工指令文本的逻辑；`lib/connect.mjs` 生成通用接入信息，CLI `connect` 与 Studio `GET /api/connect` 共用它。
+- `lib/studio.mjs` 启动仅监听 `127.0.0.1` 的本地 HTTP 服务，提供多项目工作台：项目发现/新建/打开/最近列表（项目首页）与项目内状态、快照、试玩、启动、收件箱、构建导出、只读设置与通用接入 API；全局路由不带 `ws`，项目内 API 统一用 `?ws=<绝对路径>` 并在后端校验项目归属（绑定项目、最近列表或根目录下有效项目）。
+- 页面由 `lib/studio-page.mjs` 生成单页 HTML，零外部资源；hash 路由 `#/` 为项目首页，`#/p/<absPath>/overview|preview|versions|playtest|ai|builds|settings` 为项目内 7 页（总览 / 预览 / 版本 / 试玩与反馈 / 交接指令 / 构建与导出 / 环境与设置），左侧固定导航 + 主区，无背景画布动画。「交接指令」页只写收件箱并复制开工指令；「环境与设置」只读展示通用 MCP 片段、开场提示、CLI 提示词与命令，不写客户端配置。
+- 旧 `POST /api/round/run`、`GET /api/rounds`、`POST /api/settings/ai`、`POST /api/settings/ai/test`、`POST /api/ai/bind` 已删除并返回 404；自动写 Claude Code / Claude Desktop / Cursor MCP 配置仍由终端 `setup` 完成（`lib/setup.mjs` 的 `applyMcpConfigs`、改前备份、幂等），不在 Studio 内执行。
 
 ## 内容与模板
 
 - `lib/content.mjs`、`lib/survivor-content.mjs`、`lib/tower-content.mjs` 校验数据文件并与 C# 运行规则保持一致。
 - `lib/intents.mjs` 执行内容操作固定流程：操作前快照 → 写入数据 → 校验 → EditMode 测试 → Windows 构建 → 截图；任一步失败自动回滚。
-- 模板与示例中的 `HarnessBridge.cs` 版本与哈希由测试守护；当前活工程副本统一为 `1.1.0`。
+- 模板与示例中的 `HarnessBridge.cs` 版本与哈希由测试守护；当前活工程副本统一为 `1.2.0`。
 
 ## 边界
 

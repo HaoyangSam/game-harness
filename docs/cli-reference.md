@@ -12,7 +12,7 @@
 | 环境 | `game-harness doctor` | 检查 Unity、Hub、工程与目录；`--fix` 自动修复可修复项 |
 | 环境 | `game-harness mode` | 仅用户可执行：`game-harness mode guided|free` 切换项目运行模式 |
 | 环境 | `game-harness status` | 查看当前项目状态摘要 |
-| 工程 | `game-harness init` | 初始化项目：`--name <游戏名>`、`--genre`、`--core-loop`、`--slice-minutes 5-30`、`--mode` |
+| 工程 | `game-harness init` | 初始化项目：`--name <游戏名>`、`--genre`、`--core-loop`、`--slice-minutes 5-30`、`--mode`；写 `AGENTS.md`（含 CLI 兜底段）与 `CLAUDE.md`（只有 `@AGENTS.md`，缺失才建）；重复 init 幂等 |
 | 工程 | `game-harness scaffold` | 套用模板：`--template survivor|tower|grid|rollball`、`--editor-path <Unity.exe>` |
 | 工程 | `game-harness inspect` | 只读检查 Unity 工程结构与静态诊断 |
 | 工程 | `game-harness content-validate` | 校验内容文件：`--file <path>` 或 `--workspace <dir>`，自动识别 survivor / tower / grid |
@@ -32,9 +32,10 @@
 | 快照与版本 | `game-harness playtest` | 试玩记录：`game-harness playtest add` 或 `game-harness playtest list` |
 | 内容操作 | `game-harness intent` | 内容操作：`game-harness intent list` / `game-harness intent <tune_wave|add_enemy|add_upgrade|add_tower> --json '<参数JSON>'` |
 | 内容操作 | `game-harness knobs` | 列出 `survivor-content.json` 字段、取值范围与默认值：`[--json]` |
-| AI 协作 | `game-harness studio` | 打开本地多项目工作台：`[--port <端口>] [--no-open] [--root <dir>] [--timeout-ms <毫秒>] [--workspace <dir>]`；不带 `--workspace` 进入项目首页（默认根目录 `%USERPROFILE%\Documents\GameHarnessGames`），带 `--workspace` 直接打开并绑定该项目；仅监听 `127.0.0.1` |
-| AI 协作 | `game-harness mcp` | 启动 MCP stdio 服务器 |
-| AI 协作 | `game-harness round` | 开工输入包：`game-harness round brief` / `game-harness round done <id...>` |
+| Agent 接入 | `game-harness studio` | 打开本地多项目工作台：`[--port <端口>] [--no-open] [--root <dir>] [--workspace <dir>]`；不带 `--workspace` 进入项目首页（默认根目录 `%USERPROFILE%\Documents\GameHarnessGames`），带 `--workspace` 直接打开并绑定该项目；仅监听 `127.0.0.1`，不调用 AI、不保存 AI 命令 |
+| Agent 接入 | `game-harness mcp` | 启动 MCP stdio 服务器 |
+| Agent 接入 | `game-harness connect` | 通用接入信息：`[--workspace <dir>] [--json]`；输出 `mcp`（`server_name` + `entry`）、`prompt`、`cli_prompt`、`cli_steps` 与 `workspace`；无 `--workspace` 用当前目录项目 |
+| Agent 接入 | `game-harness round` | 开工输入包：`game-harness round brief [--json]` / `game-harness round done <id...>` |
 | 其它 | `game-harness tool` | 调用任意工具：`<工具名> [--json '<参数JSON>']`（也可从 stdin 读取 JSON） |
 | 其它 | `game-harness tools` | 列出全部工具名 |
 | 其它 | `game-harness help` | 显示帮助 |
@@ -48,7 +49,7 @@ node bin/game-harness.mjs setup --dry-run
 node bin/game-harness.mjs setup --check --json
 ```
 
-`setup` 管理机器级组件；`doctor` 管理当前项目/工作区。默认 `--fix`：检测 Node ≥ 22、Unity Hub、Unity Editor 6000.7.1f1、Unity 许可提示、AI 客户端接入（Claude Code CLI / Claude Desktop / Cursor / DeepSeek Harness）与 `templates/` 下 4 个模板；能自动处理的直接安装或配置，不能的列在「还需你手动」。
+`setup` 管理机器级组件；`doctor` 管理当前项目/工作区。`setup` 是可选快捷方式，不运行不会阻止其它 CLI 命令；`doctor` 只给建议。默认 `--fix`：检测 Node ≥ 22、Unity Hub、Unity Editor 6000.7.1f1、Unity 许可提示、MCP 客户端接入（Claude Code CLI / Claude Desktop / Cursor / DeepSeek Harness）与 `templates/` 下 4 个模板；能自动处理的直接安装或配置，不能的列在「还需你手动」。
 
 确认语义：
 
@@ -125,7 +126,10 @@ node bin/game-harness.mjs editor get_hierarchy --json '{"scene_path":"Assets/Sce
 node bin/game-harness.mjs tool game_project_get --json '{"workspace":"D:\\MyGame"}'
 node bin/game-harness.mjs sculta status --workspace "D:\MyGame" --check-version
 node bin/game-harness.mjs round brief --json --workspace "D:\MyGame"
+node bin/game-harness.mjs connect --workspace "D:\MyGame" --json
 ```
+
+`connect` 的 `mcp.entry` 为 `{ command: "node", args: ["<仓库绝对路径>/bin/game-harness.mjs", "mcp", "--workspace", "<项目绝对路径>"] }`；`prompt` 给支持 MCP 的 Agent 作开场提示，`cli_prompt` 与 `cli_steps` 给只会跑命令的 Agent；`--workspace` 缺失、目录不存在或没有 `.game-harness/project.json` 时报 `NOT_FOUND` 并以非零退出码结束。纯命令行流程见 [agent-quickstart.md](agent-quickstart.md)。
 
 PowerShell 中 JSON 参数请使用单引号包裹，双引号与反斜杠按 JSON 规则转义；需要直接传 JSON 时可使用 `tool <工具名>` 并从 stdin 读取。
 

@@ -1,5 +1,19 @@
 # 更新日志
 
+## 1.2.0（2026-12-26）
+
+定位收紧：Game Harness 是通用工具层，不是 Agent 调度器（本地提交，不打 release 包）：
+
+- **删除 Studio 内置 AI 执行**：移除 `POST /api/round/run`、`GET /api/rounds`、`POST /api/settings/ai`、`POST /api/settings/ai/test`、`POST /api/ai/bind`（均返回 404）；删除 `.game-harness/studio/ai.json` 读写与回合管理器；`lib/round-run.mjs` 只保留开工指令文本生成（`buildRoundPrompt` / `buildProjectRoundPrompt` / `quoteArg`），不再保存或调用任何 AI 命令；删除会 spawn `claude` 的历史脚本 `scripts/baseline-trial.mjs`；`GET /api/settings` 收敛为只读信息（`workspace` / `project` / `doctor` / `mode`），新增 `GET /api/connect?ws=...`（沿用 `ws` 白名单校验，越界 403）。
+- **Studio 瘦身**：导航「AI 任务」改名「交接指令」（收件箱输入与快捷句仍写 inbox、一键复制开工指令、最近 3 版摘要，去掉运行回合按钮、回合历史、run.log 轮询与 AI 可用性提示）；「环境与设置」改为只读展示 doctor、项目路径复制、通用 MCP 片段/开场提示/CLI 启动话术/CLI 命令序列（各带复制按钮）与 guided/free 模式切换；删除 `AI_UNAVAILABLE_TEXT` 与“必须先装 Claude Code”文案，改为“Claude Code、Cursor、Codex 等支持 MCP 的客户端，以及只会跑命令的 Agent 都能接”。总览/预览/版本/试玩与反馈/构建与导出 5 页不重做，只把引用 AI 回合的入口改为复制开工指令。
+- **通用接入 `game-harness connect`**：新增 `connect [--workspace <dir>] [--json]`，同时输出给支持 MCP 的 Agent 的通用 `mcpServers.game-harness` 片段与开场提示，以及给只会跑命令的 Agent 的 `cli_prompt` / `cli_steps`；`--json` 结构 `{mcp:{server_name,entry},prompt,cli_prompt,cli_steps,workspace}`，无 `--workspace` 时取当前目录项目，不写死示例路径；`--help` 原「AI 协作」分组改名「Agent 接入」（studio / mcp / connect / round brief / round done）。
+- **接入文档与 AGENTS**：新增 `docs/connect-agent.md`（唯一接入入口，按支持 MCP / 只会跑命令两类 Agent 分叉，末尾如实写明仅 Claude Code 2.1.337 走过真实闭环，其它未逐一实测）与 `docs/agent-quickstart.md`（纯命令行 0→首次验证命令序列、命令速查表含 `--json`、环境边界）；`AGENTS.md` 开头增加 CLI 兜底段（5 个最常用子命令）；`init` 只在缺失时创建单行 `CLAUDE.md`（`@AGENTS.md`），重复 `init` 幂等且不覆盖已有项目/AGENTS/用户 `CLAUDE.md`。
+- **分发与非强制环境引导**：README 开头新增「获取」（`git clone` 或解压分享 zip；无需 `npm install`）；「安装」改三层：硬前提（Windows 10/11 + Node ≥22；真实 Unity 操作另需 Unity 6000.7.1f1 + 许可）→ 可选快捷安装（`setup` 或 Launcher 向导，先列清单、交互确认）→ 手动配置（`connect` 输出）；除真需要 Unity 的命令外 CLI 不因未运行 setup 而拒绝执行；`setup` 与 `runtime/manifest.json` 的既有 3 个客户端写入逻辑与 DSH 提示不变。
+- **公开仓库整理**：`docs/archive/` 从跟踪树移除（历史保留在 git 中），文档与测试同步；新增 GitHub 公开仓库 `HaoyangSam/game-harness` 并推送主分支；推送前扫描跟踪文件无凭据/密钥文件。CI 首次远端运行见 `docs/verification.md` 的 1.2.0 节。
+- **测试与文档**：168 条测试全部通过（157 条行为 + 11 条文档守护；上一轮 165 = 155 + 10）。`tests/studio-round.test.mjs` 7 → 3（删 5 条 AI 回合用例，新增 1 条已删路由 404 / 页面禁词 / API 表一致）；`tests/studio-app.test.mjs` 保持 10 条（AI bind 与 settings AI 用例改为 `/api/connect` 与只读 settings，新建项目测试用临时 `UNITY_EDITOR` 去掉对宿主机 Unity 的依赖）；新增 `tests/connect.test.mjs` 6 条；`tests/docs.test.mjs` 10 → 11 条。重写 `docs/studio.md`、`docs/getting-started.md`、`docs/README.md`、`README.md`、`QUICKSTART.md`；同步 `docs/cli-reference.md`、`docs/architecture.md`、`docs/workflow.md`、`docs/troubleshooting.md`、`docs/templates.md`、`docs/unity-bridge.md`、`docs/verification.md`；`docs/studio.md` API 表由 `tests/docs.test.mjs` 自动守护覆盖 `lib/studio.mjs` 全部 `/api/` 路由（19 个）。
+- **版本与桥**：`package.json`、`runtime/manifest.json`（`harness.version`）、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 与 19 份活工程 `HarnessBridge.cs` 同步到 1.2.0（只改 `BridgeVersion` 字符串，活桥唯一 SHA-256 `E3ADBB5FA8614BD95928408E4B4CE3C574656B1F7816A5AFEA68521C166A58C7`）；历史快照保持 `0.7.23` 不变；工具数保持 40，编辑器桥 37 个动作、模板玩法代码、内容操作、REA、Sculta、导出逻辑未改；不新增 npm 依赖。
+- **已知边界**：真人浏览器点击 E2E 未做；干净 Windows（无 Node / 无 Unity）实测未做；Cursor / Claude Desktop / DeepSeek Harness / Codex 等其它客户端的真实 MCP 接入未逐一实测；未重跑真实 Unity 闭环（沿用 1.0.0 保留的 0.9.1 实跑证据）；不打 release 包、不新增 tag。
+
 ## 1.1.0（2026-12-26）
 
 Studio 重做为多项目本地工作台（本地基线，不打 release 包）：

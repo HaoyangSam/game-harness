@@ -1,6 +1,6 @@
 # 跨项目验证摘要
 
-本文件汇总 v0.7.x 阶段使用外部开源工程与自建样本验证 Unity 工具层的结果。完整逐条记录（命令、job id、哈希、失败与修复过程）保存在 [archive/CROSS_PROJECT_VALIDATION-v0.7.23.md](archive/CROSS_PROJECT_VALIDATION-v0.7.23.md)，该归档文件保留原样。
+本文件汇总 v0.7.x 阶段使用外部开源工程与自建样本验证 Unity 工具层的结果。逐条命令、job id 与哈希等历史过程记录不再随公开树分发，保留在 git 历史中；当前可复现的验证口径见 [verification.md](verification.md)。
 
 ## 外部工程
 

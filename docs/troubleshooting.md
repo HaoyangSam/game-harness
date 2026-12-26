@@ -10,7 +10,6 @@
 | `INVALID_INPUT` | 参数缺失、格式或取值不合法 | 按错误提示修正参数，对照 `--help` 或工具 `inputSchema` |
 | `NOT_FOUND` | 找不到项目、任务、快照或参考资源 | 确认 `workspace`、id 与路径；先列出现有资源再重试 |
 | `CORRUPT` | 项目或数据文件损坏、格式无效 | 检查 `.game-harness` 下相关 JSON，用备份或快照恢复 |
-| `ALREADY_EXISTS` | 该 workspace 已有 Game Harness 项目 | 用 `game_project_get` 查看并继续原项目，不要重复初始化 |
 | `CONFIRM_REQUIRED` | 破坏性操作未显式确认 | 确认目标后传入 `confirm: true` 再执行 |
 | `INVALID_ACTION` | 编辑器桥动作名不在支持列表 | 使用 `game_unity_editor` 的 37 个动作枚举 |
 | `INVALID_PRESET` | 未知 Unity 预设名 | 使用 `unity_compile`、`unity_editmode_tests`、`unity_playmode_tests`、`unity_build_windows`、`unity_open` |
@@ -131,8 +130,9 @@
 - **页面打不开或端口被占用**：重新运行 `game-harness studio --workspace <目录>`；可传 `--port 0` 自动分配端口，`--no-open` 不自动打开浏览器。
 - **试玩按钮提示需要重新构建（409）**：回退或内容修改后构建已过期；等待自动重建完成或运行 `game-harness preset unity_build_windows` 后重试。
 - **导出构建返回 409**：当前还没有打包好的 `Builds/Windows`；先构建一次再点导出。
-- **“交给 AI 修改”不可用（409）**：未检测到 Claude Code 命令且未配置自定义命令；安装并登录 Claude Code，或在 `.game-harness/studio/ai.json` 配置 `command`，或设置环境变量 `GH_AI_CMD`。也可复制页面上的指令给已有 AI 工具。
-- **AI 回合报“已有 AI 任务正在运行”**：同一工作区一次只允许一个回合，等待当前回合结束或超时。
+- **Studio 里找不到运行 AI 的按钮**：Studio 不调用任何 AI、不保存 AI 命令，也不提供回合历史；在「交接指令」页写修改意见（只进收件箱）并复制开工指令，交给外部 Agent 执行。Agent 接入用 `node bin/game-harness.mjs connect --workspace <目录>` 输出的 MCP 片段/提示词或 CLI 提示词与命令，见 [connect-agent.md](connect-agent.md)。
+- **旧 AI 路由返回 404**：`POST /api/round/run`、`GET /api/rounds`、`POST /api/settings/ai`、`POST /api/settings/ai/test`、`POST /api/ai/bind` 已删除；自动写入客户端配置由终端 `game-harness setup` 负责。
+- **`game-harness connect` 报 `NOT_FOUND`**：`--workspace` 指向的目录不存在或缺少 `.game-harness/project.json`；先 `init`/`scaffold` 或检查路径。
 - **回退后截图不见了**：回退后旧截图不再作为当前预览，属于预期行为；重新构建与截图后恢复。
 
 ## MCP 与客户端
