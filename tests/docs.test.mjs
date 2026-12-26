@@ -192,6 +192,22 @@ test('docs: template READMEs exist, stay within 25 lines and cover onboarding se
   }
 })
 
+test('docs: docs/studio.md API table covers every /api/ route string in studio.mjs', () => {
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'lib', 'studio.mjs'), 'utf8')
+  const routes = new Set()
+  for (const match of source.matchAll(/['"`](\/api\/[A-Za-z0-9_/-]+)/g)) routes.add(match[1])
+  assert.ok(routes.size >= 23, `expected at least 23 /api/ routes in studio.mjs, got ${routes.size}`)
+  const doc = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'studio.md'), 'utf8')
+  const start = doc.indexOf('## HTTP API')
+  assert.ok(start >= 0, 'docs/studio.md must contain an HTTP API section')
+  const next = doc.indexOf('\n## ', start + 1)
+  const table = next >= 0 ? doc.slice(start, next) : doc.slice(start)
+  const documented = new Set()
+  for (const match of table.matchAll(/`(\/api\/[A-Za-z0-9_/-]+)(?:\?[^`]*)?`/g)) documented.add(match[1])
+  const missing = [...routes].filter(route => !documented.has(route))
+  assert.deepEqual(missing, [], 'docs/studio.md API table is missing routes:\n' + missing.join('\n'))
+})
+
 test('docs: CI workflow keeps Windows Node 22 check and test baseline', () => {
   const workflow = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
   assert.doesNotMatch(workflow, /\t/, 'ci.yml must not contain tabs')
