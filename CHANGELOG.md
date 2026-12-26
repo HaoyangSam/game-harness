@@ -1,5 +1,17 @@
 # 更新日志
 
+## 1.1.0（2026-12-26）
+
+Studio 重做为多项目本地工作台（本地基线，不打 release 包）：
+
+- **多项目工作台**：`game-harness studio` 不带 `--workspace` 进入项目首页（不再默认绑定当前目录），默认项目根目录 `%USERPROFILE%\Documents\GameHarnessGames`，新增 `--root <dir>` 覆盖；可新建项目（默认名「我的游戏」，survivor / tower / grid / rollball 4 个模板卡片，存放目录必须位于根目录内，复用 `initProject` + `scaffoldUnityProject`，已存在目录不覆盖）或打开已有项目（必须含 `.game-harness/project.json`）；最近打开存 `~/.game-harness/studio-recent.json`（最多 20 条，移除只删记录不删盘）。带 `--workspace <dir>` 仍直接绑定项目并兼容旧 API（不带 `ws` 的请求落到绑定项目）。
+- **项目内 7 页工作台**：左侧固定导航 + 主区，hash 路由 `#/p/<absPath>/overview|preview|versions|playtest|ai|builds|settings`，顶部显示项目名 · 第 N 版 · 模板；页面为 总览（事实下一步提示条、关键事实卡、版本变更、最新截图与主操作）、预览（大图、与上一版对比滑杆/参考线、截图元数据）、版本（时间线、关联截图与反馈、每版回退到此快照）、试玩与反馈（启动计时、无评分的文字反馈、历史列表）、AI 任务（快捷句只写收件箱、复制指令、运行 AI 回合、回合历史与运行中轮询）、构建与导出（运行 EditMode 测试 / Windows 构建、最近 20 条任务、导出 zip 与导出历史）、环境与设置（doctor、接入 AI 面板、当前项目路径复制、AI 命令读写与测试、guided/free 模式仅用户确认切换）。
+- **服务端与安全边界**：仅监听 `127.0.0.1`；项目内 API 统一 `?ws=<绝对路径>`，后端只接受绑定项目、最近列表或 root 下有效项目，其它路径 403 `WS_FORBIDDEN`，首页模式缺少 `ws` 返回 400 `WS_REQUIRED`；不提供删除项目目录接口。新增/调整端点全部写入 `docs/studio.md` 的 HTTP API 表并由 `tests/docs.test.mjs` 守护覆盖。AI 客户端 MCP 配置写入只在用户点击按钮后调用 `applyMcpConfigs`（改前备份、幂等）；`ai.json` 非法 JSON 时 409 拒绝保存且不覆盖；工作模式切换仅用户触发。
+- **前端零依赖**：单页 inline HTML/CSS/JS，不引入 npm 依赖、CDN 或外部字体，去掉背景 canvas 动画；1024 宽可用，按钮/输入键盘可达，错误统一在顶部提示条；所有页面有空状态；文案通过禁用词守护（无评分、无旧阶段/模拟术语）。
+- **测试与文档**：165 条测试全部通过（155 条行为测试 + 10 条文档守护测试）：原 154 条保持通过（仅同步桥版本断言字符串），新增 `tests/studio-app.test.mjs` 10 条（无 ws / 越界 ws 拒绝、`--workspace` 旧 `/api/state` 兼容、临时 root 项目发现与真实新建 tower 项目、打开非项目 4xx、recent 读写/移除不删盘/上限、jobs/rounds/exports 只读结构、AI bind 临时 HOME 备份与幂等、settings 往返与非法 JSON 拒绝、`GET /` 首页与 7 项导航），`tests/docs.test.mjs` 新增 1 条 Studio API 表覆盖守护（10 条）。重写 `docs/studio.md`（项目模型、7 页说明、完整 API 表、安全边界与未验证项），同步 README / getting-started / workflow / cli-reference / templates / unity-bridge / architecture / verification，`--help` 的 studio 行说明「不带 --workspace 进项目首页」。
+- **版本与桥**：`package.json`、`runtime/manifest.json`、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 与 19 份活工程 `HarnessBridge.cs` 同步到 1.1.0（只改版本字符串，活桥唯一 SHA-256 `9116AC77400949C13E695D921D67D79B2088B17620DBBEE11FF04E96FCF8E4CB`）；历史快照保持不变，编辑器桥 37 个动作与模板玩法代码未改。
+- **已知边界**：真人浏览器点击 E2E 本轮未做（接口与页面骨架由自动测试与临时 HOME/root 实跑覆盖）；干净 Windows（无 Node / 无 Unity）实测本轮未做；真实 winget / Unity Hub 无头安装、Cursor / Claude Desktop 真实接入未实测；GitHub 远端暂未建立，CI 首次远端运行待建库后自动执行；未重跑真实 Unity 闭环（沿用 1.0.0 保留的 0.9.1 实跑证据，1.1.0 仅同步版本字符串并由同步测试核对）；不打 release 包。
+
 ## 1.0.0（2026-12-26）
 
 剥离玩具化后的工具层基线（本地基线，不打 release 包）：
