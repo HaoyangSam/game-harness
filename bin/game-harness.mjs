@@ -114,7 +114,8 @@ Unity 与构建
   game-harness knobs [--json]                                     列出 survivor-content.json 的字段、取值范围与默认值
 
 AI 协作
-  game-harness studio [--port <端口>] [--no-open] [--timeout-ms <毫秒>] [--workspace <dir>]  打开本地网页控制台
+  game-harness studio [--port N] [--no-open] [--root <dir>] [--workspace <dir>]
+                                                                 打开本地工作台（不带 --workspace 进项目首页）
   game-harness mcp [--workspace <dir>]                            启动 MCP stdio 服务器
   game-harness round brief [--json] [--workspace <dir>]           读取开工输入包（收件箱 / 版本摘要 / 最新反馈 / 过期状态）
   game-harness round done <id...> [--workspace <dir>]             把已处理收件箱条目标为 done（只追加标记，不删原始记录）
@@ -495,8 +496,13 @@ export async function runCli(argv = process.argv.slice(2)) {
     if (command === 'studio') {
       const port = typeof flags.port === 'string' ? Number(flags.port) : undefined
       const timeoutMs = typeof flags['timeout-ms'] === 'string' ? Number(flags['timeout-ms']) : undefined
-      const studio = await startStudio(workspace, { port, timeoutMs, open: !flags['no-open'] })
-      console.log(`studio 已启动：${studio.url}`)
+      const studioWorkspace = typeof flags.workspace === 'string' ? flags.workspace : null
+      const root = typeof flags.root === 'string' ? flags.root : undefined
+      const studio = await startStudio(studioWorkspace, { port, timeoutMs, root, open: !flags['no-open'] })
+      console.log(studioWorkspace ? `studio 已启动：${studio.url}` : `studio 项目首页已启动：${studio.url}`)
+      console.log(studioWorkspace
+        ? `当前项目：${studio.workspace}（在网页左下角可回到所有项目）`
+        : `项目根目录：${studio.root}（在网页里新建或打开项目）`)
       console.log('在浏览器里打开上面这个地址；按 Ctrl+C 结束。')
       const stop = () => { studio.close().finally(() => process.exit(0)) }
       process.once('SIGINT', stop)
