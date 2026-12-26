@@ -11,6 +11,7 @@ import { formatScultaRecipes } from '../lib/sculta.mjs'
 import { createSnapshot, listSnapshots, restoreSnapshot, formatSnapshotList, formatSnapshotRecord } from '../lib/snapshots.mjs'
 import { recordPlaytest, listPlaytests, addVersion, listVersions, diffVersions, formatPlaytest, formatVersion } from '../lib/playtests.mjs'
 import { startStudio } from '../lib/studio.mjs'
+import { buildConnectInfo, formatConnectInfo } from '../lib/connect.mjs'
 import { doctorFix } from '../lib/doctor.mjs'
 import { runIntent, listIntentVerbsText, INTENT_VERB_NAMES, TOWER_INTENT_VERB_NAMES } from '../lib/intents.mjs'
 const ALL_INTENT_VERB_NAMES = Array.from(new Set([...INTENT_VERB_NAMES, ...TOWER_INTENT_VERB_NAMES]))
@@ -113,10 +114,11 @@ Unity 与构建
   game-harness intent <tune_wave|add_enemy|add_upgrade|add_tower> --json '<参数JSON>' [--no-unity] [--no-shot]
   game-harness knobs [--json]                                     列出 survivor-content.json 的字段、取值范围与默认值
 
-AI 协作
+Agent 接入
   game-harness studio [--port N] [--no-open] [--root <dir>] [--workspace <dir>]
                                                                  打开本地工作台（不带 --workspace 进项目首页）
   game-harness mcp [--workspace <dir>]                            启动 MCP stdio 服务器
+  game-harness connect [--workspace <dir>] [--json]               输出通用接入信息（MCP 片段 / 开场提示 / CLI 提示词与命令）
   game-harness round brief [--json] [--workspace <dir>]           读取开工输入包（收件箱 / 版本摘要 / 最新反馈 / 过期状态）
   game-harness round done <id...> [--workspace <dir>]             把已处理收件箱条目标为 done（只追加标记，不删原始记录）
 
@@ -151,6 +153,16 @@ export async function runCli(argv = process.argv.slice(2)) {
   }
 
   try {
+    if (command === 'connect') {
+      const allowed = new Set(['workspace', 'json'])
+      const unknown = Object.keys(flags).filter(key => !allowed.has(key))
+      if (unknown.length) {
+        throw Object.assign(new Error(`未知参数：${unknown.map(key => `--${key}`).join(', ')}。用法：game-harness connect [--workspace <dir>] [--json]`), { code: 'UNKNOWN_FLAG' })
+      }
+      const info = buildConnectInfo(workspace)
+      console.log(flags.json === true ? JSON.stringify(info, null, 2) : formatConnectInfo(info))
+      return
+    }
     if (command === 'setup') {
       const allowed = new Set(['check', 'fix', 'dry-run', 'json', 'yes', 'workspace'])
       const unknown = Object.keys(flags).filter(key => !allowed.has(key))

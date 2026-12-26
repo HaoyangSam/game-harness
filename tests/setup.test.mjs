@@ -594,7 +594,7 @@ test('setup CLI: --help groups, intent wording, line width and unified argument 
   assert.ok(setupLine.length <= 110, `setup 帮助行超过 110 列：${setupLine.length}`)
   assert.doesNotMatch(section('任务', '快照与版本'), /playtest|round brief|round done/)
   assert.match(section('快照与版本', '内容操作'), /playtest add[\s\S]*playtest list/)
-  assert.match(section('AI 协作', '其它'), /round brief[\s\S]*round done/)
+  assert.match(section('Agent 接入', '其它'), /studio[\s\S]*mcp[\s\S]*connect[\s\S]*round brief[\s\S]*round done/)
   assert.match(help.stdout, /列出可用内容操作（割草幸存者：tune_wave \/ add_enemy \/ add_upgrade；塔防：tune_wave \/ add_tower）/)
   assert.doesNotMatch(help.stdout, /改一波怪/)
 

@@ -184,7 +184,10 @@ test('initProject scaffolds workspace files and managed AGENTS block', () => {
   assert.match(agents, /保留我/)
   assert.match(agents, /GAME-HARNESS:START/)
   assert.match(agents, /一次只做一个 P0 任务/)
-  assert.throws(() => initDemo(ws), GameHarnessError)
+  const again = initDemo(ws)
+  assert.equal(again.name, project.name)
+  assert.match(fs.readFileSync(path.join(ws, 'AGENTS.md'), 'utf8'), /保留我/)
+  assert.equal(fs.readFileSync(path.join(ws, 'CLAUDE.md'), 'utf8'), '@AGENTS.md\n')
 })
 
 test('task board enforces evidence for done, note for blocked, and P0 WIP limit', async () => {
@@ -635,7 +638,9 @@ test('tower studio + round brief: facts are complete, no stage or sim fields, in
   assert.equal(state.template, 'tower')
   assert.equal('stage' in state, false)
   assert.equal('sim' in state, false)
-  for (const key of ['version', 'confidence', 'stale', 'shots', 'export', 'round', 'facts']) assert.ok(key in state, 'state 缺字段 ' + key)
+  assert.equal('round' in state, false)
+  assert.equal('ai_instruction' in state, false)
+  for (const key of ['version', 'confidence', 'stale', 'shots', 'export', 'inbox_pending', 'next_steps', 'facts']) assert.ok(key in state, 'state 缺字段 ' + key)
   assert.equal(state.facts.latest_test.job_id, 'job-tower-tests')
   assert.equal(state.facts.latest_test.passed, 12)
   assert.equal(state.facts.latest_test.total, 12)
