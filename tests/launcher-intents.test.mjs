@@ -288,7 +288,7 @@ test('launcher: new board uses the flagship survivor template, and doctor --fix 
   assert.match(fix2.text, /已套用默认起手模板/)
 
   // CLI 入口：doctor --fix 退出 0 并输出人话
-  const cli = spawnSync(process.execPath, [CLI_PATH, 'doctor', '--fix', '--workspace', ws], { encoding: 'utf8' })
+  const cli = spawnSync(process.execPath, [CLI_PATH, 'doctor', '--fix', '--workspace', ws], { encoding: 'utf8', env: { ...process.env, UNITY_EDITOR: fakeUnity } })
   assert.equal(cli.status, 0, cli.stderr)
   assert.match(cli.stdout, /\[正常\] 编辑器桥文件在/)
   assert.match(cli.stdout, /\[正常\] 打包脚本在/)
