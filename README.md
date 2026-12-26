@@ -8,7 +8,7 @@ Game Harness 是面向会 vibe coding 的开发者与 AI 编程代理的 Unity �
 
 - **Unity 工具层**：`game_unity_inspect` 只读检查工程；`game_unity_editor` 提供 37 个受控编辑器动作（场景/对象/组件/材质/网格/预制体/动画/预览/UI/构建场景）；`game_unity_diagnose` 按任务解析日志与 NUnit XML。
 - **工程执行与证据**：后台任务由独立进程监管并写入签名记录；任务完成证据必须引用真实 job，回查状态、退出码、日志/XML 摘要、平台与复用情况。
-- **模板**：`survivor`（2D 割草幸存者起手模板）、`tower`（2D 塔防起手模板）、`grid`（2D 格子肉鸽回归模板）、`rollball`（3D RollBall 模板）。
+- **模板**：`survivor`（2D 割草幸存者起手模板）、`tower`（2D 塔防起手模板）、`grid`（2D 格子肉鸽模板）、`rollball`（3D RollBall 模板）。
 - **内容操作**：割草幸存者支持 `tune_wave` / `add_enemy` / `add_upgrade`，塔防支持 `tune_wave` / `add_tower`；固定流程为快照、改数据、校验、测试、打包、截图，失败自动回滚。
 - **本地控制台 Studio**：展示版本变更、工程事实、截图、试玩反馈与收件箱；支持提交修改说明、交给 AI 修改、导出构建、打开试玩与回退版本。
 - **参考拆解与美术管线**：REA 参考工程分析（Unity 源码/Mono 构建、JS 应用、APK 只读清点）；程序化网格、导入检查、素材台账与可选外部 Sculta 建模工具。

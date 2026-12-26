@@ -68,7 +68,7 @@ function fail(error) {
 const HELP = `Game Harness CLI（同时可作为 MCP 服务器）
 
 环境
-  game-harness setup [--check] [--fix] [--dry-run] [--json] [--yes] [--workspace <dir>]  检查机器组件（默认 --fix）
+  game-harness setup [--check] [--dry-run] [--json] [--yes] [--workspace <dir>] 检查机器组件（默认 --fix，交互确认；--yes 跳过）
   game-harness doctor [--fix] [--workspace <dir>]                 检查 Unity 与项目环境；--fix 自动修复可修复项
   game-harness mode <guided|free> [--workspace <dir>]             仅用户可执行：切换项目运行模式
   game-harness status [--workspace <dir>]                         查看项目状态

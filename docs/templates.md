@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `survivor`（默认） | 2D 割草幸存者起手模板 | 自动攻击 + 波次 + 升级三选一；内容 `Assets/Game/Resources/survivor-content.json` |
 | `tower` | 2D 塔防起手模板 | 俯视网格 + 固定路径 + 3 种塔 + 5 波；内容 `Assets/Game/Resources/tower-content.json` |
-| `grid` | 2D 格子肉鸽回归模板 | 6×6 网格、10 层回合制；内容 `Assets/Game/Resources/grid-content.json` |
+| `grid` | 2D 格子肉鸽模板 | 6×6 网格、10 层回合制；内容 `Assets/Game/Resources/grid-content.json` |
 | `rollball` | 3D RollBall 模板 | 3D 物理收集与移动，含 EditMode / PlayMode 测试样例 |
 
 各模板的上手说明（是什么、怎么跑、关键文件表）：[survivor-slice](../templates/survivor-slice/README.md)、[tower-slice](../templates/tower-slice/README.md)、[unity-slice](../templates/unity-slice/README.md)、[rollball-3d](../templates/rollball-3d/README.md)。
@@ -26,7 +26,7 @@ node bin/game-harness.mjs init --name "我的塔防" --genre tower --core-loop "
 - `Assets/GameHarness/Editor/HarnessBridge.cs`：0.9.1 编辑器桥（37 动作），与全部探针/示例活工程副本哈希一致。
 - `Assets/GameHarness/Editor/BuildGame.cs`：Windows 构建脚本，只构建 enabled 且存在的场景，输出到 `Builds/Windows/GameHarness.exe`。
 - 各模板的规则代码与 EditMode 测试；`rollball` 另带 PlayMode 示例。
-- `survivor` 与 `tower` 内容数据文件支持内容校验与内容操作；`grid` 作为回归模板保留只读内容校验与 `context-export` 摘要。
+- `survivor` 与 `tower` 内容数据文件支持内容校验与内容操作；`grid` 作为 2D 格子肉鸽模板保留只读内容校验与 `context-export` 摘要。
 
 ## 示例项目
 

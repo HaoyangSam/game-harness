@@ -1,5 +1,5 @@
-# grid 模板（2D 格子肉鸽回归）
-2D 格子肉鸽回归工程：6×6 网格、回合制移动与 10 层流程，带独立元进度模块；规则用 C# 与只读内容 JSON 验证。
+# grid 模板（2D 格子肉鸽）
+2D 格子肉鸽工程：6×6 网格、回合制移动与 10 层流程，带独立元进度模块；规则用 C# 与只读内容 JSON 验证。
 ## 怎么跑
 ```powershell
 node bin/game-harness.mjs scaffold --template grid

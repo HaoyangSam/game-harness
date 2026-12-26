@@ -51,10 +51,10 @@
       },
       {
         "id": "grid",
-        "name": "2D 格子肉鸽回归模板",
+        "name": "2D 格子肉鸽模板",
         "version": "0.7.10",
         "dir": "templates/unity-slice",
-        "description": "走格子、选升级、打下一层；只做机制验证与回归"
+        "description": "走格子、选升级、打下一层；只做机制验证与内容校验基线"
       }
     ]
   },

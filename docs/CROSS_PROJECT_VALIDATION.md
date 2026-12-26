@@ -12,10 +12,10 @@
 | `Daggerfall Unity` | 开源 | 外部 Mono 构建的 REA 6/6 程序集分析 | 仅静态程序集证据，不执行游戏 |
 | `RedRunner`（BayatGames，Unity 6） | MIT | `inspect`、REA、编译、仓库外最小 EditMode 用例、Windows 构建、桥动作持续复验（从早期 18 动作到 37 动作）、签名账本 T1–T13 | 二进制序列化资源由静态 inspect 显式标记未解析；不复制其源码/素材进本仓库 |
 
-## 自建探针与回归样本
+## 自建探针与基线样本
 
 - `examples/probes/*`：分别覆盖场景编辑、组件字段、材质读写、网格读取/几何/拓扑/属性/顶点、不可读网格复制与引用刷新、预制体编辑、动画片段与预览采样、参数化预览、运行态预览、UI 画布、PlayMode 测试、REA 参考拆解等能力。每个探针带 EditMode / PlayMode 测试与 `HarnessBridge.cs` 副本。
-- `examples/first-slice`（GridRun）：格子肉鸽回归模板与真实签名账本，用于验证内容校验、构建、冒烟与任务证据。
+- `examples/first-slice`（GridRun）：格子肉鸽模板与真实签名账本，用于验证内容校验、构建、冒烟与任务证据。
 - `examples/survivor-slice`、`examples/tower-slice`：割草幸存者与塔防活工程示例，验证内容操作、版本/试玩、快照回退、Studio 状态、预览归属与导出 zip。历史快照保留原样，其桥版本可能低于当前版本。
 
 ## 关键结论与边界
