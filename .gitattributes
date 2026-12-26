@@ -1,2 +1,12 @@
 # 快照目录必须按原始字节保存（-text）：回退时会校验文件摘要，不能因换行转换改动
 **/.game-harness/snapshots/** -text
+
+# Unity 资产与 C# 源码按原始字节检出，避免 Windows 的 CRLF 转换改变测试与文档中的 SHA-256
+*.prefab -text
+*.unity -text
+*.anim -text
+*.mat -text
+*.controller -text
+*.asset -text
+*.meta -text
+*.cs -text
