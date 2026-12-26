@@ -1,6 +1,6 @@
 # 文档索引
 
-当前文档以 1.0.0 契约为准。
+当前文档以 1.1.0 契约为准。
 
 ## 入门
 
@@ -19,12 +19,12 @@
 | [templates.md](templates.md) | survivor / tower / grid / rollball 模板与同步规则 |
 | [workflow.md](workflow.md) | 模式、推荐流程、项目检查点与变更实践 |
 | [content-operations.md](content-operations.md) | 内容文件、内容操作参数、校验与回滚流程 |
-| [studio.md](studio.md) | Studio 页面、试玩、回退、导出、AI 回合与 HTTP API |
+| [studio.md](studio.md) | Studio 多项目工作台：项目模型、7 个页面、安全边界、AI 回合与 HTTP API |
 | [troubleshooting.md](troubleshooting.md) | 常见问题与排查步骤 |
 
 ## 验证报告
 
-- [verification.md](verification.md)：1.0.0 验证范围、三态口径、账本与证据回查方法、测试文件划分与未验证项。
+- [verification.md](verification.md)：1.1.0 验证范围、三态口径、账本与证据回查方法、测试文件划分与未验证项。
 - [e2e-mcp.md](e2e-mcp.md)：真实 Claude Code 接入 MCP 的端到端实跑记录与边界。
 - [CROSS_PROJECT_VALIDATION.md](CROSS_PROJECT_VALIDATION.md)：外部开源工程与自建探针验证摘要；完整历史记录原样归档在 `docs/archive/CROSS_PROJECT_VALIDATION-v0.7.23.md`。
 

@@ -1,6 +1,32 @@
 # 验证说明
 
-## 1.0.0 验证范围
+## 1.1.0 验证范围
+
+1.1.0 把 Studio 重做为多项目本地工作台（项目首页 + 新建/打开/切换项目 + 7 个页面），只改产品流程与 Studio 前后端、文档/测试与版本同步；编辑器桥 37 个动作、模板玩法代码与 `examples/**/.game-harness/snapshots/` 历史快照未改。本轮验证以 Node 测试、静态检查、本机临时 HOME/root 实跑与版本/桥同步检查为主；按负责人要求，本轮未重跑 Claude Code 或 Unity 闭环。
+
+- `npm run check` 退出码 0；`npm test` 实测 **165 条全部通过**（155 条行为测试 + 10 条文档守护测试）。较 1.0.0 的 154 条（145 条行为 + 9 条文档）新增 11 条：`tests/studio-app.test.mjs` 10 条行为测试 + `tests/docs.test.mjs` 1 条 Studio API 表覆盖守护（`tests/docs.test.mjs` 9 → 10 条）；其余既有测试文件断言未改，仅 `tests/unity-animation-ui.test.mjs` 与 `tests/unity-scene-assets.test.mjs` 同步硬编码的桥版本断言字符串。
+- **新增 `tests/studio-app.test.mjs`（10 条）覆盖**：`GET /` 项目首页骨架与 7 个导航项且无禁用词；首页模式无 `ws` 访问项目 API 返回 400、非法/越界 `ws` 返回 403；`--workspace` 绑定模式旧 `/api/state` 仍 200 且不含 `stage`/`sim`；CLI `studio --no-open --port 0 --root <tmp>` 无 workspace 进入首页并 `/api/projects` 200；临时 root 项目发现与元数据；`POST /api/projects` 真实走 init + scaffold 建立 tower 项目（校验 `UnityProject/ProjectSettings/ProjectVersion.txt` 与 `UnityProject/Assets/Game/Resources/tower-content.json`）、重名 409 不覆盖、越界/非法名/非法模板 400、默认名「我的游戏」；`POST /api/projects/open` 非项目目录 4xx；recent 读写/移除不删盘/上限 20；jobs/rounds/exports 只读结构；AI bind 临时 HOME 备份/幂等/指向当前 ws 且真实 `~/.claude.json` 前后哈希一致；settings 往返、`--version` 测试、mode 切换与非法 `ai.json` 409 不覆盖。`tests/docs.test.mjs` 新增守护：`lib/studio.mjs` 中全部 `/api/` 路由字符串必须被 `docs/studio.md` 的 HTTP API 表覆盖（当前 23 个路由，表格完整）。
+- **本机实跑（已实测通过，临时 HOME + 临时 root，结束后已清理）**：
+  - `studio --no-open --port 0 --root <tmp>`（无 workspace，临时 HOME）：`GET /` 200 且含「项目首页 / 新建项目 / 打开已有项目 / 最近打开」与 7 个导航项（`data-nav` 7 个）；`GET /api/projects` 200（`root` 指向临时 root、`projects: []`、`templates` 4 个：survivor / tower / grid / rollball）。
+  - `POST /api/projects` 真实新建 tower 项目「验收塔防」返回 201，实际生成目录含 `.game-harness/`、`AGENTS.md`、`UnityProject/`、`docs/`；核对 `.game-harness/project.json` 存在、`UnityProject/ProjectSettings/ProjectVersion.txt` 首行为 `m_EditorVersion: 6000.7.1f1`、`UnityProject/Assets/Game/Resources/tower-content.json` 存在、`UnityProject/Assets/GameHarness/Editor/HarnessBridge.cs` 为 `BridgeVersion = "1.1.0"`；随后 `GET /api/projects` 列出 1 个项目且该项 `name=验收塔防`、`template=tower`、`template_label=塔防`、`recent=true`、`version_number=0`。
+  - `POST /api/projects/open` 对非项目目录返回 400 `NOT_A_PROJECT`（缺少 `.game-harness/project.json`），且不写入 recent。
+  - `studio --no-open --port 0 --root <tmp> --workspace examples/survivor-slice`（临时 HOME）：旧 `GET /api/state` 返回 200 `ok: true`，`workspace` 为仓库 `examples/survivor-slice` 绝对路径，响应不含 `stage` / `sim` 字段，含 `next_steps`；仅只读访问，未改动示例目录。
+  - AI bind（临时 HOME 预置旧 `~/.claude.json` 与 `.claude` 目录，指向旧 workspace）：第一次 `POST /api/ai/bind?ws=<新建项目>` 返回 200，`claude_code` 结果 `status: "updated"`、生成改前备份 `.claude.json.bak-2026-12-26T11-28-55-824Z`、`points_to_current=true`、`config_status=current`，原 `theme: "dark"` 与 `mcpServers.other` 保留；第二次调用 `status: "unchanged"`、`backup: null`，备份文件仍为 1 个；其余未安装客户端（Claude Desktop / Cursor / DeepSeek Harness）均 `skipped`。真实 `C:\Users\admin\.claude.json` 运行前、运行后与清理后 SHA-256 均为 `0dde3b12ecb32a8891b848ccfda2f8df7340525e0b9cdd743483abfab93c2876`，未改动。
+  - 清理：临时目录 `gh-p4-accept-PX7VKW`（含临时 HOME、临时 root、临时 plain、新建 tower 项目）已删除（`tempCleaned: true`）；本轮实跑脚本放在会话工作区，不在仓库内。
+- **文档 / 决策记录**：README「边界与非目标」与本节均写明——干净 Windows（无 Node / 无 Unity）实测本轮未做（已知边界，不阻塞 1.1.0）；GitHub 远端暂未建立，CI 首次远端运行待建库后自动执行。`--help` 的 studio 行说明「不带 --workspace 进项目首页」；`docs/studio.md` 重写并覆盖完整 HTTP API 表；README / getting-started / workflow / cli-reference / templates / unity-bridge / architecture / docs/README 同步到 1.1.0 与多项目工作台口径。
+- **版本与桥**：`package.json`、`runtime/manifest.json`（`harness.version`）、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 与 19 份模板/探针/活工程 `HarnessBridge.cs` 全部为 `1.1.0`（桥只改 `BridgeVersion` 字符串），活桥唯一 SHA-256 为 `9116AC77400949C13E695D921D67D79B2088B17620DBBEE11FF04E96FCF8E4CB`；`examples/**/.game-harness/snapshots/` 的 21 份历史副本保持 `0.7.23` 未改动；工具数保持 40，编辑器桥 37 个动作未改；同步测试通过。
+- **历史闭环证据引用**：1.0.0 保留的真实 Claude Code → MCP → Unity 完整闭环记录见 [e2e-mcp.md](e2e-mcp.md) 的「真实 AI → Unity 完整闭环（v1.0.0 前）」章节：`game_tune_wave` 第 2 波 `hpScale` 1.1 → 1.3，EditMode `job-my1mjz9v-6adf` 13/13 通过，Windows 构建 `job-my1ml4h8-5ced` passed，截图 `tower-tune_wave-2026-12-24T13-57-41-845Z.png`，`game_version_add` 记录第 4 版（快照 10），真实 `~/.claude.json` 前后哈希一致。1.1.0 未重跑该闭环。
+
+### 1.1.0 未验证 / 没做
+
+- **真人浏览器点击 E2E 未做**：本轮未用真实浏览器逐页点击验证新 Studio 的 7 个页面与项目首页交互（仅以 Node 测试、CLI 实跑、`GET /` HTML 骨架检查与临时 HOME/root API 实跑覆盖）。
+- **干净 Windows（无 Node / 无 Unity）实测本轮未做**：已知边界，不阻塞 1.1.0。
+- **真实 `winget` / Unity Hub 无头安装未实测**：本机不为测试真实装卸 Unity，需 VM 或管理员环境补测。
+- **Cursor / Claude Desktop 真实配置写入与连接未实测**：本轮仅验证临时 HOME 下的 Claude Code 配置写入（`updated` → `unchanged` 幂等）与未安装客户端跳过逻辑。
+- **GitHub 远端暂未建立**：CI 首次远端运行待建库后自动执行；未打 release 包，未推送远端。
+- **1.1.0 未重跑真实 Unity 闭环与编辑器桥动作**：接受 1.0.0 保留的真实闭环证据；1.1.0 只同步桥版本字符串，未改桥动作、模板玩法代码与 Studio 之外的逻辑。
+
+## 1.0.0 验证范围（历史）
 
 1.0.0 是工具层基线版本：40 个 MCP 工具、37 个受控编辑器桥动作、`game-harness setup` 组件引导、真实 Claude Code → MCP → Unity 完整闭环，以及文档 / 测试 / CI 基线。本轮验证以 Node 测试、静态检查、工作树内既有真实闭环证据核对与版本 / 桥同步检查为主；按负责人要求，本轮未重跑 Claude Code 或 Unity 闭环。
 
@@ -80,8 +106,8 @@ node bin/game-harness.mjs tools
 ```
 
 - `npm run check`：对 `lib/`、`bin/`、`launcher/`、`scripts/` 等源码做 `node --check` 语法检查，并运行模板同步检查。
-- `npm test`：使用 Node 内置测试运行器执行 `tests/*.test.mjs`；1.0.0 实测 **154 条全部通过**（145 条行为测试 + 9 条文档守护测试），`npm run check` 退出码 0。
-- `tests/docs.test.mjs`：检查文档中的 CLI 命令与 `game_*` 工具名都真实存在，检查 README/QUICKSTART/docs/4 个模板 README 与工具描述/Studio 页面不含已清理的旧词与已移除系统标识，检查文档链接目标存在，对 10 个高频工具契约的必填参数与 `tools.mjs` schema 自动对拍，并校验 GitHub Actions CI 工作流基线。
+- `npm test`：使用 Node 内置测试运行器执行 `tests/*.test.mjs`；1.1.0 实测 **165 条全部通过**（155 条行为测试 + 10 条文档守护测试），`npm run check` 退出码 0。
+- `tests/docs.test.mjs`：检查文档中的 CLI 命令与 `game_*` 工具名都真实存在，检查 README/QUICKSTART/docs/4 个模板 README 与工具描述/Studio 页面不含已清理的旧词与已移除系统标识，检查文档链接目标存在，对 10 个高频工具契约的必填参数与 `tools.mjs` schema 自动对拍，校验 GitHub Actions CI 工作流基线，并校验 `docs/studio.md` 的 HTTP API 表覆盖 `lib/studio.mjs` 全部 `/api/` 路由。
 
 ### 测试文件划分
 
@@ -98,7 +124,8 @@ node bin/game-harness.mjs tools
 | `tests/setup.test.mjs` | setup 组件检测/计划/执行、Node 下载与哈希校验、Hub/Editor 安装分支、JSON 契约、退出码与确认语义（23 条，全 mock） |
 | `tests/mcp.test.mjs` | MCP stdio 协议：initialize、tools/list 40 工具对拍、tools/call 状态/初始化与内容工具 `skip_unity`（1 条） |
 | `tests/studio-round.test.mjs` | 收件箱、round brief、AI 回合成功/部分/超时/并发/缺失 CLI、导出 zip |
-| `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接、高频工具契约必填参数对拍、模板 README、CI 工作流基线（9 条） |
+| `tests/studio-app.test.mjs` | Studio 多项目工作台：首页与 7 导航、`ws` 校验与越界 403、`--workspace` 旧 API 兼容、项目发现/新建/打开/recent、jobs/rounds/exports 只读端点、AI bind 临时 HOME 备份/幂等、settings 往返与非法 JSON 拒绝（10 条） |
+| `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接、高频工具契约必填参数对拍、模板 README、CI 工作流基线、Studio API 表覆盖守护（10 条） |
 
 ### 0.8.0 移除的测试用例
 

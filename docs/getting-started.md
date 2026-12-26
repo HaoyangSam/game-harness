@@ -79,11 +79,20 @@ node bin/game-harness.mjs preset unity_editmode_tests
 node bin/game-harness.mjs preset unity_build_windows
 ```
 
-也可以直接打开本地控制台：
+也可以直接打开本地控制台（多项目工作台）：
 
 ```powershell
+# 不带 --workspace：进入项目首页，在页面里新建或打开项目
+node bin/game-harness.mjs studio
+
+# 指定项目根目录（默认 %USERPROFILE%\Documents\GameHarnessGames）
+node bin/game-harness.mjs studio --root "D:\GameHarnessGames"
+
+# 直接打开已有项目（兼容原有用法，项目内 API 不带 ws 时落到它）
 node bin/game-harness.mjs studio --workspace "D:\Games\MyGame"
 ```
+
+Studio 新建项目时可从 4 个模板（survivor / tower / grid / rollball）中选一个，项目名默认「我的游戏」，存放目录必须位于项目根目录内；打开已有项目时目录必须包含 `.game-harness/project.json`。进入项目后左侧导航提供 总览 / 预览 / 版本 / 试玩与反馈 / AI 任务 / 构建与导出 / 环境与设置 7 页，页面说明见 [studio.md](studio.md)。
 
 ## 3. 接入 AI 工具
 

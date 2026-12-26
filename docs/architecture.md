@@ -72,15 +72,15 @@ Builds/Windows/          构建输出
 
 ## Studio 与 AI 回合
 
-- `lib/studio.mjs` 启动仅监听 `127.0.0.1` 的本地 HTTP 服务，提供状态、快照、试玩、启动、收件箱、回合与导出 API。
-- 页面由 `lib/studio-page.mjs` 生成单页 HTML，零外部资源；展示版本变更、工程事实（最近测试、最近构建、最新预览、可导出、当前版本）、已确认项与版本时间线。
-- `POST /api/round/run` 生成提示词并调用用户配置的 AI 命令（优先级：`GH_AI_CMD` > `.game-harness/studio/ai.json` > 默认 Claude Code 命令）；同一时间只允许一个回合，完成后检查版本号递增与未处理收件箱清零。
+- `lib/studio.mjs` 启动仅监听 `127.0.0.1` 的本地 HTTP 服务，提供多项目工作台：项目发现/新建/打开/最近列表（项目首页）与项目内状态、快照、试玩、启动、收件箱、回合、构建导出、设置与 AI 客户端接入 API；全局路由不带 `ws`，项目内 API 统一用 `?ws=<绝对路径>` 并在后端校验项目归属（绑定项目、最近列表或根目录下有效项目）。
+- 页面由 `lib/studio-page.mjs` 生成单页 HTML，零外部资源；hash 路由 `#/` 为项目首页，`#/p/<absPath>/overview|preview|versions|playtest|ai|builds|settings` 为项目内 7 页（总览 / 预览 / 版本 / 试玩与反馈 / AI 任务 / 构建与导出 / 环境与设置），左侧固定导航 + 主区，无背景画布动画。
+- `POST /api/round/run` 生成提示词并调用用户配置的 AI 命令（优先级：`GH_AI_CMD` > `.game-harness/studio/ai.json` > 默认 Claude Code 命令）；同一时间只允许一个回合，完成后检查版本号递增与未处理收件箱清零。AI 客户端 MCP 配置只在用户点击「把当前项目写入 MCP 配置」后由 `applyMcpConfigs` 写入（改前备份、幂等）。
 
 ## 内容与模板
 
 - `lib/content.mjs`、`lib/survivor-content.mjs`、`lib/tower-content.mjs` 校验数据文件并与 C# 运行规则保持一致。
 - `lib/intents.mjs` 执行内容操作固定流程：操作前快照 → 写入数据 → 校验 → EditMode 测试 → Windows 构建 → 截图；任一步失败自动回滚。
-- 模板与示例中的 `HarnessBridge.cs` 版本与哈希由测试守护；当前活工程副本统一为 `1.0.0`。
+- 模板与示例中的 `HarnessBridge.cs` 版本与哈希由测试守护；当前活工程副本统一为 `1.1.0`。
 
 ## 边界
 

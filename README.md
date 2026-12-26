@@ -2,7 +2,7 @@
 
 Game Harness 是面向会 vibe coding 的开发者与 AI 编程代理的 Unity 游戏开发工具层（CLI + MCP + 编辑器桥）。你写提示词让 AI 改游戏，它负责把改动落到真实 Unity 工程里，提供编译、测试、构建、预览、快照回退、证据与组件引导。低使用成本不等于迁就用户：命令少而清楚、文档只讲怎么用、报错给出下一步；不评价游戏好不好玩，不做玩法内容生态。
 
-当前版本 **1.0.0**。本仓库是本地工程，暂无远端仓库与 npm 发布记录；版本号仅表示本地代码状态。
+当前版本 **1.1.0**。本仓库是本地工程，暂无远端仓库与 npm 发布记录；版本号仅表示本地代码状态。
 
 ## 能力概览
 
@@ -10,7 +10,7 @@ Game Harness 是面向会 vibe coding 的开发者与 AI 编程代理的 Unity �
 - **工程执行与证据**：后台任务由独立进程监管并写入签名记录；任务完成证据必须引用真实 job，回查状态、退出码、日志/XML 摘要、平台与复用情况。
 - **模板**：`survivor`（2D 割草幸存者起手模板）、`tower`（2D 塔防起手模板）、`grid`（2D 格子肉鸽模板）、`rollball`（3D RollBall 模板）。
 - **内容操作**：割草幸存者支持 `tune_wave` / `add_enemy` / `add_upgrade`，塔防支持 `tune_wave` / `add_tower`；固定流程为快照、改数据、校验、测试、打包、截图，失败自动回滚。
-- **本地控制台 Studio**：展示版本变更、工程事实、截图、试玩反馈与收件箱；支持提交修改说明、交给 AI 修改、导出构建、打开试玩与回退版本。
+- **本地控制台 Studio（多项目工作台）**：项目首页新建/打开/切换项目；项目内 7 页——总览（事实下一步提示与关键事实卡）、预览（与上一版对比）、版本（时间线与回退）、试玩与反馈、AI 任务（收件箱、外部指令与 AI 回合）、构建与导出（后台任务、zip 与历史）、环境与设置（doctor、接入 AI 面板、AI 命令与工作模式）。
 - **参考拆解与美术管线**：REA 参考工程分析（Unity 源码/Mono 构建、JS 应用、APK 只读清点）；程序化网格、导入检查、素材台账与可选外部 Sculta 建模工具。
 
 ## 安装
@@ -39,11 +39,13 @@ node bin/game-harness.mjs preset unity_compile
 node bin/game-harness.mjs diagnose <jobId>
 node bin/game-harness.mjs preset unity_build_windows
 node bin/game-harness.mjs studio
+node bin/game-harness.mjs studio --workspace "D:\Games\MyGame"
 ```
 
+- `studio` 不带 `--workspace` 进入项目首页（默认项目根目录 `%USERPROFILE%\Documents\GameHarnessGames`，可用 `--root <dir>` 覆盖），在页面内新建或打开项目；带 `--workspace` 直接绑定并打开已有项目。项目内页面与 HTTP API 见 [docs/studio.md](docs/studio.md)。
 - 配置 MCP：在客户端配置中加入 `mcpServers["game-harness"]`，命令为 `node <仓库绝对路径>\bin\game-harness.mjs mcp --workspace <项目目录>`，详见 [docs/mcp-reference.md](docs/mcp-reference.md)。
 - DeepSeek Harness 插件：仓库根目录的 `index.mjs` 与 `cordis.patch.yml` 注册同一批工具与资源技能。
-- 构建完成后在 Studio 点击 **导出构建** 生成可分发 zip；详细步骤见 [docs/getting-started.md](docs/getting-started.md) 与 [docs/studio.md](docs/studio.md)。
+- 构建完成后在 Studio 的「构建与导出」页或总览点击 **导出构建** 生成可分发 zip；详细步骤见 [docs/getting-started.md](docs/getting-started.md) 与 [docs/studio.md](docs/studio.md)。
 
 ## CLI 与 MCP 入口
 
@@ -64,7 +66,7 @@ node bin/game-harness.mjs studio
 | [docs/templates.md](docs/templates.md) | survivor / tower / grid / rollball 模板说明 |
 | [docs/workflow.md](docs/workflow.md) | 推荐开发流程、任务与项目检查点 |
 | [docs/content-operations.md](docs/content-operations.md) | 内容操作、字段表与数据校验 |
-| [docs/studio.md](docs/studio.md) | Studio 页面、API、AI 回合与导出 |
+| [docs/studio.md](docs/studio.md) | Studio 多项目工作台：项目模型、7 个页面、API、安全边界与 AI 回合 |
 | [docs/verification.md](docs/verification.md) | 验证范围、三态口径、账本证据与测试记录 |
 | [docs/e2e-mcp.md](docs/e2e-mcp.md) | 真实 Claude Code 接入与 MCP 端到端验证记录 |
 | [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md) | 跨项目与外部工程验证摘要 |
@@ -78,7 +80,7 @@ node bin/game-harness.mjs studio
 
 - 不评价游戏好不好玩，不做玩法内容生态；不提供模组或插件市场。
 - `setup` 只做官方安装与配置：不镜像、不绕过 Unity 许可、不自动安装 AI 客户端与 git；已就绪再跑不重装、不改配置。
-- 本版本 Node 测试与静态检查已通过（154 条）；干净 Windows（无 Node / 无 Unity）实测本轮未做（已知边界，不阻塞 1.0.0），Unity Hub 无头安装真实执行尚未实测。
+- 本版本 Node 测试与静态检查已通过（165 条：155 条行为测试 + 10 条文档守护测试）；干净 Windows（无 Node / 无 Unity）实测本轮未做（已知边界，不阻塞 1.1.0），Unity Hub 无头安装真实执行尚未实测。
 - GitHub 远端暂未建立，CI 首次远端运行待建库后自动执行（`.github/workflows/ci.yml` 已在本地校验，Windows + Node 22 执行 `npm run check` 与 `npm test`）。
 - Unreal 尚未支持；仓库与工具文案不宣称支持 Unreal。
 - `game_unity_editor` 的 37 个动作是固定原语集合，复杂逻辑通过 `game_custom_run` 或直接修改工程代码完成。
@@ -86,7 +88,7 @@ node bin/game-harness.mjs studio
 
 ## 验证状态
 
-1.0.0 的测试记录（154 条）、真实 Claude Code → MCP → Unity 完整闭环验证与未验证项见 [docs/verification.md](docs/verification.md) 与 [docs/e2e-mcp.md](docs/e2e-mcp.md)；组件引导与自动检查说明见 [docs/cli-reference.md](docs/cli-reference.md)；外部开源工程与自建探针的历史验证摘要见 [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md)。
+1.1.0 的测试记录（165 条）、Studio 多项目工作台的验证与未验证项（含真人浏览器点击 E2E 未做）见 [docs/verification.md](docs/verification.md) 与 [docs/studio.md](docs/studio.md)；1.0.0 保留的真实 Claude Code → MCP → Unity 完整闭环记录见 [docs/e2e-mcp.md](docs/e2e-mcp.md)；组件引导与自动检查说明见 [docs/cli-reference.md](docs/cli-reference.md)；外部开源工程与自建探针的历史验证摘要见 [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md)。
 
 ## License
 

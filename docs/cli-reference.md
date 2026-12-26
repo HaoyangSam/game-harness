@@ -32,7 +32,7 @@
 | 快照与版本 | `game-harness playtest` | 试玩记录：`game-harness playtest add` 或 `game-harness playtest list` |
 | 内容操作 | `game-harness intent` | 内容操作：`game-harness intent list` / `game-harness intent <tune_wave|add_enemy|add_upgrade|add_tower> --json '<参数JSON>'` |
 | 内容操作 | `game-harness knobs` | 列出 `survivor-content.json` 字段、取值范围与默认值：`[--json]` |
-| AI 协作 | `game-harness studio` | 打开本地网页控制台：`[--port <端口>] [--no-open] [--timeout-ms <毫秒>]` |
+| AI 协作 | `game-harness studio` | 打开本地多项目工作台：`[--port <端口>] [--no-open] [--root <dir>] [--timeout-ms <毫秒>] [--workspace <dir>]`；不带 `--workspace` 进入项目首页（默认根目录 `%USERPROFILE%\Documents\GameHarnessGames`），带 `--workspace` 直接打开并绑定该项目；仅监听 `127.0.0.1` |
 | AI 协作 | `game-harness mcp` | 启动 MCP stdio 服务器 |
 | AI 协作 | `game-harness round` | 开工输入包：`game-harness round brief` / `game-harness round done <id...>` |
 | 其它 | `game-harness tool` | 调用任意工具：`<工具名> [--json '<参数JSON>']`（也可从 stdin 读取 JSON） |

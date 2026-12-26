@@ -16,7 +16,7 @@
 3. **实施修改**：使用 `game_unity_editor`、数据文件或内容操作修改；复杂逻辑可用 `game_custom_run` 运行自定义命令。
 4. **验证**：运行 `game_preset_run` 启动编译/EditMode/PlayMode/构建，使用 `game_job_wait` 获取结果，再用 `game_unity_diagnose` 解析日志与测试 XML。
 5. **记录证据**：把通过任务的 `job_id` 写入任务证据，更新任务状态与项目检查点；验收文本点名 `EditMode` / `PlayMode` 时必须提供对应平台的通过证据。
-6. **收尾**：`game_version_add` 写 1–3 条面向玩家的变更；处理完的收件箱用 `game_inbox_done` 标记；在 Studio 刷新查看版本、预览与工程事实。
+6. **收尾**：`game_version_add` 写 1–3 条面向玩家的变更；处理完的收件箱用 `game_inbox_done` 标记；打开 Studio（`game-harness studio` 不带 `--workspace` 进入项目首页，也可用 `--workspace <项目目录>` 直接打开）刷新查看版本、预览与工程事实。Studio 项目内 7 页分别覆盖总览、预览、版本回退、试玩与反馈、AI 任务、构建与导出、环境与设置，详见 [studio.md](studio.md)。
 
 ## 项目检查点（G0–G5）
 
