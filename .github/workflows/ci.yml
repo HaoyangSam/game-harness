@@ -15,4 +15,24 @@ jobs:
       - name: Syntax and template checks
         run: npm run check
       - name: Unit and docs tests
-        run: npm test
+        shell: pwsh
+        run: |
+          $output = npm test 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Output $output
+          if ($code -ne 0) {
+            $lines = $output -split "`r?`n"
+            $fails = @()
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^not ok ') {
+                $end = [Math]::Min($i + 30, $lines.Count - 1)
+                $fails += (($lines[$i..$end]) -join "`n")
+              }
+            }
+            $msg = ($fails -join "`n----`n")
+            if (-not $msg) { $msg = ($lines | Select-Object -Last 40) -join "`n" }
+            if ($msg.Length -gt 6000) { $msg = $msg.Substring(0, 6000) }
+            $msg = $msg.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Output "::error title=CI test failure::$msg"
+            exit 1
+          }

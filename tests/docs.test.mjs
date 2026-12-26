@@ -232,5 +232,5 @@ test('docs: CI workflow keeps Windows Node 22 check and test baseline', () => {
   assert.match(workflow, /uses:\s*actions\/checkout@v4/)
   assert.match(workflow, /uses:\s*actions\/setup-node@v4[\s\S]*?node-version:\s*22/)
   assert.match(workflow, /run:\s*npm run check/)
-  assert.match(workflow, /run:\s*npm test/)
+  assert.match(workflow, /npm test/)
 })
