@@ -589,6 +589,9 @@ test('setup CLI: --help groups, intent wording, line width and unified argument 
     return lines.slice(from + 1, to).join('\n')
   }
   assert.match(section('环境', '工程'), /game-harness setup \[--check\]/)
+  const setupLine = lines.find(line => line.includes('game-harness setup [--check]'))
+  assert.ok(setupLine && setupLine.includes('检查机器组件（默认 --fix，交互确认；--yes 跳过）'), 'setup 帮助行缺少确认语义')
+  assert.ok(setupLine.length <= 110, `setup 帮助行超过 110 列：${setupLine.length}`)
   assert.doesNotMatch(section('任务', '快照与版本'), /playtest|round brief|round done/)
   assert.match(section('快照与版本', '内容操作'), /playtest add[\s\S]*playtest list/)
   assert.match(section('AI 协作', '其它'), /round brief[\s\S]*round done/)

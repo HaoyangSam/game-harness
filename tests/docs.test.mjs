@@ -11,7 +11,7 @@ import { renderStudioPage } from '../lib/studio-page.mjs'
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CLI_PATH = path.join(REPO_ROOT, 'bin', 'game-harness.mjs')
 
-const SECTION4_BANNED = /改一波怪|新旗舰|底板|夹具|人话|许愿池|老板决定|第\s*[0-9N]+\s*轮|达标|门槛|能玩了|有内容了|好玩了|可以分享了|小白|哄|玩具|模块市场/
+const SECTION4_BANNED = /改一波怪|新旗舰|底板|夹具|人话|许愿池|老板决定|第\s*[0-9N]+\s*轮|达标|门槛|能玩了|有内容了|好玩了|可以分享了|小白|哄|玩具|模块市场|回归模板|回归工程/
 const REMOVED_SYSTEMS = /survivor-sim|tower-sim|game_survivor_sim|game_tower_sim|module add|SIM_RULES|failed_rules|verdict|computeStage/
 
 function markdownFiles() {
@@ -190,4 +190,17 @@ test('docs: template READMEs exist, stay within 25 lines and cover onboarding se
   for (const name of templates) {
     assert.ok(templatesDoc.includes(`../templates/${name}/README.md`), `docs/templates.md must link ${name}/README.md`)
   }
+})
+
+test('docs: CI workflow keeps Windows Node 22 check and test baseline', () => {
+  const workflow = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
+  assert.doesNotMatch(workflow, /\t/, 'ci.yml must not contain tabs')
+  assert.match(workflow, /^name:\s*CI\s*$/m)
+  assert.match(workflow, /^on:\s*\n\s{2}push:\s*\n\s{2}pull_request:\s*$/m)
+  assert.match(workflow, /^jobs:\s*\n\s{2}test:\s*$/m)
+  assert.match(workflow, /runs-on:\s*windows-latest/)
+  assert.match(workflow, /uses:\s*actions\/checkout@v4/)
+  assert.match(workflow, /uses:\s*actions\/setup-node@v4[\s\S]*?node-version:\s*22/)
+  assert.match(workflow, /run:\s*npm run check/)
+  assert.match(workflow, /run:\s*npm test/)
 })
