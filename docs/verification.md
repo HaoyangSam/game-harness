@@ -1,6 +1,24 @@
 # 验证说明
 
-## 0.9.1 验证范围
+## 1.0.0 验证范围
+
+1.0.0 是工具层基线版本：40 个 MCP 工具、37 个受控编辑器桥动作、`game-harness setup` 组件引导、真实 Claude Code → MCP → Unity 完整闭环，以及文档 / 测试 / CI 基线。本轮验证以 Node 测试、静态检查、工作树内既有真实闭环证据核对与版本 / 桥同步检查为主；按负责人要求，本轮未重跑 Claude Code 或 Unity 闭环。
+
+- `npm run check` 退出码 0；`npm test` 实测 **154 条全部通过**（145 条行为测试 + 9 条文档守护测试）。较 0.9.1 的 153 条（145 条行为 + 8 条文档）新增 1 条 `tests/docs.test.mjs` CI 工作流守护测试（`tests/docs.test.mjs` 8 → 9 条）；`tests/setup.test.mjs` 保持 23 条，补充 setup 帮助行确认语义与 ≤110 列断言；其余测试同步到 1.0.0 桥版本断言。
+- **真实 Claude Code → MCP → 真实 Unity 完整闭环（已验证，见 [e2e-mcp.md](e2e-mcp.md) 的「真实 AI → Unity 完整闭环（v1.0.0 前）」章节）**：Claude Code 2.1.337 在临时 HOME 下经 `game_tune_wave` 改动 `examples/tower-slice` 临时副本第 2 波 `hpScale` 1.1 → 1.3（不带 skip 参数）；EditMode `job-my1mjz9v-6adf` **13/13 通过**（exit 0，53,235 ms），Windows 构建 `job-my1ml4h8-5ced` passed（exit 0，48,880 ms，生成 `GameHarness.exe`），截图落盘 `tower-tune_wave-2026-12-24T13-57-41-845Z.png`（53,024 字节），随后 `game_version_add` 记录第 4 版（快照 10，2 条摘要）；Claude 退出码 0，总耗时 112,598 ms；真实 `C:\Users\admin\.claude.json` 运行前后 SHA-256 均为 `0DDE3B12ECB32A8891B848CCFDA2F8DF7340525E0B9CDD743483ABFAB93C2876`，临时沙箱与进程已清理。该闭环实跑时仓库版本为 0.9.1；随后仅将版本字符串同步到 1.0.0，未重跑 Unity 闭环。
+- `--help` 的 `setup` 行已补充确认语义并控制为 110 列；`grid` 模板与现行文档中的旧称已清理为「2D 格子肉鸽模板」（archive 保持原样）；4 个模板 README、10 个高频工具契约与 `docs/troubleshooting.md` 89 个错误码表保持通过文档守护。
+- 版本与桥：`package.json`、`runtime/manifest.json`、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 与 19 份模板/探针/活工程 `HarnessBridge.cs` 全部为 `1.0.0`，活桥唯一 SHA-256 为 `DED663DB8927B04D586EED3339AC9ADC6A62935A2C305E42D7EA64250CE5AE98`；历史快照保持不变；工具数保持 40，编辑器桥 37 个动作未改；同步测试通过。
+- CI 与决策记录：`.github/workflows/ci.yml` 经本地最小 YAML 子集解析与结构断言通过（`windows-latest`、Node 22、`npm run check`、`npm test` 共 4 步），并由 `tests/docs.test.mjs` 守护；本地 `npm run check` / `npm test` 全绿。GitHub 远端暂未建立，CI 首次远端运行待建库后自动执行；干净 Windows（无 Node / 无 Unity）实测本轮未做（已知边界，不阻塞 1.0.0）。
+
+### 1.0.0 未验证 / 没做
+
+- **干净 Windows（无 Node / 无 Unity）实测本轮未做**：已知边界，不阻塞 1.0.0。
+- **真实 `winget` / Unity Hub 无头安装未实测**：本机不为测试真实装卸 Unity，需 VM 或管理员环境补测。
+- **Cursor / Claude Desktop 真实配置写入与连接未实测**：本轮只验证 Claude Code CLI（真实 MCP E2E）与临时配置写入。
+- **GitHub 远端暂未建立**：CI 首次远端运行待建库后自动执行；未打 release 包（仅本地 annotated tag），未推送远端。
+- 1.0.0 版本未重跑真实 Unity 完整闭环（闭环在 0.9.1 上实测通过，1.0.0 仅同步版本字符串并由同步测试核对）。
+
+## 0.9.1 验证范围（历史）
 
 0.9.1 修复 `setup` 确认语义，补齐真实 Claude Code MCP 端到端验证、MCP 协议级测试、10 个高频工具契约、4 个模板上手 README、错误码表，并同步 0.9.1 版本与编辑器桥。本轮验证以 Node 测试、静态检查、本机只读实跑与真实 Claude Code 临时环境实跑为主：
 
@@ -62,8 +80,8 @@ node bin/game-harness.mjs tools
 ```
 
 - `npm run check`：对 `lib/`、`bin/`、`launcher/`、`scripts/` 等源码做 `node --check` 语法检查，并运行模板同步检查。
-- `npm test`：使用 Node 内置测试运行器执行 `tests/*.test.mjs`。0.8.0 将原单文件测试拆分为 9 个领域文件与共享 helper，并新增文档守护测试；实测 **127 条全部通过**（121 条行为测试 + 6 条文档守护测试），`npm run check` 退出码 0。
-- `tests/docs.test.mjs`：检查文档中的 CLI 命令与 `game_*` 工具名都真实存在，检查 README/QUICKSTART/docs/4 个模板 README 与工具描述/Studio 页面不含已清理的旧词与已移除系统标识，检查文档链接目标存在，并对 10 个高频工具契约的必填参数与 `tools.mjs` schema 自动对拍。
+- `npm test`：使用 Node 内置测试运行器执行 `tests/*.test.mjs`；1.0.0 实测 **154 条全部通过**（145 条行为测试 + 9 条文档守护测试），`npm run check` 退出码 0。
+- `tests/docs.test.mjs`：检查文档中的 CLI 命令与 `game_*` 工具名都真实存在，检查 README/QUICKSTART/docs/4 个模板 README 与工具描述/Studio 页面不含已清理的旧词与已移除系统标识，检查文档链接目标存在，对 10 个高频工具契约的必填参数与 `tools.mjs` schema 自动对拍，并校验 GitHub Actions CI 工作流基线。
 
 ### 测试文件划分
 
@@ -80,7 +98,7 @@ node bin/game-harness.mjs tools
 | `tests/setup.test.mjs` | setup 组件检测/计划/执行、Node 下载与哈希校验、Hub/Editor 安装分支、JSON 契约、退出码与确认语义（23 条，全 mock） |
 | `tests/mcp.test.mjs` | MCP stdio 协议：initialize、tools/list 40 工具对拍、tools/call 状态/初始化与内容工具 `skip_unity`（1 条） |
 | `tests/studio-round.test.mjs` | 收件箱、round brief、AI 回合成功/部分/超时/并发/缺失 CLI、导出 zip |
-| `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接、高频工具契约必填参数对拍、模板 README（8 条） |
+| `tests/docs.test.mjs` | 文档命令/工具名/禁用词/链接、高频工具契约必填参数对拍、模板 README、CI 工作流基线（9 条） |
 
 ### 0.8.0 移除的测试用例
 
@@ -97,7 +115,7 @@ node bin/game-harness.mjs tools
 
 详细历史记录保存在 `docs/archive/`：`CROSS_PROJECT_VALIDATION-v0.7.23.md`、`baseline.md`、`e2e-run.md`、`ROADMAP.md`、`studio-v0.7.23.md` 等。
 
-## 本轮未验证
+## 0.8.0 未验证（历史）
 
 - 0.8.0 清理后未重新在真实 Unity 6000.7.1f1 中执行编译、EditMode/PlayMode 测试、Windows 构建与桥动作调用。
 - 未在干净 Windows（无 Node / 无 Unity）机器上重新验证启动器引导安装。

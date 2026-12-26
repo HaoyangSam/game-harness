@@ -1,5 +1,16 @@
 # 更新日志
 
+## 1.0.0（2026-12-26）
+
+剥离玩具化后的工具层基线（本地基线，不打 release 包）：
+
+- 工具层基线：40 个 MCP 工具、37 个受控编辑器动作、`game-harness setup` 组件引导（含 `--fix` 交互确认与 `--yes` 语义），CLI / MCP / 编辑器桥共用同一核心实现。
+- 真实 Claude Code → MCP → 真实 Unity 完整闭环实测通过：临时 HOME + `examples/tower-slice` 完整副本，`game_tune_wave` 第 2 波 `hpScale` 1.1 → 1.3（不跳 Unity），EditMode 13/13、Windows 构建成功、截图落盘、`game_version_add` 记录第 4 版；证据见 `docs/e2e-mcp.md`。真实 `~/.claude.json` 哈希前后一致，临时目录已清理。
+- 文档 / 测试 / CI 基线：154 条测试全部通过（145 条行为 + 9 条文档守护）；10 个高频 MCP 工具契约、4 个模板 README、89 个源码错误码表；`.github/workflows/ci.yml` 本地最小 YAML 解析与结构校验通过（Windows + Node 22，`npm run check` / `npm test`）。
+- 收尾修正：`--help` 的 `setup` 行补充确认语义并控制在 110 列内；`grid` 模板及现行文档统一为「2D 格子肉鸽模板」，清理「回归模板 / 回归工程」旧称（archive 保持原样）。
+- 版本与 19 份活工程 `HarnessBridge.cs`、`MIN_BRIDGE_VERSION`、`SKILL_CONTENT` 同步到 1.0.0（活桥唯一 SHA-256 `DED663DB8927B04D586EED3339AC9ADC6A62935A2C305E42D7EA64250CE5AE98`）；历史快照不变，编辑器桥 37 个动作不变；打本地 annotated tag `v1.0.0`。
+- 已知边界：干净 Windows（无 Node / 无 Unity）实测本轮未做（不阻塞 1.0.0）；GitHub 远端暂未建立，CI 首次远端运行待建库后自动执行；真实 winget / Unity Hub 无头安装、Cursor / Claude Desktop 真实接入未实测；不打 release 包。
+
 ## 0.9.1（2026-12-24）
 
 MCP 端到端验证与工具契约版本（本地基线，未打 release 包）：

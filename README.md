@@ -2,7 +2,7 @@
 
 Game Harness 是面向会 vibe coding 的开发者与 AI 编程代理的 Unity 游戏开发工具层（CLI + MCP + 编辑器桥）。你写提示词让 AI 改游戏，它负责把改动落到真实 Unity 工程里，提供编译、测试、构建、预览、快照回退、证据与组件引导。低使用成本不等于迁就用户：命令少而清楚、文档只讲怎么用、报错给出下一步；不评价游戏好不好玩，不做玩法内容生态。
 
-当前版本 **0.9.1**。本仓库是本地工程，暂无远端仓库与 npm 发布记录；版本号仅表示本地代码状态。
+当前版本 **1.0.0**。本仓库是本地工程，暂无远端仓库与 npm 发布记录；版本号仅表示本地代码状态。
 
 ## 能力概览
 
@@ -78,14 +78,15 @@ node bin/game-harness.mjs studio
 
 - 不评价游戏好不好玩，不做玩法内容生态；不提供模组或插件市场。
 - `setup` 只做官方安装与配置：不镜像、不绕过 Unity 许可、不自动安装 AI 客户端与 git；已就绪再跑不重装、不改配置。
-- 本版本 Node 测试与静态检查已通过；干净 Windows（无 Node、无 Unity）安装流程与 Unity Hub 无头安装真实执行尚未实测。
+- 本版本 Node 测试与静态检查已通过（154 条）；干净 Windows（无 Node / 无 Unity）实测本轮未做（已知边界，不阻塞 1.0.0），Unity Hub 无头安装真实执行尚未实测。
+- GitHub 远端暂未建立，CI 首次远端运行待建库后自动执行（`.github/workflows/ci.yml` 已在本地校验，Windows + Node 22 执行 `npm run check` 与 `npm test`）。
 - Unreal 尚未支持；仓库与工具文案不宣称支持 Unreal。
 - `game_unity_editor` 的 37 个动作是固定原语集合，复杂逻辑通过 `game_custom_run` 或直接修改工程代码完成。
 - 机器人试跑、试玩评分、模组系统与 Studio 阶段徽章已在 0.8.0 移除；默认不打 release 包，不编造 GitHub 地址或 npm 发布信息。
 
 ## 验证状态
 
-0.9.1 的测试记录、真实 Claude Code MCP 端到端验证与未验证项见 [docs/verification.md](docs/verification.md) 与 [docs/e2e-mcp.md](docs/e2e-mcp.md)；组件引导与自动检查说明见 [docs/cli-reference.md](docs/cli-reference.md)；外部开源工程与自建探针的历史验证摘要见 [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md)。
+1.0.0 的测试记录（154 条）、真实 Claude Code → MCP → Unity 完整闭环验证与未验证项见 [docs/verification.md](docs/verification.md) 与 [docs/e2e-mcp.md](docs/e2e-mcp.md)；组件引导与自动检查说明见 [docs/cli-reference.md](docs/cli-reference.md)；外部开源工程与自建探针的历史验证摘要见 [docs/CROSS_PROJECT_VALIDATION.md](docs/CROSS_PROJECT_VALIDATION.md)。
 
 ## License
 

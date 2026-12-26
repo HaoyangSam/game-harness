@@ -1,6 +1,6 @@
 # 文档索引
 
-当前文档以 0.9.1 契约为准。
+当前文档以 1.0.0 契约为准。
 
 ## 入门
 
@@ -24,7 +24,7 @@
 
 ## 验证报告
 
-- [verification.md](verification.md)：0.9.1 验证范围、三态口径、账本与证据回查方法、测试文件划分与未验证项。
+- [verification.md](verification.md)：1.0.0 验证范围、三态口径、账本与证据回查方法、测试文件划分与未验证项。
 - [e2e-mcp.md](e2e-mcp.md)：真实 Claude Code 接入 MCP 的端到端实跑记录与边界。
 - [CROSS_PROJECT_VALIDATION.md](CROSS_PROJECT_VALIDATION.md)：外部开源工程与自建探针验证摘要；完整历史记录原样归档在 `docs/archive/CROSS_PROJECT_VALIDATION-v0.7.23.md`。
 
