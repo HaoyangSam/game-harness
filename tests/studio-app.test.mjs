@@ -39,7 +39,7 @@ test('studio app: GET / has project-home skeleton and 7 nav items with no banned
   assert.ok(page.includes('新建项目'))
   assert.ok(page.includes('打开已有项目'))
   assert.ok(page.includes('最近打开'))
-  for (const label of ['总览', '预览', '版本', '试玩与反馈', 'AI 任务', '构建与导出', '环境与设置']) {
+  for (const label of ['总览', '预览', '版本', '试玩与反馈', '交接指令', '构建与导出', '环境与设置']) {
     assert.ok(page.includes(label), `页面应包含导航项：${label}`)
   }
   assert.equal((page.match(/data-nav=/g) || []).length, 7)
@@ -49,6 +49,9 @@ test('studio app: GET / has project-home skeleton and 7 nav items with no banned
   new Function(script)
   assert.doesNotMatch(page, STUDIO_BANNED)
   assert.doesNotMatch(page, /stage\b|\bsim\b|verdict|评分|打分|阶段/)
+  assert.equal(page.includes('claude -p'), false)
+  assert.equal(page.includes('AI 命令'), false)
+  assert.equal(page.includes('运行回合'), false)
 })
 
 test('studio app: home mode rejects project API without ws and returns 403 for invalid or outside ws', async () => {
@@ -60,7 +63,7 @@ test('studio app: home mode rejects project API without ws and returns 403 for i
   fs.mkdirSync(notProject, { recursive: true })
   const studio = await startStudio(null, { open: false, port: 0, root, home, env: testEnv(home) })
   try {
-    for (const endpoint of ['api/state', 'api/jobs', 'api/rounds', 'api/exports', 'api/settings', 'api/doctor']) {
+    for (const endpoint of ['api/state', 'api/jobs', 'api/exports', 'api/settings', 'api/doctor', 'api/connect']) {
       const res = await apiJson(studio.url + endpoint)
       assert.equal(res.status, 400, `${endpoint} 没有 ws 时应拒绝`)
       assert.equal(res.data.ok, false)
@@ -111,7 +114,7 @@ test('studio app: bound workspace keeps legacy /api/state without ws and old pla
     assert.ok(!Object.prototype.hasOwnProperty.call(state.data, 'sim'))
     assert.ok(state.data.shots.latest_meta === null)
     assert.equal(state.data.shots.latest, null)
-    for (const endpoint of ['api/snapshots', 'api/jobs', 'api/exports', 'api/rounds', 'api/settings']) {
+    for (const endpoint of ['api/snapshots', 'api/jobs', 'api/exports', 'api/settings', 'api/connect']) {
       const res = await apiJson(studio.url + endpoint)
       assert.equal(res.status, 200, `${endpoint} 应保持可用`)
       assert.equal(res.data.ok, true)
@@ -195,7 +198,11 @@ test('studio app: POST /api/projects creates a tower project through init+scaffo
   const home = tempDir('gh-studio-home-')
   const root = tempDir('gh-studio-root-')
   const outside = tempDir('gh-studio-outside-')
-  const studio = await startStudio(null, { open: false, port: 0, root, home, env: testEnv(home) })
+  // 用临时 UNITY_EDITOR 提供确定的编辑器版本，避免测试依赖本机是否安装 Unity（CI 同样稳定）。
+  const fakeUnity = path.join(home, 'Unity', '6000.7.1f1', 'Editor', 'Unity.exe')
+  fs.mkdirSync(path.dirname(fakeUnity), { recursive: true })
+  fs.writeFileSync(fakeUnity, '', 'utf8')
+  const studio = await startStudio(null, { open: false, port: 0, root, home, env: { ...testEnv(home), UNITY_EDITOR: fakeUnity } })
   try {
     const target = path.join(root, 'tower-demo')
     const created = await postJson(studio.url + 'api/projects', { name: '塔防测试', template: 'tower', dir: target })
@@ -303,7 +310,7 @@ test('studio app: open rejects non-project directories, recent read/write/remove
   }
 })
 
-test('studio app: jobs, rounds, exports read-only endpoints return expected structures', async () => {
+test('studio app: jobs and exports read-only endpoints return expected structures; rounds is gone', async () => {
   const home = tempDir('gh-studio-home-')
   const root = tempDir('gh-studio-root-')
   const ws = tempDir('gh-studio-data-')
@@ -357,53 +364,14 @@ test('studio app: jobs, rounds, exports read-only endpoints return expected stru
 
     const roundDir = path.join(ws, '.game-harness', 'studio', 'rounds', 'round-001')
     fs.mkdirSync(roundDir, { recursive: true })
-    fs.writeFileSync(path.join(roundDir, 'prompt.md'), '# test prompt\n把第 2 波改简单一点', 'utf8')
-    fs.writeFileSync(path.join(roundDir, 'run.log'), [
-      'started_at: 2026-12-26T01:00:00.000Z',
-      'before_version: 2',
-      'echo output',
-      '--- result ---',
-      'finished_at: 2026-12-26T01:02:00.000Z',
-      'elapsed_ms: 120000',
-      'exit_code: 0',
-      'timed_out: false',
-      'inbox_cleared: true',
-      'before_version: 2',
-      'after_version: 3',
-      'version_plus_one: true',
-      'ok: false',
-      'ok_steps: 3',
-      'missing_steps: review | shots',
-    ].join('\n'), 'utf8')
-    const incompleteDir = path.join(ws, '.game-harness', 'studio', 'rounds', 'round-002')
-    fs.mkdirSync(incompleteDir, { recursive: true })
-    fs.writeFileSync(path.join(incompleteDir, 'prompt.md'), '# second prompt', 'utf8')
-
+    fs.writeFileSync(path.join(roundDir, 'prompt.md'), '# legacy prompt kept on disk\n', 'utf8')
     const rounds = await apiJson(studio.url + 'api/rounds')
-    assert.equal(rounds.status, 200)
-    assert.equal(rounds.data.ok, true)
-    assert.equal(rounds.data.running, false)
-    assert.equal(rounds.data.current_id, null)
-    assert.equal(rounds.data.rounds.length, 2)
-    const r1 = rounds.data.rounds.find(r => r.id === 'round-001')
-    assert.ok(r1)
-    assert.equal(r1.started_at, '2026-12-26T01:00:00.000Z')
-    assert.equal(r1.elapsed_ms, 120000)
-    assert.equal(r1.status, 'failed')
-    assert.equal(r1.status_label, '失败')
-    assert.equal(r1.has_missing_steps, true)
-    assert.deepEqual(r1.missing_steps, ['review', 'shots'])
-    assert.equal(r1.version_incremented, true)
-    assert.equal(r1.exit_code, 0)
-    assert.ok(r1.prompt_excerpt.includes('第 2 波'))
-    assert.ok(r1.log_tail.includes('--- result ---'))
-    assert.equal(r1.prompt_path, '.game-harness/studio/rounds/round-001/prompt.md')
-    assert.equal(r1.log_path, '.game-harness/studio/rounds/round-001/run.log')
-    const r2 = rounds.data.rounds.find(r => r.id === 'round-002')
-    assert.ok(r2)
-    assert.equal(r2.status, 'incomplete')
-    assert.equal(r2.has_missing_steps, false)
-    assert.equal(r2.version_incremented, false)
+    assert.equal(rounds.status, 404)
+    assert.equal(rounds.data.ok, false)
+    const state = await apiJson(studio.url + 'api/state')
+    assert.equal(state.status, 200)
+    assert.equal('round' in state.data, false)
+    assert.equal('rounds' in state.data, false)
 
     const snaps = await apiJson(studio.url + 'api/snapshots')
     assert.equal(snaps.status, 200)
@@ -415,76 +383,40 @@ test('studio app: jobs, rounds, exports read-only endpoints return expected stru
   }
 })
 
-test('studio app: AI bind writes temp HOME config with backup, is idempotent, points to current ws; real ~/.claude.json untouched', async () => {
+test('studio app: GET /api/connect returns MCP snippet + CLI info for current project and rejects bad ws', async () => {
   const home = tempDir('gh-studio-home-')
   const root = tempDir('gh-studio-root-')
-  const ws = tempDir('gh-studio-bind-')
+  const ws = tempDir('gh-studio-connect-')
   initDemo(ws)
-  const realClaude = path.join(os.homedir(), '.claude.json')
-  const realBefore = sha256File(realClaude)
-  const manifest = loadManifest(REPO_ROOT)
-  const serverName = manifest.mcp.server_name
-  fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
-  const configFile = path.join(home, '.claude.json')
-  const oldWorkspace = path.join(home, 'old-project')
-  fs.writeFileSync(configFile, JSON.stringify({
-    theme: 'dark',
-    mcpServers: {
-      [serverName]: { command: 'node', args: ['old.js', '--workspace', oldWorkspace] },
-      other: { command: 'echo', args: ['keep'] },
-    },
-  }, null, 2), 'utf8')
   const studio = await startStudio(ws, { open: false, port: 0, root, home, env: testEnv(home) })
   try {
-    const before = await apiJson(studio.url + 'api/settings')
-    assert.equal(before.status, 200)
-    const codeClient = before.data.ai_clients.find(c => c.id === 'claude_code')
-    assert.ok(codeClient, '应列出 Claude Code 客户端')
-    assert.equal(codeClient.installed, true)
-    assert.equal(codeClient.points_to_current, false)
-    assert.equal(codeClient.configured_workspace.toLowerCase(), oldWorkspace.toLowerCase())
-    const cursorClient = before.data.ai_clients.find(c => c.id === 'cursor')
-    assert.ok(cursorClient)
-    assert.equal(cursorClient.installed, false)
+    const res = await apiJson(studio.url + 'api/connect')
+    assert.equal(res.status, 200)
+    assert.equal(res.data.ok, true)
+    assert.equal(path.resolve(res.data.workspace), path.resolve(ws))
+    assert.equal(res.data.mcp.server_name, 'game-harness')
+    assert.equal(res.data.mcp.entry.command, 'node')
+    assert.deepEqual(res.data.mcp.entry.args, [path.join(REPO_ROOT, 'bin', 'game-harness.mjs'), 'mcp', '--workspace', path.resolve(ws)])
+    for (const needle of ['game_project_get', 'game_round_brief', 'AGENTS.md', 'job 证据', '不评价游戏']) {
+      assert.ok(res.data.prompt.includes(needle), `prompt 应包含 ${needle}`)
+    }
+    assert.ok(res.data.cli_prompt.includes(path.join(REPO_ROOT, 'docs', 'agent-quickstart.md')))
+    assert.ok(res.data.cli_prompt.includes(path.join(path.resolve(ws), 'AGENTS.md')))
+    assert.equal(res.data.cli_steps.length, 7)
+    for (const step of res.data.cli_steps) assert.ok(step.includes(path.join(REPO_ROOT, 'bin', 'game-harness.mjs')))
+    assert.ok(res.data.cli_steps.join('\n').includes('--workspace'))
+    assert.equal(JSON.stringify(res.data).includes('claude -p'), false)
 
-    const first = await postJson(studio.url + 'api/ai/bind', {})
-    assert.equal(first.status, 200, JSON.stringify(first.data))
-    assert.equal(first.data.ok, true)
-    const firstCode = first.data.results.find(r => r.id === 'claude_code')
-    assert.ok(firstCode)
-    assert.equal(firstCode.status, 'updated')
-    assert.ok(firstCode.backup && fs.existsSync(firstCode.backup), '第一次改写前应有备份')
-    const backupJson = JSON.parse(fs.readFileSync(firstCode.backup, 'utf8'))
-    assert.equal(backupJson.mcpServers[serverName].args[backupJson.mcpServers[serverName].args.indexOf('--workspace') + 1].toLowerCase(), oldWorkspace.toLowerCase())
-    const afterConfig = JSON.parse(fs.readFileSync(configFile, 'utf8'))
-    assert.equal(afterConfig.theme, 'dark')
-    assert.ok(afterConfig.mcpServers.other)
-    const args = afterConfig.mcpServers[serverName].args
-    const idx = args.indexOf('--workspace')
-    assert.ok(idx >= 0, '配置参数里应有 --workspace')
-    assert.equal(path.resolve(args[idx + 1]).toLowerCase(), path.resolve(ws).toLowerCase())
-    const afterClient = first.data.clients.find(c => c.id === 'claude_code')
-    assert.equal(afterClient.points_to_current, true)
-    assert.equal(afterClient.config_status, 'current')
-    const backupsAfterFirst = fs.readdirSync(home).filter(name => name.startsWith('.claude.json.bak-'))
-    assert.equal(backupsAfterFirst.length, 1)
-
-    const second = await postJson(studio.url + 'api/ai/bind', {})
-    assert.equal(second.status, 200)
-    const secondCode = second.data.results.find(r => r.id === 'claude_code')
-    assert.equal(secondCode.status, 'unchanged')
-    assert.equal(secondCode.backup, null)
-    const backupsAfterSecond = fs.readdirSync(home).filter(name => name.startsWith('.claude.json.bak-'))
-    assert.equal(backupsAfterSecond.length, 1)
-    assert.equal(sha256File(realClaude), realBefore, '真实 ~/.claude.json 前后哈希必须一致')
+    const missing = await apiJson(studio.url + 'api/connect?ws=' + encodeURIComponent(path.join(root, 'missing')))
+    assert.equal(missing.status, 403)
+    assert.equal(missing.data.code, 'WS_FORBIDDEN')
   } finally {
     await studio.close()
     for (const dir of [home, root, ws]) fs.rmSync(dir, { recursive: true, force: true })
-    assert.equal(sha256File(realClaude), realBefore, '清理后真实 ~/.claude.json 哈希也必须一致')
   }
 })
 
-test('studio app: settings round-trip AI command and mode, invalid ai.json is rejected without overwrite', async () => {
+test('studio app: settings is read-only (doctor/project/mode), mode switch works and ai settings routes are 404', async () => {
   const home = tempDir('gh-studio-home-')
   const root = tempDir('gh-studio-root-')
   const ws = tempDir('gh-studio-settings-')
@@ -493,34 +425,14 @@ test('studio app: settings round-trip AI command and mode, invalid ai.json is re
   try {
     const initial = await apiJson(studio.url + 'api/settings')
     assert.equal(initial.status, 200)
+    assert.equal(initial.data.ok, true)
+    assert.equal(initial.data.workspace, path.resolve(ws))
+    assert.equal(initial.data.project.name, '占位肉鸽')
     assert.equal(initial.data.doctor.items.length, 4)
     assert.equal(initial.data.mode.current, 'guided')
     assert.equal(initial.data.mode.choices.length, 2)
-    assert.equal(initial.data.ai_command.env_name, 'GH_AI_CMD')
-    assert.equal(initial.data.ai_command.available, true)
-    assert.equal(initial.data.ai_command.file, '.game-harness/studio/ai.json')
-
-    const saved = await postJson(studio.url + 'api/settings/ai', { command: 'node --version' })
-    assert.equal(saved.status, 200, JSON.stringify(saved.data))
-    const aiFile = path.join(ws, '.game-harness', 'studio', 'ai.json')
-    assert.equal(JSON.parse(fs.readFileSync(aiFile, 'utf8')).command, 'node --version')
-    const afterSave = await apiJson(studio.url + 'api/settings')
-    assert.equal(afterSave.data.ai_command.command_text, 'node --version')
-    assert.equal(afterSave.data.ai_command.effective_command, 'node --version')
-
-    const cleared = await postJson(studio.url + 'api/settings/ai', { command: '' })
-    assert.equal(cleared.status, 200)
-    assert.equal(JSON.parse(fs.readFileSync(aiFile, 'utf8')).command, undefined)
-
-    const tested = await postJson(studio.url + 'api/settings/ai/test', { command: '"' + process.execPath + '" --version' })
-    assert.equal(tested.status, 200)
-    assert.equal(tested.data.ok, true)
-    assert.equal(tested.data.exit_code, 0)
-    assert.ok(String(tested.data.output).includes('v' + process.versions.node))
-
-    const badTest = await postJson(studio.url + 'api/settings/ai/test', { command: 'definitely-not-a-real-command-gh-test' })
-    assert.equal(badTest.status, 200)
-    assert.equal(badTest.data.ok, false)
+    assert.equal('ai_command' in initial.data, false)
+    assert.equal('ai_clients' in initial.data, false)
 
     const modeRes = await postJson(studio.url + 'api/settings/mode', { mode: 'free' })
     assert.equal(modeRes.status, 200)
@@ -530,15 +442,23 @@ test('studio app: settings round-trip AI command and mode, invalid ai.json is re
     assert.equal(badMode.status, 400)
     assert.equal(badMode.data.code, 'INVALID_MODE')
 
-    fs.writeFileSync(aiFile, '{ this is not json', 'utf8')
-    const brokenSettings = await apiJson(studio.url + 'api/settings')
-    assert.equal(brokenSettings.status, 200)
-    assert.equal(brokenSettings.data.ai_command.valid, false)
-    assert.ok(brokenSettings.data.ai_command.error)
-    const rejected = await postJson(studio.url + 'api/settings/ai', { command: 'node --version' })
-    assert.equal(rejected.status, 409)
-    assert.equal(rejected.data.code, 'AI_CONFIG_INVALID')
-    assert.equal(fs.readFileSync(aiFile, 'utf8'), '{ this is not json')
+    const aiFile = path.join(ws, '.game-harness', 'studio', 'ai.json')
+    fs.mkdirSync(path.dirname(aiFile), { recursive: true })
+    fs.writeFileSync(aiFile, '{ legacy broken json', 'utf8')
+    const stillOk = await apiJson(studio.url + 'api/settings')
+    assert.equal(stillOk.status, 200)
+    const removed = [
+      ['POST', 'api/settings/ai', { command: 'node --version' }],
+      ['POST', 'api/settings/ai/test', { command: 'node --version' }, 200],
+      ['POST', 'api/round/run', {}],
+      ['POST', 'api/ai/bind', {}],
+    ]
+    for (const [method, rel, body] of removed) {
+      const res = await postJson(studio.url + rel, body)
+      assert.equal(res.status, 404, `${method} ${rel}`)
+      assert.equal(res.data.ok, false)
+    }
+    assert.equal(fs.readFileSync(aiFile, 'utf8'), '{ legacy broken json', 'removed AI settings routes must not touch ai.json')
   } finally {
     await studio.close()
     for (const dir of [home, root, ws]) fs.rmSync(dir, { recursive: true, force: true })

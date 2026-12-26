@@ -515,7 +515,7 @@ test('studio: state reflects versions, playtests, confidence, errors and screens
     writeFakeJob(ws, { id: 'job-t2', preset: 'unity_editmode_tests', label: 'EditMode 测试', status: 'failed', started_at: '2026-12-23 11:00:00', finished_at: '2026-12-23 11:00:20', exit_code: 1 })
     state = (await fetchJson(studio.url + 'api/state')).data
     assert.ok(state.error)
-    assert.match(state.error.human, /让 AI 修/)
+    assert.match(state.error.human, /复制开工指令给外部 AI 修/)
     assert.match(state.error.detail, /job-t2/)
     assert.equal(state.confidence.find(item => item.key === 'compile').ok, false)
   } finally {
