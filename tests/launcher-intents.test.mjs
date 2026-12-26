@@ -274,10 +274,14 @@ test('launcher: new board uses the flagship survivor template, and doctor --fix 
   assert.match(fix1.text, /\[已修复\] 补齐了编辑器桥文件/)
   assert.ok(fs.existsSync(path.join(home, '.game-harness')))
 
-  // doctor --fix：整个 Unity 工程缺失时套默认底板
+  // doctor --fix：整个 Unity 工程缺失时套默认底板；用临时编辑器路径保证无 Unity 的 CI 也会写 ProjectVersion.txt
   const bare = path.join(tempDir(), 'bare')
   fs.mkdirSync(bare, { recursive: true })
   initDemo(bare)
+  const fakeUnity = path.join(home, 'Unity', '6000.7.1f1', 'Editor', 'Unity.exe')
+  fs.mkdirSync(path.dirname(fakeUnity), { recursive: true })
+  fs.writeFileSync(fakeUnity, '')
+  updateProject(bare, { editor_path: fakeUnity })
   const fix2 = doctorFix(bare, { home })
   assert.ok(fix2.fixed.some(item => item.startsWith('scaffold:')))
   assert.ok(fs.existsSync(path.join(bare, 'UnityProject', 'ProjectSettings', 'ProjectVersion.txt')))
