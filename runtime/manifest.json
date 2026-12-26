@@ -3,7 +3,7 @@
   "name": "Game Harness 启动清单",
   "updated_at": "2026-12-26",
   "harness": {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "min_node": "22",
     "cli": "bin/game-harness.mjs",
     "studio_args": ["studio"],

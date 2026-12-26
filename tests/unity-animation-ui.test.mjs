@@ -298,7 +298,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
   assert.match(schema.asset_path.description, /copy_mesh_to_asset/)
   assert.match(schema.mesh_path.description, /sync_mesh_references/)
   assert.match(schema.save.description, /sync_mesh_references/)
-  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 1.1.0']) {
+  for (const fragment of ['copy_mesh_to_asset', 'sync_mesh_references', 'MESH_NOT_READABLE', 'ModelImporter.isReadable', 'refreshed_paths', '版本低于 1.2.0']) {
     assert.ok(skill.content.includes(fragment.replace(/\\/g, '')) || new RegExp(fragment).test(skill.content), `skill missing ${fragment}`)
   }
 
@@ -307,7 +307,7 @@ test('mesh copy and reference sync validate payloads, formatting, schema and bri
     for (const action of ['copy_mesh_to_asset', 'sync_mesh_references']) {
       assert.match(bridge, new RegExp(`case "${action}"`))
     }
-    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "1.1.0"']) {
+    for (const fragment of ['CopyMeshToAsset(', 'SyncMeshReferences(', 'MeshNotReadableError(', 'MESH_NOT_READABLE', 'source_was_readable', 'importer_restored', 'refreshed_paths', 'mesh_filter_count', 'mesh_collider_count', 'skinned_mesh_renderer_count', 'unresolved_count', 'request.overwrite', 'importer.SaveAndReimport()', 'mc.sharedMesh = null;', 'BridgeVersion = "1.2.0"']) {
       assert.ok(bridge.includes(fragment), `bridge is missing ${fragment}`)
     }
   }
@@ -481,7 +481,7 @@ test('prefab asset actions validate payloads, formatting, schema and bridge impl
   assert.equal(schema.steps.items.additionalProperties, false)
   assert.deepEqual(schema.steps.items.properties.primitive.enum, ['empty', 'cube', 'sphere', 'capsule', 'cylinder', 'plane', 'quad'])
   assert.equal(schema.steps.items.properties.properties.items.properties.type.enum.includes('object'), true)
-  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 1.1.0']) {
+  for (const fragment of ['get_prefab', 'edit_prefab', '版本低于 1.2.0']) {
     assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
   }
   assert.match(skill.content, /不落盘|不保存/)
@@ -489,7 +489,7 @@ test('prefab asset actions validate payloads, formatting, schema and bridge impl
   for (const template of ['rollball-3d', 'unity-slice']) {
     const bridge = fs.readFileSync(path.join(root, 'templates', template, 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs'), 'utf8')
     for (const action of ['get_prefab', 'edit_prefab']) assert.match(bridge, new RegExp(`case "${action}"`))
-    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "1.1.0"']) {
+    for (const fragment of ['GetPrefab(', 'EditPrefab(', 'ApplyPrefabStep(', 'AddPrefabObject(', 'ApplyRendererMaterialAssignment(', 'ResolveComponentOnObject(', 'NormalizePrefabPath(', 'FindPrefabObject(', 'RequirePrefabObject(', 'AppendPrefabHierarchy(', 'FillPrefabResponse(', 'LoadPrefabContents(', 'UnloadPrefabContents(', 'SaveAsPrefabAsset(', 'request.steps', 'modified_paths', 'applied_count', 'prefab_object_count', 'prefab_hierarchy', 'prefab_material_slots', 'prefab_bounds_center', 'prefab_bounds_size', 'cannot delete the prefab root object', 'return AddPrefabObject(root, step, index);', 'objectRoot', 'BridgeVersion = "1.2.0"']) {
       assert.ok(bridge.includes(fragment), `${template} bridge is missing ${fragment}`)
     }
   }
@@ -810,7 +810,7 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
   assert.equal(schema.curves.items.properties.keys.maxItems, 256)
   assert.deepEqual(schema.curves.items.properties.keys.items.required, ['time', 'value'])
   assert.deepEqual(schema.curves.items.properties.keys.items.properties.interpolation.enum, ANIMATION_INTERPOLATIONS)
-  for (const fragment of ['get_animation_clip', 'set_animation_clip', 'animation_object_path', '版本低于 1.1.0']) {
+  for (const fragment of ['get_animation_clip', 'set_animation_clip', 'animation_object_path', '版本低于 1.2.0']) {
     assert.ok(skill.content.includes(fragment), `skill missing ${fragment}`)
   }
 
@@ -821,7 +821,7 @@ test('animation clip actions validate payloads, formatting, schema and bridge im
     'AnimationPoseBackup', 'LoadPreviewAnimationClip(', 'ResolveAssetAnimationTarget(', 'FindRelativeTransform(', 'NormalizeAnimationBindingPath(',
     'MapAnimationPropertyName(', 'AnimationKeyInterpolation(', 'ClampForever', 'preview_animation_applied', 'has_animation_time',
     'animation_clip_created', 'request.curves', 'm_LocalRotation.', 'exceeds clip length', 'animation target object not found',
-    'animation_object_path', 'animation_clip_path', 'BridgeVersion = "1.1.0"',
+    'animation_object_path', 'animation_clip_path', 'BridgeVersion = "1.2.0"',
   ]) {
     assert.ok(templateBridge.includes(fragment), `unity-slice bridge is missing ${fragment}`)
   }
@@ -984,7 +984,7 @@ test('capture_runtime_preview validates inputs, formats runtime snapshots and ke
   assert.match(editorTool.description, /capture_runtime_preview/)
   assert.match(editorTool.description, /runtime_console_error_count/)
   assert.match(skill.content, /capture_runtime_preview/)
-  assert.match(skill.content, /版本低于 1\.1\.0/)
+  assert.match(skill.content, /版本低于 1\.2\.0/)
   assert.equal(schema.wait_frames.type, 'integer')
   assert.equal(schema.wait_frames.minimum, 0)
   assert.equal(schema.wait_frames.maximum, 600)
@@ -1018,7 +1018,7 @@ test('capture_runtime_preview validates inputs, formats runtime snapshots and ke
   const templatePath = path.join(root, 'templates', 'unity-slice', 'Assets', 'GameHarness', 'Editor', 'HarnessBridge.cs')
   const templateBridge = fs.readFileSync(templatePath, 'utf8')
   for (const fragment of [
-    '[InitializeOnLoad]', 'BridgeVersion = "1.1.0"', 'RuntimePreviewState', 'TryLoadRuntimeState(', 'HookRuntimePreview(',
+    '[InitializeOnLoad]', 'BridgeVersion = "1.2.0"', 'RuntimePreviewState', 'TryLoadRuntimeState(', 'HookRuntimePreview(',
     'OnRuntimePreviewLog(', 'StartRuntimePreview(', 'FailRuntimePreview(', 'RuntimePreviewUpdate(', 'CaptureRuntimePreviewNow(',
     'EditorApplication.EnterPlaymode()', 'EditorApplication.Exit(0)', 'EditorApplication.Exit(1)', 'GAME_HARNESS_BRIDGE_KEEP_ALIVE',
     'GAME_HARNESS_BRIDGE_STATE', 'UnityEditor.Search.SearchDatabase', 'runtime_console_error_count', 'runtime_console_errors',
@@ -1406,7 +1406,7 @@ test('UI canvas and layout actions validate payloads, formatting, schema and kee
   assert.match(editorTool.description, /Screen Space Overlay/)
   assert.match(skill.content, /create_ui_canvas/)
   assert.match(skill.content, /get_ui_layout/)
-  assert.match(skill.content, /版本低于 1\.1\.0/)
+  assert.match(skill.content, /版本低于 1\.2\.0/)
   assert.deepEqual(schema.ui_scale_mode.enum, ['constant_pixel_size', 'scale_with_screen_size'])
   assert.equal(schema.ui_scale_factor.type, 'number')
   assert.equal(schema.ui_reference_resolution.type, 'array')
@@ -1424,7 +1424,7 @@ test('UI canvas and layout actions validate payloads, formatting, schema and kee
   assert.match(templateAsmdef, /"expression": "1\.0\.0"/)
   assert.match(templateAsmdef, /"define": "GAME_HARNESS_UGUI"/)
   for (const fragment of [
-    '#if GAME_HARNESS_UGUI', 'BridgeVersion = "1.1.0"', 'using UnityEngine.UI;', 'using UnityEngine.EventSystems;',
+    '#if GAME_HARNESS_UGUI', 'BridgeVersion = "1.2.0"', 'using UnityEngine.UI;', 'using UnityEngine.EventSystems;',
     'case "create_ui_canvas":', 'case "add_ui_element":', 'case "get_ui_layout":',
     'CreateUiCanvas(', 'AddUiElements(', 'GetUiLayout(', 'ValidateUiElementSpec(', 'ValidateUiLayoutSpec(', 'ApplyUiLayout(',
     'BuildUiElementInfo(', 'MissingUguiMessage', 'StandaloneInputModule', 'CanvasScaler', 'GraphicRaycaster',

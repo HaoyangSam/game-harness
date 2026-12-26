@@ -584,7 +584,7 @@ namespace GameHarness.Bridge
     [InitializeOnLoad]
     public static class HarnessBridge
     {
-        public const string BridgeVersion = "1.1.0";
+        public const string BridgeVersion = "1.2.0";
         private const int MaxAssets = 200;
         private const int MaxMaterialProperties = 256;
         private const int MaxMeshGeometryVertices = 128;
